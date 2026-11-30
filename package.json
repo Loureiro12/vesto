@@ -1,0 +1,29 @@
+{
+  "name": "vesto",
+  "private": true,
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "mobile": "pnpm --filter @vesto/mobile start",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:reset": "supabase db reset",
+    "functions": "supabase functions serve --env-file supabase/functions/.env",
+    "e2e:api": "pnpm --filter @vesto/e2e api",
+    "e2e:mobile": "pnpm --filter @vesto/e2e maestro"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp"
+    ]
+  }
+}
