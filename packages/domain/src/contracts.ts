@@ -1,0 +1,169 @@
+import { z } from "zod";
+import {
+  AVAILABILITIES,
+  CATEGORIES,
+  CLIMATES,
+  COLOR_FAMILIES,
+  FITS,
+  LAYERS,
+  LIMITS,
+  LOOK_MODES,
+  MATERIALS,
+  OCCASIONS,
+  OUTFIT_TYPES,
+  PATTERNS,
+  PERIODS,
+  SLOTS,
+  STYLES,
+  SUBCATEGORIES,
+  categoryOf,
+} from "./taxonomy.ts";
+
+const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "hexadecimal no formato #RRGGBB");
+
+export const ColorSchema = z.object({
+  name: z.string().min(1).max(40),
+  family: z.enum(COLOR_FAMILIES),
+  hex,
+});
+export type Color = z.infer<typeof ColorSchema>;
+
+export const StyleAffinitiesSchema = z.partialRecord(z.enum(STYLES), z.number().min(0).max(1));
+export type StyleAffinities = z.infer<typeof StyleAffinitiesSchema>;
+
+/** Atributos de uma peça como ficam gravados depois da revisão do usuário. */
+export const ItemAttributesSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    category: z.enum(CATEGORIES),
+    subcategory: z.enum(SUBCATEGORIES),
+    colorPrimary: ColorSchema,
+    colorsSecondary: z.array(ColorSchema).max(3),
+    pattern: z.enum(PATTERNS),
+    formalityMin: z.number().int().min(1).max(5),
+    formalityMax: z.number().int().min(1).max(5),
+    climates: z.array(z.enum(CLIMATES)).min(1),
+    material: z.enum(MATERIALS),
+    materialInferred: z.boolean(),
+    fit: z.enum(FITS),
+    fitInferred: z.boolean(),
+    layer: z.enum(LAYERS),
+    styleAffinities: StyleAffinitiesSchema,
+  })
+  .refine((a) => a.formalityMin <= a.formalityMax, {
+    message: "formalityMin deve ser menor ou igual a formalityMax",
+    path: ["formalityMin"],
+  })
+  .refine((a) => categoryOf(a.subcategory) === a.category, {
+    message: "subcategoria não pertence à categoria",
+    path: ["subcategory"],
+  });
+export type ItemAttributes = z.infer<typeof ItemAttributesSchema>;
+
+export const REJECTION_REASONS = [
+  "NONE",
+  "MULTIPLE_ITEMS",
+  "NOT_CLOTHING",
+  "TOO_DARK_OR_BLURRY",
+  "OTHER",
+] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
+
+/** Peça como o motor de looks enxerga (linha READY do banco, já validada). */
+export type WardrobeItem = ItemAttributes & {
+  id: string;
+  availability: (typeof AVAILABILITIES)[number];
+};
+
+export const StyleProfileSchema = z.object({
+  current: z.array(z.enum(STYLES)).min(1).max(3),
+  desired: z.array(z.enum(STYLES)).min(1).max(3),
+});
+export type StyleProfile = z.infer<typeof StyleProfileSchema>;
+
+/** Sem onboarding na POC, este é o perfil usado quando o app não manda um. */
+export const DEFAULT_STYLE_PROFILE: StyleProfile = {
+  current: ["CASUAL"],
+  desired: ["SMART_CASUAL"],
+};
+
+export const GenerateLooksRequestSchema = z.object({
+  occasion: z.enum(OCCASIONS),
+  mode: z.enum(LOOK_MODES).default("TRANSITION"),
+  climate: z.enum(CLIMATES),
+  temperatureC: z.number().min(-30).max(55).optional(),
+  period: z.enum(PERIODS),
+  requiredItemId: z.uuid().optional(),
+  note: z.string().trim().max(LIMITS.noteMaxLength).optional(),
+  profile: StyleProfileSchema.default(DEFAULT_STYLE_PROFILE),
+});
+export type GenerateLooksRequest = z.infer<typeof GenerateLooksRequestSchema>;
+export type GenerateLooksInput = z.input<typeof GenerateLooksRequestSchema>;
+
+export const OutfitItemSchema = z.object({
+  itemId: z.string(),
+  slot: z.enum(SLOTS),
+});
+export type OutfitItem = z.infer<typeof OutfitItemSchema>;
+
+export const OutfitSchema = z.object({
+  type: z.enum(OUTFIT_TYPES),
+  name: z.string().min(1).max(60),
+  items: z.array(OutfitItemSchema).min(3),
+  explanation: z.string().min(1),
+  stylingTips: z.array(z.string().min(1)),
+});
+export type Outfit = z.infer<typeof OutfitSchema>;
+
+export const MISSING_REASONS = ["NONE_OWNED", "UNAVAILABLE", "OCCASION", "CLIMATE"] as const;
+
+export const MissingCategorySchema = z.object({
+  category: z.enum(["TOP", "BOTTOM", "FOOTWEAR"]),
+  owned: z.number().int(),
+  /** Motivo predominante que tirou as peças dessa categoria da disputa. */
+  reason: z.enum(MISSING_REASONS),
+  /** Texto pronto para a tela 23. */
+  message: z.string(),
+});
+export type MissingCategory = z.infer<typeof MissingCategorySchema>;
+
+export const SlotOptionsSchema = z.object({
+  category: z.enum(["TOP", "BOTTOM", "FOOTWEAR"]),
+  options: z.number().int(),
+});
+
+export const UsageSchema = z.object({
+  used: z.number().int(),
+  limit: z.number().int(),
+});
+
+/** Resposta de POST /functions/v1/generate-looks. */
+export const GenerateLooksResponseSchema = z.object({
+  generationId: z.uuid(),
+  provider: z.string(),
+  model: z.string().nullable(),
+  outfits: z.array(OutfitSchema.extend({ id: z.uuid() })),
+  limitations: z.array(z.string()),
+  missingCategories: z.array(MissingCategorySchema),
+  slotOptions: z.array(SlotOptionsSchema),
+  usage: UsageSchema,
+});
+export type GenerateLooksResponse = z.infer<typeof GenerateLooksResponseSchema>;
+
+/** Resposta de POST /functions/v1/classify-item. */
+export const ClassifyItemResponseSchema = z.object({
+  itemId: z.uuid(),
+  status: z.enum(["REVIEW_REQUIRED", "FAILED"]),
+  provider: z.string(),
+  model: z.string().nullable(),
+  failureReason: z.string().nullable(),
+});
+export type ClassifyItemResponse = z.infer<typeof ClassifyItemResponseSchema>;
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

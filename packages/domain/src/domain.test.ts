@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import {
+  GenerateLooksRequestSchema,
+  ItemAttributesSchema,
+  RequiredItemError,
+  categoryOf,
+  selectCandidates,
+  validateOutfit,
+  type Outfit,
+  type WardrobeItem,
+} from "./index.ts";
+
+let n = 0;
+function item(over: Partial<WardrobeItem> & Pick<WardrobeItem, "category" | "subcategory">): WardrobeItem {
+  n += 1;
+  return {
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    name: `Peça ${n}`,
+    colorPrimary: { name: "Branco", family: "WHITE", hex: "#FFFFFF" },
+    colorsSecondary: [],
+    pattern: "SOLID",
+    formalityMin: 2,
+    formalityMax: 3,
+    climates: ["HOT", "MILD"],
+    material: "COTTON",
+    materialInferred: false,
+    fit: "REGULAR",
+    fitInferred: false,
+    layer: "BASE",
+    styleAffinities: {},
+    availability: "AVAILABLE",
+    ...over,
+  };
+}
+
+const request = (over: object = {}) =>
+  GenerateLooksRequestSchema.parse({ occasion: "RESTAURANT", climate: "MILD", period: "NIGHT", ...over });
+
+describe("taxonomia", () => {
+  it("deriva a categoria da subcategoria", () => {
+    expect(categoryOf("LOAFER")).toBe("FOOTWEAR");
+    expect(categoryOf("LINEN_SHIRT")).toBe("TOP");
+  });
+
+  it("recusa subcategoria de outra categoria", () => {
+    const { id: _id, availability: _a, ...attrs } = item({ category: "TOP", subcategory: "LOAFER" });
+    expect(ItemAttributesSchema.safeParse(attrs).success).toBe(false);
+  });
+});
+
+describe("selectCandidates", () => {
+  const shirt = item({ category: "TOP", subcategory: "LINEN_SHIRT" });
+  const chino = item({ category: "BOTTOM", subcategory: "CHINO" });
+  const loafer = item({ category: "FOOTWEAR", subcategory: "LOAFER", formalityMin: 3, formalityMax: 4 });
+  const sneaker = item({ category: "FOOTWEAR", subcategory: "CASUAL_SNEAKER", formalityMin: 1, formalityMax: 2 });
+
+  it("mantém peças disponíveis que cabem na ocasião e no clima", () => {
+    const sel = selectCandidates([shirt, chino, loafer, sneaker], request());
+    expect(sel.candidates).toHaveLength(4);
+    expect(sel.missingCategories).toEqual([]);
+  });
+
+  it("reproduz a tela 23: loafer sujo e tênis casual demais para casamento", () => {
+    const formalShirt = item({ category: "TOP", subcategory: "DRESS_SHIRT", formalityMin: 3, formalityMax: 5 });
+    const trousers = item({ category: "BOTTOM", subcategory: "TAILORED_TROUSERS", formalityMin: 3, formalityMax: 5 });
+    const dirtyLoafer = { ...loafer, availability: "DIRTY" as const };
+    const sel = selectCandidates([formalShirt, trousers, dirtyLoafer, sneaker], request({ occasion: "WEDDING" }));
+    expect(sel.missingCategories.map((m) => m.category)).toEqual(["FOOTWEAR"]);
+    expect(sel.missingCategories[0]).toMatchObject({ owned: 2, reason: "UNAVAILABLE" });
+    expect(sel.slotOptions).toEqual([
+      { category: "TOP", options: 1 },
+      { category: "BOTTOM", options: 1 },
+      { category: "FOOTWEAR", options: 0 },
+    ]);
+  });
+
+  it("aponta categoria sem nenhuma peça cadastrada", () => {
+    const sel = selectCandidates([shirt, chino], request());
+    expect(sel.missingCategories[0]).toMatchObject({ category: "FOOTWEAR", reason: "NONE_OWNED", owned: 0 });
+  });
+
+  it("filtra por clima, menos acessórios", () => {
+    const wool = item({ category: "TOP", subcategory: "SWEATER", climates: ["COLD"] });
+    const watch = item({ category: "ACCESSORY", subcategory: "WATCH", climates: ["COLD"] });
+    const sel = selectCandidates([wool, watch, chino, loafer], request({ climate: "HOT" }));
+    expect(sel.candidates.map((c) => c.id)).toContain(watch.id);
+    expect(sel.missingCategories[0]).toMatchObject({ category: "TOP", reason: "CLIMATE" });
+  });
+
+  it("inclui a peça obrigatória mesmo fora da faixa da ocasião", () => {
+    const sel = selectCandidates(
+      [shirt, chino, loafer, sneaker],
+      request({ occasion: "WEDDING", requiredItemId: sneaker.id }),
+    );
+    expect(sel.candidates.map((c) => c.id)).toContain(sneaker.id);
+  });
+
+  it("recusa peça obrigatória indisponível ou inexistente", () => {
+    const dirty = { ...shirt, availability: "DIRTY" as const };
+    expect(() => selectCandidates([dirty], request({ requiredItemId: dirty.id }))).toThrow(RequiredItemError);
+    expect(() =>
+      selectCandidates([shirt], request({ requiredItemId: "11111111-1111-4111-8111-111111111111" })),
+    ).toThrow(RequiredItemError);
+  });
+});
+
+describe("validateOutfit", () => {
+  const shirt = item({ category: "TOP", subcategory: "LINEN_SHIRT" });
+  const polo = item({ category: "TOP", subcategory: "POLO" });
+  const chino = item({ category: "BOTTOM", subcategory: "CHINO" });
+  const loafer = item({ category: "FOOTWEAR", subcategory: "LOAFER" });
+  const watch = item({ category: "ACCESSORY", subcategory: "WATCH" });
+  const watch2 = item({ category: "ACCESSORY", subcategory: "WATCH" });
+  const byId = new Map([shirt, polo, chino, loafer, watch, watch2].map((i) => [i.id, i]));
+
+  const outfit = (items: Outfit["items"]): Outfit => ({
+    type: "SAFE",
+    name: "Linho e loafer",
+    items,
+    explanation: "x",
+    stylingTips: [],
+  });
+  const base: Outfit["items"] = [
+    { itemId: shirt.id, slot: "TOP" },
+    { itemId: chino.id, slot: "BOTTOM" },
+    { itemId: loafer.id, slot: "FOOTWEAR" },
+  ];
+  const codes = (o: Outfit, required?: string) => validateOutfit(o, byId, required).map((i) => i.code);
+
+  it("aceita a composição mínima", () => {
+    expect(codes(outfit(base))).toEqual([]);
+  });
+
+  it("recusa peça inventada", () => {
+    const bad = [...base.slice(0, 2), { itemId: "inventada", slot: "FOOTWEAR" as const }];
+    expect(codes(outfit(bad))).toEqual(["UNKNOWN_ITEM", "SLOT_COUNT"]);
+  });
+
+  it("recusa dois TOPs, slot trocado e duplicata", () => {
+    expect(codes(outfit([...base, { itemId: polo.id, slot: "TOP" }]))).toContain("SLOT_COUNT");
+    expect(codes(outfit([{ itemId: shirt.id, slot: "BOTTOM" }, ...base.slice(1)]))).toContain("SLOT_MISMATCH");
+    expect(codes(outfit([...base, base[0]!]))).toContain("DUPLICATE_ITEM");
+  });
+
+  it("recusa acessórios da mesma subcategoria", () => {
+    const o = outfit([...base, { itemId: watch.id, slot: "ACCESSORY" }, { itemId: watch2.id, slot: "ACCESSORY" }]);
+    expect(codes(o)).toEqual(["ACCESSORY_SUBCATEGORY"]);
+  });
+
+  it("exige a peça obrigatória", () => {
+    expect(codes(outfit(base), polo.id)).toEqual(["REQUIRED_ITEM_MISSING"]);
+    expect(codes(outfit(base), shirt.id)).toEqual([]);
+  });
+});

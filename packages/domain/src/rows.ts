@@ -1,0 +1,93 @@
+import { ItemAttributesSchema, type ItemAttributes, type WardrobeItem } from "./contracts.ts";
+import type { Availability, ItemStatus } from "./taxonomy.ts";
+
+/** Linha de public.wardrobe_items como o PostgREST devolve. */
+export type WardrobeItemRow = {
+  id: string;
+  user_id: string;
+  status: ItemStatus;
+  source: "PHOTO" | "MANUAL";
+  availability: Availability;
+  original_path: string | null;
+  original_filename: string | null;
+  failure_reason: string | null;
+  name: string | null;
+  category: string | null;
+  subcategory: string | null;
+  color_primary: unknown;
+  colors_secondary: unknown;
+  pattern: string | null;
+  formality_min: number | null;
+  formality_max: number | null;
+  climates: string[];
+  material: string | null;
+  material_inferred: boolean;
+  fit: string | null;
+  fit_inferred: boolean;
+  layer: string | null;
+  style_affinities: unknown;
+  ai_provider: string | null;
+  ai_model: string | null;
+  classified_at: string | null;
+  confirmed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export const ITEM_COLUMNS =
+  "id,user_id,status,source,availability,original_path,original_filename,failure_reason,name,category,subcategory," +
+  "color_primary,colors_secondary,pattern,formality_min,formality_max,climates,material,material_inferred,fit," +
+  "fit_inferred,layer,style_affinities,ai_provider,ai_model,classified_at,confirmed_at,created_at,updated_at";
+
+export function attributesToRow(a: ItemAttributes) {
+  return {
+    name: a.name,
+    category: a.category,
+    subcategory: a.subcategory,
+    color_primary: a.colorPrimary,
+    colors_secondary: a.colorsSecondary,
+    pattern: a.pattern,
+    formality_min: a.formalityMin,
+    formality_max: a.formalityMax,
+    climates: a.climates,
+    material: a.material,
+    material_inferred: a.materialInferred,
+    fit: a.fit,
+    fit_inferred: a.fitInferred,
+    layer: a.layer,
+    style_affinities: a.styleAffinities,
+  };
+}
+
+/** Devolve null quando a linha ainda não tem atributos completos e válidos. */
+export function rowToAttributes(row: WardrobeItemRow): ItemAttributes | null {
+  const parsed = ItemAttributesSchema.safeParse({
+    name: row.name,
+    category: row.category,
+    subcategory: row.subcategory,
+    colorPrimary: row.color_primary,
+    colorsSecondary: row.colors_secondary,
+    pattern: row.pattern,
+    formalityMin: row.formality_min,
+    formalityMax: row.formality_max,
+    climates: row.climates,
+    material: row.material,
+    materialInferred: row.material_inferred,
+    fit: row.fit,
+    fitInferred: row.fit_inferred,
+    layer: row.layer,
+    styleAffinities: row.style_affinities ?? {},
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+export function rowToWardrobeItem(row: WardrobeItemRow): WardrobeItem | null {
+  const attributes = rowToAttributes(row);
+  return attributes ? { ...attributes, id: row.id, availability: row.availability } : null;
+}
+
+export const WARDROBE_BUCKET = "wardrobe";
+
+export function originalPath(userId: string, itemId: string): string {
+  return `users/${userId}/wardrobe/${itemId}/original.jpg`;
+}
