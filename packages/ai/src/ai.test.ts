@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+import { GenerateLooksRequestSchema, type WardrobeItem } from "@vesto/domain";
+import {
+  AiError,
+  FakeProvider,
+  buildLooks,
+  buildLooksUserMessage,
+  classifyItem,
+  createProvider,
+  normalizeClassification,
+  type AiLooks,
+  type AiProvider,
+  type ProposeLooksInput,
+} from "./index.ts";
+
+const fake = new FakeProvider();
+const image = { imageBase64: "", mediaType: "image/jpeg" as const };
+
+async function wardrobe(filenames: string[]): Promise<WardrobeItem[]> {
+  const items: WardrobeItem[] = [];
+  for (const [index, filename] of filenames.entries()) {
+    const { result } = await classifyItem(fake, { ...image, filename });
+    if (!result.usable) throw new Error(`fixture inválida: ${filename}`);
+    items.push({
+      ...result.attributes,
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      availability: "AVAILABLE",
+    });
+  }
+  return items;
+}
+
+const request = (over: object = {}) =>
+  GenerateLooksRequestSchema.parse({ occasion: "RESTAURANT", climate: "MILD", period: "NIGHT", ...over });
+
+/** Provedor que devolve respostas roteirizadas, uma por chamada. */
+function scripted(responses: AiLooks[]): AiProvider & { calls: ProposeLooksInput[] } {
+  const calls: ProposeLooksInput[] = [];
+  return {
+    name: "fake",
+    calls,
+    classifyItem: fake.classifyItem.bind(fake),
+    async proposeLooks(input) {
+      calls.push(input);
+      const output = responses[calls.length - 1];
+      if (!output) throw new Error("sem resposta roteirizada");
+      return { output, model: "scripted", usage: { inputTokens: 10, outputTokens: 5 } };
+    },
+  };
+}
+
+const look = (type: AiLooks["outfits"][number]["type"], refs: [string, string, string]): AiLooks["outfits"][number] => ({
+  type,
+  name: `Look ${type}`,
+  items: [
+    { ref: refs[0], slot: "TOP" },
+    { ref: refs[1], slot: "BOTTOM" },
+    { ref: refs[2], slot: "FOOTWEAR" },
+  ],
+  explanation: "Funciona.",
+  stylingTips: ["Dobre as mangas."],
+});
+
+describe("normalizeClassification", () => {
+  it("deriva a categoria e marca UNKNOWN como inferido", async () => {
+    const { output } = await fake.classifyItem({ ...image, filename: "loafer.jpg" });
+    const result = normalizeClassification({ ...output, material: "UNKNOWN", materialInferred: false });
+    expect(result).toMatchObject({
+      usable: true,
+      attributes: { category: "FOOTWEAR", subcategory: "LOAFER", materialInferred: true },
+    });
+  });
+
+  it("corrige faixas e cores fora do contrato", async () => {
+    const { output } = await fake.classifyItem({ ...image, filename: "chino.jpg" });
+    const result = normalizeClassification({
+      ...output,
+      formalityMin: 9,
+      formalityMax: 0,
+      climates: [],
+      colorPrimary: { name: "Bege", family: "BEIGE", hex: "bege" },
+      styleAffinities: { ...output.styleAffinities, CASUAL: 3 },
+    });
+    if (!result.usable) throw new Error("deveria ser utilizável");
+    expect(result.attributes).toMatchObject({
+      formalityMin: 1,
+      formalityMax: 5,
+      climates: ["HOT", "MILD", "COLD"],
+      colorPrimary: { hex: "#808080" },
+    });
+    expect(result.attributes.styleAffinities.CASUAL).toBe(1);
+  });
+
+  it("devolve o motivo quando a foto não serve", async () => {
+    const { result } = await classifyItem(fake, { ...image, filename: "varias-pecas.jpg" });
+    expect(result).toMatchObject({ usable: false, reason: "MULTIPLE_ITEMS" });
+  });
+});
+
+describe("buildLooks", () => {
+  it("monta looks válidos com o provedor fake", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "polo.jpg", "chino.jpg", "jeans.jpg", "loafer.jpg", "tenis.jpg"]);
+    const result = await buildLooks(fake, request(), items);
+    expect(result.outfits.length).toBeGreaterThanOrEqual(2);
+    expect(result.attempts).toBe(1);
+    const ids = new Set(items.map((i) => i.id));
+    for (const outfit of result.outfits) {
+      expect(outfit.items.every((i) => ids.has(i.itemId))).toBe(true);
+    }
+  });
+
+  it("descarta look com peça inventada e mantém os válidos", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "chino.jpg", "loafer.jpg"]);
+    const provider = scripted([
+      { outfits: [look("SAFE", ["p1", "p2", "p3"]), look("ELEGANT", ["p1", "p2", "p99"])], limitations: [" Falta um casaco. "] },
+    ]);
+    const result = await buildLooks(provider, request(), items);
+    expect(result.outfits.map((o) => o.type)).toEqual(["SAFE"]);
+    expect(result.limitations).toEqual(["Falta um casaco."]);
+    expect(result.outfits[0]!.items[0]!.itemId).toBe(items[0]!.id);
+  });
+
+  it("descarta alternativa que repete as mesmas peças", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "chino.jpg", "loafer.jpg"]);
+    const provider = scripted([
+      { outfits: [look("SAFE", ["p1", "p2", "p3"]), look("CREATIVE", ["p1", "p2", "p3"])], limitations: [] },
+    ]);
+    expect((await buildLooks(provider, request(), items)).outfits).toHaveLength(1);
+  });
+
+  it("tenta de novo com os motivos quando nada é válido", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "chino.jpg", "loafer.jpg"]);
+    const provider = scripted([
+      { outfits: [look("SAFE", ["p1", "p1", "p3"])], limitations: [] },
+      { outfits: [look("SAFE", ["p1", "p2", "p3"])], limitations: [] },
+    ]);
+    const result = await buildLooks(provider, request(), items);
+    expect(result.attempts).toBe(2);
+    expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10 });
+    expect(provider.calls[1]!.feedback?.join(" ")).toContain("p1");
+    expect(buildLooksUserMessage(provider.calls[1]!)).toContain("tentativa anterior");
+  });
+
+  it("falha com NO_VALID_OUTFIT depois da segunda tentativa", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "chino.jpg", "loafer.jpg"]);
+    const provider = scripted([
+      { outfits: [], limitations: [] },
+      { outfits: [look("SAFE", ["p1", "p2", "x"])], limitations: [] },
+    ]);
+    await expect(buildLooks(provider, request(), items)).rejects.toMatchObject({ code: "NO_VALID_OUTFIT" });
+  });
+
+  it("exige a peça obrigatória em todos os looks", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "polo.jpg", "chino.jpg", "loafer.jpg"]);
+    const provider = scripted([
+      { outfits: [look("SAFE", ["p1", "p3", "p4"]), look("ELEGANT", ["p2", "p3", "p4"])], limitations: [] },
+    ]);
+    const result = await buildLooks(provider, request({ requiredItemId: items[1]!.id }), items);
+    expect(result.outfits.map((o) => o.type)).toEqual(["ELEGANT"]);
+    expect(provider.calls[0]!.requiredRef).toBe("p2");
+  });
+});
+
+describe("prompt de looks", () => {
+  it("lista as peças por ref e isola a observação do usuário", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "chino.jpg"]);
+    const text = buildLooksUserMessage({
+      request: request({ note: "vou andar bastante" }),
+      candidates: items.map((item, i) => ({ ...item, ref: `p${i + 1}` })),
+    });
+    expect(text).toContain('- p1 | TOP | Camisa de linho | "Camisa de linho"');
+    expect(text).toContain("<observacao_do_usuario>\nvou andar bastante\n</observacao_do_usuario>");
+    expect(text).not.toContain(items[0]!.id);
+  });
+});
+
+describe("createProvider", () => {
+  it("não cai no fake quando falta a chave", () => {
+    expect(() => createProvider({})).toThrow(AiError);
+    expect(createProvider({ AI_PROVIDER: "fake" }).name).toBe("fake");
+    expect(createProvider({ ANTHROPIC_API_KEY: "sk-ant-teste" }).name).toBe("anthropic");
+  });
+});

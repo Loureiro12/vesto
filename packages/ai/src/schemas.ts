@@ -1,0 +1,142 @@
+import { z } from "zod";
+import {
+  CLIMATES,
+  COLOR_FAMILIES,
+  FITS,
+  ItemAttributesSchema,
+  LAYERS,
+  MATERIALS,
+  OUTFIT_TYPES,
+  PATTERNS,
+  REJECTION_REASONS,
+  SLOTS,
+  STYLES,
+  SUBCATEGORIES,
+  categoryOf,
+  type ItemAttributes,
+  type RejectionReason,
+  type Style,
+} from "@vesto/domain";
+
+// Esquemas enviados ao Claude como structured output. Ficam sem min/max e sem
+// regex de propósito: a API só garante o formato, e os limites são aplicados
+// depois, em normalizeClassification e validateOutfit.
+
+const AiColorSchema = z.object({
+  name: z.string().describe("Nome da cor em português, como o dono da peça diria: 'Off-white', 'Azul-marinho'"),
+  family: z.enum(COLOR_FAMILIES),
+  hex: z.string().describe("Hexadecimal aproximado no formato #RRGGBB"),
+});
+
+const affinityShape = Object.fromEntries(
+  STYLES.map((style) => [style, z.number().describe("Afinidade de 0 a 1")]),
+) as Record<Style, z.ZodNumber>;
+
+export const AiClassificationSchema = z.object({
+  usable: z
+    .boolean()
+    .describe("false quando a foto não permite cadastrar exatamente uma peça de roupa, calçado ou acessório"),
+  rejectionReason: z.enum(REJECTION_REASONS).describe("NONE quando usable é true"),
+  rejectionDetail: z.string().describe("Uma frase curta em português explicando o problema; vazio quando usable é true"),
+  name: z.string().describe("Nome curto em português, até 4 palavras, sem marca: 'Camisa de linho', 'Chino bege'"),
+  subcategory: z.enum(SUBCATEGORIES),
+  colorPrimary: AiColorSchema,
+  colorsSecondary: z.array(AiColorSchema).describe("Até 3 cores secundárias visíveis; vazio para peça de uma cor só"),
+  pattern: z.enum(PATTERNS),
+  formalityMin: z.number().int().describe("1 a 5, a ocasião mais casual em que a peça funciona"),
+  formalityMax: z.number().int().describe("1 a 5, a ocasião mais formal em que a peça funciona"),
+  climates: z.array(z.enum(CLIMATES)).describe("Climas em que a peça é confortável"),
+  material: z.enum(MATERIALS).describe("UNKNOWN quando não dá para dizer pela foto"),
+  materialInferred: z.boolean().describe("true quando o material é um palpite pela aparência, não uma certeza"),
+  fit: z.enum(FITS).describe("UNKNOWN quando a foto não mostra a modelagem"),
+  fitInferred: z.boolean().describe("true quando a modelagem é um palpite"),
+  layer: z.enum(LAYERS),
+  styleAffinities: z.object(affinityShape),
+});
+export type AiClassification = z.infer<typeof AiClassificationSchema>;
+
+export const AiLooksSchema = z.object({
+  outfits: z.array(
+    z.object({
+      type: z.enum(OUTFIT_TYPES),
+      name: z.string().describe("Nome curto do look em português, até 4 palavras: 'Linho e loafer'"),
+      items: z.array(
+        z.object({
+          ref: z.string().describe("Referência da peça exatamente como veio na lista, por exemplo 'p3'"),
+          slot: z.enum(SLOTS),
+        }),
+      ),
+      explanation: z
+        .string()
+        .describe("2 a 3 frases em português, falando com o usuário, sobre por que o look funciona para o pedido"),
+      stylingTips: z.array(z.string()).describe("1 ou 2 dicas práticas de como usar as peças"),
+    }),
+  ),
+  limitations: z
+    .array(z.string())
+    .describe("Ressalvas honestas em português, por exemplo uma peça que faria falta; vazio se não houver"),
+});
+export type AiLooks = z.infer<typeof AiLooksSchema>;
+
+const REJECTION_MESSAGES: Record<Exclude<RejectionReason, "NONE">, string> = {
+  MULTIPLE_ITEMS: "A foto tem mais de uma peça. Fotografe uma peça por vez.",
+  NOT_CLOTHING: "Não encontramos uma peça de roupa, calçado ou acessório na foto.",
+  TOO_DARK_OR_BLURRY: "A foto ficou escura ou sem foco. Tente de novo com mais luz.",
+  OTHER: "Não conseguimos identificar a peça nesta foto.",
+};
+
+export type NormalizedClassification =
+  | { usable: true; attributes: ItemAttributes }
+  | { usable: false; reason: RejectionReason; message: string };
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+function normalizeHex(hex: string): string {
+  const match = /^#?([0-9a-fA-F]{6})$/.exec(hex.trim());
+  // Cinza neutro quando o modelo devolve algo que não é uma cor.
+  return match ? `#${match[1]!.toUpperCase()}` : "#808080";
+}
+
+/**
+ * Converte a saída do modelo nos atributos do domínio. O formato já vem
+ * garantido pelo structured output; aqui entram os limites que o esquema não
+ * expressa (faixas, tamanhos, coerência) e a categoria derivada da subcategoria.
+ */
+export function normalizeClassification(ai: AiClassification): NormalizedClassification {
+  if (!ai.usable) {
+    const reason = ai.rejectionReason === "NONE" ? "OTHER" : ai.rejectionReason;
+    return { usable: false, reason, message: REJECTION_MESSAGES[reason] };
+  }
+
+  const a = clamp(Math.round(ai.formalityMin), 1, 5);
+  const b = clamp(Math.round(ai.formalityMax), 1, 5);
+  const color = (c: AiClassification["colorPrimary"]) => ({
+    name: c.name.trim().slice(0, 40) || "Sem nome",
+    family: c.family,
+    hex: normalizeHex(c.hex),
+  });
+  const climates = [...new Set(ai.climates)];
+
+  const attributes = ItemAttributesSchema.parse({
+    name: ai.name.trim().slice(0, 60),
+    category: categoryOf(ai.subcategory),
+    subcategory: ai.subcategory,
+    colorPrimary: color(ai.colorPrimary),
+    colorsSecondary: ai.colorsSecondary.slice(0, 3).map(color),
+    pattern: ai.pattern,
+    formalityMin: Math.min(a, b),
+    formalityMax: Math.max(a, b),
+    // Sem clima informado, a peça não é filtrada por clima.
+    climates: climates.length > 0 ? climates : ["HOT", "MILD", "COLD"],
+    material: ai.material,
+    // UNKNOWN é sempre incerto, por definição.
+    materialInferred: ai.materialInferred || ai.material === "UNKNOWN",
+    fit: ai.fit,
+    fitInferred: ai.fitInferred || ai.fit === "UNKNOWN",
+    layer: ai.layer,
+    styleAffinities: Object.fromEntries(
+      STYLES.map((s) => [s, Math.round(clamp(ai.styleAffinities[s], 0, 1) * 100) / 100]),
+    ),
+  });
+  return { usable: true, attributes };
+}
