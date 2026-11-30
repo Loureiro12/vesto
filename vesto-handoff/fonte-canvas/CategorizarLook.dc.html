@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Categorizar look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#202420}
+a{color:#34483A;text-decoration:none}a:hover{color:#202420}
+button,input{font-family:inherit}button{cursor:pointer}
+input::placeholder{color:#626B62}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F3ED; position: relative; overflow: hidden">
+<div aria-hidden="true" style="padding: 122px 24px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="grid-row: span 2; height: 270px; border-radius: 20px; background: #FFFFFF"></div>
+<div style="height: 130px; border-radius: 20px; background: #FFFFFF"></div>
+<div style="height: 130px; border-radius: 20px; background: #FFFFFF"></div>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(32, 36, 32, 0.55)"></div>
+<div role="dialog" aria-label="Categorizar look" style="position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 10px 24px 28px; border-radius: 28px 28px 0 0; background: #F5F3ED; display: flex; flex-direction: column">
+<div aria-hidden="true" style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #A7AD9B"></div>
+<div style="margin-top: 14px; display: flex; align-items: center; justify-content: space-between">
+<div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 22px; letter-spacing: -0.4px">Categorizar look</h1>
+<div style="font-size: 13px; color: #626B62">Linho e loafer · pode estar em mais de uma</div>
+</div>
+<a href="Look.dc.html" aria-label="Fechar" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -12px; color: #202420">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</a>
+</div>
+<div style="margin-top: 14px; background: #FFFFFF; border: 1px solid #DDDCD5; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="5">
+<button onClick="{{ c.toggle }}" role="checkbox" aria-checked="{{ c.checked }}" style="display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0; background: none; border: none; border-bottom: 1px solid #ECEAE2; font-size: 16px; font-weight: 500; color: #202420">
+<span>{{ c.label }} <span style="font-size: 13px; font-weight: 400; color: #626B62">{{ c.count }}</span></span>
+<span aria-hidden="true" style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; box-sizing: border-box; border-radius: 8px; border: 2px solid {{ c.boxBorder }}; background: {{ c.boxBg }}; color: #FFFFFF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
+</button>
+</sc-for>
+<div style="display: flex; align-items: center; gap: 10px; height: 60px">
+<label for="nova" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Nova categoria</label>
+<input id="nova" type="text" placeholder="Nova categoria" style="flex-grow: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid #A7AD9B; background: #FFFFFF; font-size: 15px; color: #202420">
+<button style="flex-shrink: 0; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #34483A; background: #FFFFFF; color: #34483A; font-size: 14px; font-weight: 600">Criar</button>
+</div>
+</div>
+<a href="Look.dc.html" style="margin-top: 16px; display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 16px; background: #34483A; color: #FFFFFF; font-weight: 600; font-size: 16px">Salvar</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const on = (this.state && this.state.on) || { 'Encontros': true };
+const list = [['Trabalho', '2 looks'], ['Encontros', '1 look'], ['Fim de semana', '2 looks'], ['Viagem', 'vazia'], ['Eventos', 'vazia']];
+return { cats: list.map(([label, count]) => {
+const sel = !!on[label];
+return { label, count, checked: sel ? 'true' : 'false', boxBorder: sel ? '#34483A' : '#A7AD9B', boxBg: sel ? '#34483A' : '#FFFFFF', toggle: () => this.setState({ on: { ...on, [label]: !sel } }) };
+}) };
+}
+}
+</script>
+</body>
+</html>

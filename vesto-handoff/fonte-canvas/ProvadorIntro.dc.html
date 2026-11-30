@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Provador: sua foto</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#202420}
+a{color:#34483A;text-decoration:none}a:hover{color:#202420}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F3ED; padding: 56px 24px 20px; display: flex; flex-direction: column">
+<a href="Look.dc.html" aria-label="Voltar" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; color: #202420">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+</a>
+<h1 style="margin: 8px 0 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 28px; line-height: 1.15; letter-spacing: -0.5px">Veja o look em você</h1>
+<p style="margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: #626B62">Envie uma foto de corpo inteiro e mostramos uma prévia de cada look antes de você vestir.</p>
+<div style="margin-top: 16px; display: flex; gap: 16px; align-items: center">
+<div style="flex-shrink: 0; width: 120px; height: 172px; border-radius: 20px; border: 2px dashed #A7AD9B; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="62" height="144" viewBox="0 0 120 280" fill="#A7AD9B"><circle cx="60" cy="28" r="18"></circle><path d="M36 54h48l16 60-14 4-8-30v52H42V88l-8 30-14-4z"></path><path d="M42 146h36l4 104H64l-4-76-4 76H38z"></path><path d="M34 254h24v12H30zM62 254h24l4 12H62z"></path></svg>
+</div>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.4">
+<li style="display: flex; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34483A" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><path d="M5 12l5 5 9-10"></path></svg>Corpo inteiro, de frente, braços soltos</li>
+<li style="display: flex; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34483A" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><path d="M5 12l5 5 9-10"></path></svg>Boa luz e fundo simples</li>
+<li style="display: flex; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34483A" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><path d="M5 12l5 5 9-10"></path></svg>Só você na foto, com roupa mais justa</li>
+</ul>
+</div>
+<div style="margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: #E9ECE3; display: flex; gap: 10px; font-size: 13px; line-height: 1.45; color: #2A3A2F">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+<span>Sua foto é privada. Ela é usada só para gerar as suas prévias, não treina modelos e pode ser apagada a qualquer momento no perfil.</span>
+</div>
+<div style="margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid #DDDCD5; font-size: 13px; line-height: 1.45; color: #4F574F">A prévia é uma simulação feita por IA. Ela mostra cores e proporções, mas não garante tamanho nem caimento.</div>
+<button onClick="{{ toggle }}" role="checkbox" aria-checked="{{ checked }}" style="margin-top: 12px; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0; background: none; border: none; text-align: left; font-size: 14px; font-weight: 500; line-height: 1.35; color: #202420">
+<span aria-hidden="true" style="flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; box-sizing: border-box; border-radius: 8px; border: 2px solid {{ boxBorder }}; background: {{ boxBg }}; color: #FFFFFF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>
+Autorizo o uso da minha foto para gerar prévias com IA
+</button>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 2px; align-items: center">
+<a href="ProvadorFoto.dc.html" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; border-radius: 16px; background: #34483A; color: #FFFFFF; font-weight: 600; font-size: 16px">Tirar foto</a>
+<a href="ProvadorFoto.dc.html" style="display: flex; align-items: center; height: 44px; font-weight: 600; font-size: 15px">Escolher da galeria</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const on = !(this.state && this.state.off);
+return { checked: on ? 'true' : 'false', boxBorder: on ? '#34483A' : '#A7AD9B', boxBg: on ? '#34483A' : '#FFFFFF', toggle: () => this.setState({ off: on }) };
+}
+}
+</script>
+</body>
+</html>

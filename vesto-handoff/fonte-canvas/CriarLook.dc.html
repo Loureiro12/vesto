@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Criar look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#202420}
+a{color:#202420;text-decoration:none}a:hover{color:#34483A}
+button,input{font-family:inherit}button{cursor:pointer}
+input::placeholder{color:#626B62}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F3ED; display: flex; flex-direction: column">
+<div style="flex-grow: 1; padding: 60px 24px 0; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 4px; margin-top: -8px">
+<a href="MeusLooks.dc.html" aria-label="Voltar para Looks" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+</a>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 26px; letter-spacing: -0.5px">Criar look</h1>
+</div>
+<div style="margin-top: 16px; font-size: 14px; font-weight: 600">Qual é a ocasião?</div>
+<div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ occasions }}" as="o" hint-placeholder-count="9">
+<button onClick="{{ o.pick }}" aria-pressed="{{ o.pressed }}" style="height: 44px; border-radius: 14px; font-size: 14px; font-weight: 500; border: 1px solid {{ o.border }}; background: {{ o.bg }}; color: {{ o.fg }}">{{ o.label }}</button>
+</sc-for>
+</div>
+<div style="margin-top: 16px; font-size: 14px; font-weight: 600">Como você quer se vestir?</div>
+<div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: #E7E5DC">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+<button onClick="{{ m.pick }}" aria-pressed="{{ m.pressed }}" style="height: 44px; border-radius: 12px; border: none; font-size: 14px; font-weight: 600; background: {{ m.bg }}; color: {{ m.fg }}">{{ m.label }}</button>
+</sc-for>
+</div>
+<div style="margin-top: 16px; background: #FFFFFF; border: 1px solid #DDDCD5; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+<button style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0; background: none; border: none; border-bottom: 1px solid #ECEAE2; font-size: 15px; color: #202420"><span style="color: #626B62">Clima</span><span style="font-weight: 600">24° · Ameno ›</span></button>
+<button style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0; background: none; border: none; border-bottom: 1px solid #ECEAE2; font-size: 15px; color: #202420"><span style="color: #626B62">Período</span><span style="font-weight: 600">Noite ›</span></button>
+<button onClick="{{ togglePreview }}" role="switch" aria-checked="{{ previewOn }}" style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0; background: none; border: none; border-bottom: 1px solid #ECEAE2; font-size: 15px; color: #202420"><span style="color: #626B62">Gerar prévia em mim</span><span aria-hidden="true" style="width: 44px; height: 26px; border-radius: 13px; background: {{ previewTrack }}; position: relative"><span style="position: absolute; top: 3px; left: {{ previewKnob }}; width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF"></span></span></button>
+<button style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0; background: none; border: none; font-size: 15px; color: #202420"><span style="color: #626B62">Peça obrigatória</span><span style="font-weight: 600; color: #34483A">Escolher ›</span></button>
+</div>
+<label for="obs" style="margin-top: 16px; font-size: 14px; font-weight: 600">Algo a considerar? <span style="font-weight: 400; color: #626B62">(opcional)</span></label>
+<input id="obs" type="text" placeholder="Ex.: vou andar bastante" style="margin-top: 8px; height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; border: 1px solid #A7AD9B; background: #FFFFFF; font-size: 15px; color: #202420">
+<a href="Look.dc.html" style="margin-top: 16px; display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 16px; background: #34483A; color: #FFFFFF; font-weight: 600; font-size: 16px">Gerar looks</a>
+<div style="margin-top: 8px; text-align: center; font-size: 12px; color: #626B62">27 de 30 gerações disponíveis neste mês</div>
+</div>
+<nav aria-label="Principal" style="height: 84px; box-sizing: border-box; padding: 8px 12px 20px; background: #FFFFFF; border-top: 1px solid #DDDCD5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+<a href="Inicio.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: #626B62"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg>Início</a>
+<a href="Guarda-roupa.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: #626B62"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a2 2 0 1 1 2-2M12 8v2l9 6v2H3v-2l9-6"/></svg>Roupas</a>
+<a href="MeusLooks.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #34483A"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Looks</a>
+<a href="StyleGap.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: #626B62"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-8M15 8h5v5"/></svg>Evolução</a>
+<a href="Perfil.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: #626B62"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>Perfil</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const occ = s.occ || 'Restaurante';
+const mode = s.mode || 'Transição';
+const occasions = ['Dia a dia', 'Trabalho', 'Reunião', 'Encontro', 'Restaurante', 'Festa', 'Casamento', 'Viagem', 'Outra'].map((label) => {
+const on = label === occ;
+return { label, pressed: on ? 'true' : 'false', border: on ? '#34483A' : '#DDDCD5', bg: on ? '#34483A' : '#FFFFFF', fg: on ? '#FFFFFF' : '#202420', pick: () => this.setState({ occ: label }) };
+});
+const modes = ['Atual', 'Transição', 'Ideal'].map((label) => {
+const on = label === mode;
+return { label, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#202420' : '#4F574F', pick: () => this.setState({ mode: label }) };
+});
+const prev = !!s.prev;
+return { occasions, modes, previewOn: prev ? 'true' : 'false', previewTrack: prev ? '#34483A' : '#A7AD9B', previewKnob: prev ? '21px' : '3px', togglePreview: () => this.setState({ prev: !prev }) };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Medidas e foto do provador</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#202420}
+a{color:#34483A;text-decoration:none}a:hover{color:#202420}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F3ED; padding: 56px 24px 24px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 4px">
+<a href="Perfil.dc.html" aria-label="Voltar" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; color: #202420">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+</a>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 24px; letter-spacing: -0.4px">Medidas e foto</h1>
+</div>
+<h2 style="margin: 18px 0 0; font-size: 16px; font-weight: 600">Foto do provador</h2>
+<div style="margin-top: 10px; background: #FFFFFF; border: 1px solid #DDDCD5; border-radius: 20px; padding: 14px; display: flex; gap: 14px; align-items: center">
+<div style="flex-shrink: 0; width: 84px; height: 120px; border-radius: 14px; background: #E4DDCF; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="42" height="98" viewBox="0 0 120 280" fill="#A39A88"><circle cx="60" cy="28" r="18"/><path d="M36 54h48l16 60-14 4-8-30v52H42V88l-8 30-14-4z"/><path d="M42 146h36l4 104H64l-4-76-4 76H38z"/><path d="M34 254h24v12H30zM62 254h24l4 12H62z"/></svg>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start">
+<div style="font-size: 15px; font-weight: 600">Foto enviada</div>
+<div style="font-size: 13px; line-height: 1.4; color: #626B62">Privada. Usada só para gerar as suas prévias.</div>
+<a href="ProvadorIntro.dc.html" style="display: flex; align-items: center; height: 44px; margin-bottom: -8px; font-size: 14px; font-weight: 600">Trocar foto</a>
+</div>
+</div>
+<div style="margin-top: 10px; background: #FFFFFF; border: 1px solid #DDDCD5; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+<button onClick="{{ toggle }}" role="switch" aria-checked="{{ on }}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 0; background: none; border: none; border-bottom: 1px solid #ECEAE2; text-align: left; color: #202420">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">Prévia automática</span><span style="font-size: 13px; color: #626B62">Gerar a prévia em todo look novo</span></span>
+<span aria-hidden="true" style="flex-shrink: 0; width: 46px; height: 28px; border-radius: 14px; background: {{ track }}; position: relative"><span style="position: absolute; top: 3px; left: {{ knob }}; width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF"></span></span>
+</button>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 48px; font-size: 15px"><span style="font-weight: 500">Prévias neste mês</span><span style="color: #626B62">[USO] de [LIMITE]</span></div>
+</div>
+<button style="margin-top: 4px; align-self: flex-start; height: 44px; padding: 0; background: none; border: none; font-size: 15px; font-weight: 600; color: #A33A3A">Apagar foto e todas as prévias</button>
+<h2 style="margin: 14px 0 0; font-size: 16px; font-weight: 600">Medidas e tamanhos <span style="font-weight: 400; color: #626B62">(opcional)</span></h2>
+<div style="margin-top: 10px; background: #FFFFFF; border: 1px solid #DDDCD5; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column; font-size: 15px">
+<button style="display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0; background: none; border: none; border-bottom: 1px solid #ECEAE2; font-size: 15px; color: #202420"><span style="font-weight: 500">Altura e peso</span><span style="color: #626B62">Adicionar ›</span></button>
+<button style="display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0; background: none; border: none; border-bottom: 1px solid #ECEAE2; font-size: 15px; color: #202420"><span style="font-weight: 500">Tamanho de camisa e calça</span><span style="color: #626B62">Adicionar ›</span></button>
+<button style="display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0; background: none; border: none; font-size: 15px; color: #202420"><span style="font-weight: 500">Número do calçado</span><span style="color: #626B62">Adicionar ›</span></button>
+</div>
+<p style="margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: #626B62">Esses dados servem para conforto e caimento. Nunca para julgar o seu corpo.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const on = !!(this.state && this.state.on);
+return { on: on ? 'true' : 'false', track: on ? '#34483A' : '#A7AD9B', knob: on ? '21px' : '3px', toggle: () => this.setState({ on: !on }) };
+}
+}
+</script>
+</body>
+</html>

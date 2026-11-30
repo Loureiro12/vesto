@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Estilo atual</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#202420}
+a{color:#34483A;text-decoration:none}a:hover{color:#202420}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F3ED; padding: 56px 24px 32px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="Rotina.dc.html" aria-label="Voltar" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; color: #202420">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+</a>
+<div style="flex-grow: 1; height: 6px; border-radius: 3px; background: #DDDCD5"><div style="width: 50%; height: 6px; border-radius: 3px; background: #34483A"></div></div>
+<div style="font-size: 13px; font-weight: 500; color: #626B62">4 de 8</div>
+</div>
+<h1 style="margin: 24px 0 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 28px; line-height: 1.15; letter-spacing: -0.5px">Como você se veste hoje?</h1>
+<p style="margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: #626B62">Não precisa saber o nome do estilo. Escolha o que mais parece com você.</p>
+<div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ styles }}" as="g" hint-placeholder-count="6">
+<button onClick="{{ g.pick }}" aria-pressed="{{ g.selected }}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 10px 16px; border-radius: 16px; text-align: left; border: {{ g.border }}; background: {{ g.bg }}; color: #202420">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600">{{ g.label }}</span>
+<span style="font-size: 13px; color: #626B62">{{ g.hint }}</span>
+</span>
+<span aria-hidden="true" style="flex-shrink: 0; width: 22px; height: 22px; box-sizing: border-box; border-radius: 11px; border: {{ g.dot }}; background: #FFFFFF"></span>
+</button>
+</sc-for>
+</div>
+<a href="TesteVisual.dc.html" style="margin-top: auto; display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 16px; background: #34483A; color: #FFFFFF; font-weight: 600; font-size: 16px">Continuar</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const picked = (this.state && this.state.picked) || 'street';
+const list = [
+{ id: 'basic', label: 'Básico', hint: 'Camiseta, jeans e tênis' },
+{ id: 'street', label: 'Urbano', hint: 'Peças largas, moletom, tênis chamativo' },
+{ id: 'smart', label: 'Arrumado casual', hint: 'Polo ou camisa, chino, sapatênis' },
+{ id: 'formal', label: 'Social', hint: 'Camisa, alfaiataria, sapato' },
+{ id: 'sport', label: 'Esportivo', hint: 'Roupa de treino no dia a dia' },
+{ id: 'none', label: 'Não sei dizer', hint: 'O teste visual vai ajudar' }
+];
+return { styles: list.map((g) => {
+const on = g.id === picked;
+return { ...g, selected: on ? 'true' : 'false', border: on ? '2px solid #34483A' : '1px solid #DDDCD5', bg: on ? '#E9ECE3' : '#FFFFFF', dot: on ? '7px solid #34483A' : '2px solid #A7AD9B', pick: () => this.setState({ picked: g.id }) };
+}) };
+}
+}
+</script>
+</body>
+</html>
