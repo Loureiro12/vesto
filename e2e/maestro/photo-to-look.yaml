@@ -1,0 +1,121 @@
+# Fluxo de ponta a ponta no app: fotos -> pendências -> revisão -> look.
+# Roda no Expo Go do simulador iOS, com o Metro em 127.0.0.1:8081
+# (`pnpm mobile`), o Supabase local e as Edge Functions no ar.
+#
+# Escrito para AI_PROVIDER=fake (determinístico). Com o Claude de verdade os
+# passos marcados como "optional" podem não se aplicar.
+appId: host.exp.Exponent
+---
+- clearState
+- openLink: "exp://127.0.0.1:8081?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1"
+# Diálogos do Expo Go na primeira abertura.
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "add-first-item"
+    timeout: 180000
+- tapOn:
+    text: "Continue"
+    optional: true
+- tapOn:
+    text: "Close"
+    optional: true
+- assertVisible: "Comece com oito peças"
+
+# Tela 14: envia as fotos de exemplo (seis peças e uma foto com duas peças).
+- tapOn:
+    id: "add-first-item"
+- assertVisible: "Nova peça"
+- tapOn:
+    id: "use-samples"
+
+# Tela 15: as peças passam por envio, fila e processamento.
+- assertVisible: "Pendências"
+- extendedWaitUntil:
+    visible: "Não conseguimos processar"
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: "pending-working"
+    timeout: 120000
+- assertVisible: "A foto tem mais de uma peça. Fotografe uma peça por vez."
+- takeScreenshot: 15-pendencias
+
+# Tela 16: confirma as seis peças; a revisão avança sozinha para a próxima.
+- tapOn:
+    id: "pending-review"
+    index: 0
+- assertVisible: "Revisar peça"
+- assertVisible: "1 de 6"
+# Material e modelagem vêm marcados como palpite da IA.
+- scrollUntilVisible:
+    element:
+      text: ".*Inferido.*"
+    direction: DOWN
+- repeat:
+    times: 6
+    commands:
+      - tapOn:
+          id: "confirm-item"
+      - waitForAnimationToEnd
+
+# Tela 12: as seis peças estão no guarda-roupa.
+- extendedWaitUntil:
+    visible: "6 de 50 peças no beta"
+    timeout: 30000
+- assertVisible:
+    id: "item-LINEN_SHIRT"
+- assertVisible:
+    id: "item-LOAFER"
+
+# Telas 19 e 20: gera o look para um jantar.
+- tapOn:
+    id: "create-look"
+- tapOn:
+    id: "occasion-RESTAURANT"
+- tapOn:
+    id: "generate-looks"
+- extendedWaitUntil:
+    visible:
+      id: "look-name"
+    timeout: 120000
+- assertVisible:
+    id: "look-item-TOP"
+- assertVisible:
+    id: "look-item-BOTTOM"
+- assertVisible:
+    id: "look-item-FOOTWEAR"
+- assertVisible:
+    id: "look-explanation"
+- takeScreenshot: 20-look
+- tapOn:
+    id: "alternative-ELEGANT"
+    optional: true
+- tapOn:
+    id: "wear-look"
+- extendedWaitUntil:
+    visible: "6 de 50 peças no beta"
+    timeout: 30000
+
+# Tela 23: com o loafer sujo, não sobra calçado para um casamento.
+- tapOn:
+    id: "item-LOAFER"
+- tapOn: "Marcar como suja"
+- assertVisible: ".*Suja.*"
+- takeScreenshot: 12-guarda-roupa
+- tapOn:
+    id: "create-look"
+- tapOn:
+    id: "occasion-WEDDING"
+- tapOn:
+    id: "generate-looks"
+- extendedWaitUntil:
+    visible:
+      id: "missing-title"
+    timeout: 60000
+- assertVisible: ".*Nenhum disponível.*"
+- assertVisible:
+    id: "mark-available"
+- takeScreenshot: 23-look-sem-pecas

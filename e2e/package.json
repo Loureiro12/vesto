@@ -1,0 +1,24 @@
+{
+  "name": "@vesto/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "api": "vitest run --config vitest.config.ts",
+    "maestro": "maestro test maestro/photo-to-look.yaml",
+    "fixtures": "node fixtures/generate.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@vesto/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/ws": "^8.18.2",
+    "sharp": "^0.34.0",
+    "typescript": "~6.0.3",
+    "vitest": "^3.0.0",
+    "ws": "^8.23.1"
+  }
+}
