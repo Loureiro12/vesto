@@ -45,6 +45,7 @@ function scripted(responses: AiLooks[]): AiProvider & { calls: ProposeLooksInput
     calls,
     classifyItem: fake.classifyItem.bind(fake),
     checkPersonPhoto: fake.checkPersonPhoto.bind(fake),
+    analyzeReference: fake.analyzeReference.bind(fake),
     async proposeLooks(input) {
       calls.push(input);
       const output = responses[calls.length - 1];
@@ -176,6 +177,37 @@ describe("prompt de looks", () => {
     expect(text).toContain('- p1 | TOP | Camisa de linho | "Camisa de linho"');
     expect(text).toContain("<observacao_do_usuario>\nvou andar bastante\n</observacao_do_usuario>");
     expect(text).not.toContain(items[0]!.id);
+  });
+});
+
+describe("preferências no prompt de looks", () => {
+  it("leva cores evitadas, restrições, referências e descartes", async () => {
+    const items = await wardrobe(["camisa-linho.jpg", "chino.jpg"]);
+    const text = buildLooksUserMessage({
+      request: request(),
+      candidates: items.map((item, i) => ({ ...item, ref: `p${i + 1}` })),
+      context: {
+        avoidedColors: ["Preto", "Rosa"],
+        restrictions: ["Não uso sapato social"],
+        dressCode: null,
+        referenceTraits: ["Tons neutros"],
+        dismissalFeedback: ["Formal demais em looks para Restaurante (2 vezes)"],
+      },
+    });
+    expect(text).toContain("Preferências do usuário");
+    expect(text).toContain("- Cores que evita: Preto, Rosa");
+    expect(text).toContain("  - Formal demais em looks para Restaurante (2 vezes)");
+    expect(text).not.toContain("Dress code");
+  });
+
+  it("omite a seção quando não há preferências", async () => {
+    const items = await wardrobe(["camisa-linho.jpg"]);
+    const text = buildLooksUserMessage({
+      request: request(),
+      candidates: items.map((item, i) => ({ ...item, ref: `p${i + 1}` })),
+      context: { avoidedColors: [], restrictions: [], dressCode: null, referenceTraits: [], dismissalFeedback: [] },
+    });
+    expect(text).not.toContain("Preferências do usuário");
   });
 });
 

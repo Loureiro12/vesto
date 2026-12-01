@@ -98,6 +98,15 @@ export function toPhotoCheck(ai: AiPhotoCheck): PhotoCheck {
   return { ...ai, approved: reason === null, reason };
 }
 
+export const AiReferenceSchema = z.object({
+  usable: z.boolean().describe("false quando a imagem não mostra roupas que deem para analisar"),
+  traits: z
+    .array(z.string())
+    .describe("2 a 4 características das roupas, em português, com até 4 palavras cada: 'Tons neutros', 'Camisa sobre camiseta'"),
+  styleAffinities: z.object(affinityShape),
+});
+export type AiReference = z.infer<typeof AiReferenceSchema>;
+
 const REJECTION_MESSAGES: Record<Exclude<RejectionReason, "NONE">, string> = {
   MULTIPLE_ITEMS: "A foto tem mais de uma peça. Fotografe uma peça por vez.",
   NOT_CLOTHING: "Não encontramos uma peça de roupa, calçado ou acessório na foto.",

@@ -1,6 +1,6 @@
 import { STYLES, type Style, type Subcategory } from "@vesto/domain";
 import type { AiCallMeta, AiProvider, Candidate, ClassifyInput, ProposeLooksInput } from "./provider.ts";
-import type { AiClassification, AiLooks, AiPhotoCheck } from "./schemas.ts";
+import type { AiClassification, AiLooks, AiPhotoCheck, AiReference } from "./schemas.ts";
 
 // Provedor determinístico para testes e para rodar o app sem chave da
 // Anthropic. Ele NÃO olha a imagem: decide pela palavra-chave no nome do
@@ -77,6 +77,20 @@ export class FakeProvider implements AiProvider {
         fullBody: !name.includes("meio-corpo"),
         lighting: !name.includes("escura"),
         singlePerson: !name.includes("grupo"),
+      },
+    };
+  }
+
+  async analyzeReference(input: ClassifyInput): Promise<AiCallMeta & { output: AiReference }> {
+    const name = slug(input.filename ?? "");
+    const formal = name.includes("social");
+    const styles: Style[] = formal ? ["CLASSIC_FORMAL", "SMART_CASUAL"] : ["SMART_CASUAL", "MINIMALIST"];
+    return {
+      ...META,
+      output: {
+        usable: !name.includes("paisagem"),
+        traits: formal ? ["Alfaiataria", "Tons escuros"] : ["Tons neutros", "Pouca estampa", "Calça de alfaiataria"],
+        styleAffinities: Object.fromEntries(STYLES.map((s) => [s, styles.includes(s) ? 0.8 : 0.2])) as Record<Style, number>,
       },
     };
   }

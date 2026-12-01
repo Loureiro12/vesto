@@ -3,6 +3,7 @@ import {
   outfitSignature,
   validateOutfit,
   type GenerateLooksRequest,
+  type LookContext,
   type Outfit,
   type WardrobeItem,
 } from "@vesto/domain";
@@ -84,6 +85,7 @@ export async function buildLooks(
   provider: AiProvider,
   request: GenerateLooksRequest,
   items: WardrobeItem[],
+  context?: LookContext,
 ): Promise<BuildLooksResult> {
   const candidates: Candidate[] = items.map((item, index) => ({ ...item, ref: `p${index + 1}` }));
   const requiredRef = candidates.find((c) => c.id === request.requiredItemId)?.ref;
@@ -92,7 +94,7 @@ export async function buildLooks(
   let model: string | null = null;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const response = await provider.proposeLooks({ request, candidates, requiredRef, feedback });
+    const response = await provider.proposeLooks({ request, candidates, requiredRef, feedback, context });
     model = response.model;
     usage.inputTokens += response.usage.inputTokens;
     usage.outputTokens += response.usage.outputTokens;

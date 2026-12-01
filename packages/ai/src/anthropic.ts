@@ -7,6 +7,8 @@ import {
   LOOKS_SYSTEM,
   PHOTO_CHECK_SYSTEM,
   PHOTO_CHECK_USER,
+  REFERENCE_SYSTEM,
+  REFERENCE_USER,
   buildLooksUserMessage,
 } from "./prompts.ts";
 import {
@@ -20,9 +22,11 @@ import {
   AiClassificationSchema,
   AiLooksSchema,
   AiPhotoCheckSchema,
+  AiReferenceSchema,
   type AiClassification,
   type AiLooks,
   type AiPhotoCheck,
+  type AiReference,
 } from "./schemas.ts";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -141,6 +145,40 @@ export class AnthropicProvider implements AiProvider {
       assertFinished(message);
       if (!message.parsed_output) {
         throw new AiError("AI_INVALID_OUTPUT", "A verificação da foto não veio no formato esperado.");
+      }
+      return {
+        output: message.parsed_output,
+        model: message.model,
+        usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+      };
+    } catch (error) {
+      throw toAiError(error);
+    }
+  }
+
+  async analyzeReference(input: ClassifyInput): Promise<AiCallMeta & { output: AiReference }> {
+    try {
+      const message = await this.client.messages.parse({
+        model: this.classifyModel,
+        max_tokens: 3000,
+        system: REFERENCE_SYSTEM,
+        output_config: { effort: "low", format: zodOutputFormat(AiReferenceSchema) },
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "image",
+                source: { type: "base64", media_type: input.mediaType, data: input.imageBase64 },
+              },
+              { type: "text", text: REFERENCE_USER },
+            ],
+          },
+        ],
+      });
+      assertFinished(message);
+      if (!message.parsed_output) {
+        throw new AiError("AI_INVALID_OUTPUT", "A análise da referência não veio no formato esperado.");
       }
       return {
         output: message.parsed_output,

@@ -1,5 +1,5 @@
-import type { GenerateLooksRequest, WardrobeItem } from "@vesto/domain";
-import type { AiClassification, AiLooks, AiPhotoCheck } from "./schemas.ts";
+import type { GenerateLooksRequest, LookContext, WardrobeItem } from "@vesto/domain";
+import type { AiClassification, AiLooks, AiPhotoCheck, AiReference } from "./schemas.ts";
 
 export type TokenUsage = { inputTokens: number; outputTokens: number };
 
@@ -28,6 +28,8 @@ export type ProposeLooksInput = {
   candidates: Candidate[];
   /** Ref da peça obrigatória, quando houver. */
   requiredRef?: string;
+  /** Preferências do perfil e histórico de descartes. */
+  context?: LookContext;
   /** Problemas da tentativa anterior, para o modelo corrigir. */
   feedback?: string[];
 };
@@ -38,6 +40,8 @@ export interface AiProvider {
   proposeLooks(input: ProposeLooksInput): Promise<AiCallMeta & { output: AiLooks }>;
   /** Confere se a foto serve para o provador (tela 29). */
   checkPersonPhoto(input: ClassifyInput): Promise<AiCallMeta & { output: AiPhotoCheck }>;
+  /** Lê as roupas de uma imagem de referência (tela 34). */
+  analyzeReference(input: ClassifyInput): Promise<AiCallMeta & { output: AiReference }>;
 }
 
 export type AiErrorCode =
