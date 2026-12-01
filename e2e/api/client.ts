@@ -7,6 +7,7 @@ import {
   ITEM_COLUMNS,
   WARDROBE_BUCKET,
   originalPath,
+  tryonCandidatePath,
   type ClassifyItemResponse,
   type GenerateLooksInput,
   type WardrobeItemRow,
@@ -88,6 +89,17 @@ export class TestUser {
       .maybeSingle<WardrobeItemRow>();
     if (error) throw new Error(error.message);
     return data;
+  }
+
+  /** Envia a foto candidata do provador (tela 28). */
+  async uploadPersonPhoto(filename: string): Promise<void> {
+    const { error } = await this.supabase.storage
+      .from(WARDROBE_BUCKET)
+      .upload(tryonCandidatePath(this.userId), await readFile(path.join(fixtures, filename)), {
+        contentType: "image/jpeg",
+        upsert: true,
+      });
+    if (error) throw new Error(`upload: ${error.message}`);
   }
 
   /** "Confirmar e salvar" da tela 16. */

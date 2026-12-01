@@ -60,6 +60,19 @@ const sneaker = (fill, stroke) => `
     <path d="M330 760 Q520 800 720 790" fill="none" stroke="${stroke}" stroke-width="6"/>
   </g>`;
 
+// Manequim neutro para a foto do provador.
+const person = ({ crop = false } = {}) => `
+  <g transform="${crop ? "translate(-600,-80) scale(2)" : ""}">
+    <circle cx="600" cy="230" r="92" fill="#B9A58C"/>
+    <rect x="566" y="310" width="68" height="60" fill="#B9A58C"/>
+    <path d="M430 370 L770 370 L800 780 L400 780 Z" fill="#8E9A8B"/>
+    <path d="M430 370 L330 760 L390 780 L470 470 Z M770 370 L870 760 L810 780 L730 470 Z" fill="#8E9A8B"/>
+    <circle cx="358" cy="800" r="34" fill="#B9A58C"/><circle cx="842" cy="800" r="34" fill="#B9A58C"/>
+    <path d="M410 780 L790 780 L770 1330 L630 1330 L600 900 L570 1330 L430 1330 Z" fill="#4A4F57"/>
+    <rect x="410" y="1330" width="170" height="60" rx="20" fill="#2B2B2B"/>
+    <rect x="620" y="1330" width="170" height="60" rx="20" fill="#2B2B2B"/>
+  </g>`;
+
 const images = {
   "camisa-linho.jpg": frame(shirt("#F2EEE3", "#B9B19C")),
   "polo.jpg": frame(shirt("#1F2A44", "#111827", { collar: "polo", sleeve: "short" })),
@@ -72,6 +85,9 @@ const images = {
     `<g transform="translate(-40,60) scale(0.62)">${shirt("#F2EEE3", "#B9B19C")}</g>
      <g transform="translate(500,520) scale(0.62)">${trousers("#3B5B8C", "#243A5E")}</g>`,
   ),
+  // Fotos de pessoa para o provador: uma boa e uma cortada na cintura.
+  "pessoa.jpg": frame(person(), "#D9D2C5"),
+  "pessoa-meio-corpo.jpg": frame(person({ crop: true }), "#D9D2C5"),
   "escura.jpg": frame(`<g opacity="0.05">${shirt("#2A2A2A", "#222222")}</g>`, "#060606"),
 };
 

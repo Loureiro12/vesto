@@ -90,6 +90,35 @@ appId: host.exp.Exponent
 - assertVisible:
     id: "look-explanation"
 - takeScreenshot: 20-look
+
+# Telas 28, 29 e 31: envia a foto de corpo inteiro e vê o look em você.
+- tapOn:
+    id: "look-view-tryon"
+- tapOn:
+    id: "tryon-start"
+- assertVisible: "Veja o look em você"
+- tapOn:
+    id: "tryon-consent"
+- scrollUntilVisible:
+    element:
+      id: "tryon-sample-photo"
+    direction: DOWN
+- tapOn:
+    id: "tryon-sample-photo"
+- assertVisible: "A foto ficou boa?"
+- extendedWaitUntil:
+    visible: ".*Corpo inteiro visível: Ok.*"
+    timeout: 60000
+- tapOn:
+    id: "tryon-use-photo"
+- extendedWaitUntil:
+    visible:
+      id: "tryon-badge"
+    timeout: 120000
+- assertVisible: "Gerar de novo"
+- takeScreenshot: 31-look-em-voce
+- tapOn:
+    id: "look-view-pieces"
 - tapOn:
     id: "alternative-ELEGANT"
     optional: true
@@ -98,6 +127,28 @@ appId: host.exp.Exponent
 - extendedWaitUntil:
     visible: "6 de 50 peças no beta"
     timeout: 30000
+
+# Tela 18: o look gerado está na biblioteca, e o usado aparece no filtro.
+- tapOn:
+    id: "tab-looks"
+- assertVisible:
+    id: "look-card"
+    index: 0
+- takeScreenshot: 18-meus-looks
+- tapOn:
+    id: "looks-filter-WORN"
+- assertVisible: "1 look"
+
+# Tela 26: o perfil mostra o uso e a foto do provador.
+- tapOn:
+    id: "tab-profile"
+- assertVisible: "6 de 50"
+- assertVisible: "1 de 30"
+- assertVisible: "1 de 20"
+- assertVisible: ".*Foto do provador: Enviada.*"
+- takeScreenshot: 26-perfil
+- tapOn:
+    id: "tab-wardrobe"
 
 # Tela 23: com o loafer sujo, não sobra calçado para um casamento.
 - tapOn:
