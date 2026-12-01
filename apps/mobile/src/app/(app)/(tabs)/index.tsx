@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { OCCASION_LABELS, OUTFIT_TYPE_LABELS } from "@vesto/domain";
+import { OCCASION_LABELS, OUTFIT_TYPE_LABELS, thumbnailOf } from "@vesto/domain";
 import { useItems, useLooks, useSignedUrls } from "@/lib/api";
 import { consumeLanding } from "@/lib/landing";
 import { useStyleGap } from "@/lib/wardrobe";
@@ -32,7 +32,7 @@ export default function Home() {
   const ready = all.filter((i) => i.status === "READY").length;
   const awaiting = all.filter((i) => i.status === "REVIEW_REQUIRED").length;
   const favorites = (looks.data ?? []).filter((l) => l.favorited && !l.dismissed_at).slice(0, 2);
-  const pathOf = (itemId: string) => all.find((i) => i.id === itemId)?.original_path;
+  const pathOf = (itemId: string) => thumbnailOf(all.find((i) => i.id === itemId));
   const urls = useSignedUrls(favorites.flatMap((l) => l.look_items.map((li) => pathOf(li.item_id))));
   const empty = ready === 0;
 
@@ -104,7 +104,7 @@ export default function Home() {
                     .slice(0, 3)
                     .map((li) => {
                       const path = pathOf(li.item_id);
-                      return <Photo key={li.item_id} uri={path ? urls[path] : undefined} style={styles.thumb} />;
+                      return <Photo key={li.item_id} fit="contain" uri={path ? urls[path] : undefined} style={styles.thumb} />;
                     })}
                 </View>
                 <Text numberOfLines={1} style={[typography.titleSection, { color: color.text.primary, fontSize: 15 }]}>

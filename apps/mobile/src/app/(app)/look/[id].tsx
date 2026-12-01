@@ -9,6 +9,7 @@ import {
   OCCASION_LABELS,
   OUTFIT_TYPES,
   OUTFIT_TYPE_LABELS,
+  cutoutOf,
   PERIOD_LABELS,
   type DismissReason,
   type OutfitType,
@@ -96,13 +97,13 @@ function Outfits({
   const pieces = [...look.look_items]
     .sort((a, b) => a.position - b.position)
     .map((li) => ({ ...li, item: items.data?.find((i) => i.id === li.item_id) }));
-  const urls = useSignedUrls(pieces.map((p) => p.item?.original_path));
+  const urls = useSignedUrls(pieces.map((p) => cutoutOf(p.item)));
   const [hero, ...rest] = pieces;
 
   const tile = (piece: (typeof pieces)[number], big: boolean) => (
     <View key={piece.item_id} testID={`look-item-${piece.slot}`} style={[styles.piece, big && { flex: 1 }]}>
       <Photo
-        uri={piece.item?.original_path ? urls[piece.item.original_path] : undefined}
+        uri={urls[cutoutOf(piece.item) ?? ""]}
         label={piece.item?.name ?? undefined}
         fit="contain"
         style={big ? styles.heroPhoto : styles.smallPhoto}

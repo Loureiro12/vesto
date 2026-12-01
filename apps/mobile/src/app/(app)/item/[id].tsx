@@ -8,6 +8,7 @@ import {
   STYLES,
   STYLE_LABELS,
   FIT_LABELS,
+  cutoutOf,
   formalityRangeLabel,
   rowToAttributes,
   type Availability,
@@ -37,7 +38,7 @@ export default function ItemDetail() {
   const setAvailability = useSetAvailability();
   const deleteItem = useDeleteItem();
   const item = items.data?.find((i) => i.id === id);
-  const urls = useSignedUrls([item?.original_path]);
+  const urls = useSignedUrls([cutoutOf(item)]);
   const attributes = item ? rowToAttributes(item) : null;
 
   if (items.isPending) {
@@ -93,7 +94,7 @@ export default function ItemDetail() {
         </View>
       }
     >
-      <Photo fit="contain" uri={item.original_path ? urls[item.original_path] : undefined} label={attributes.name} style={styles.photo} />
+      <Photo fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={attributes.name} style={styles.photo} />
       <View style={{ gap: 2 }}>
         <Text testID="item-name" style={[typography.headingMd, { color: color.text.primary }]}>
           {attributes.name}

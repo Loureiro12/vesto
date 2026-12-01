@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import type { WardrobeItemRow } from "@vesto/domain";
+import { thumbnailOf, type WardrobeItemRow } from "@vesto/domain";
 import { useDeleteItem, useItems, useSignedUrls } from "@/lib/api";
 import { Button, Photo, Screen } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
@@ -18,7 +18,7 @@ export default function Pending() {
   const items = useItems();
   const deleteItem = useDeleteItem();
   const pending = (items.data ?? []).filter((i) => i.status !== "READY");
-  const urls = useSignedUrls(pending.map((i) => i.original_path));
+  const urls = useSignedUrls(pending.map(thumbnailOf));
   const hadPending = useRef(false);
 
   // Quando a última pendência é resolvida, não há mais o que mostrar aqui.
@@ -46,7 +46,7 @@ export default function Pending() {
         </Text>
       )}
       {pending.map((item) => {
-        const thumb = <Photo uri={item.original_path ? urls[item.original_path] : undefined} style={styles.thumb} />;
+        const thumb = <Photo fit="contain" uri={urls[thumbnailOf(item) ?? ""]} style={styles.thumb} />;
         if (item.status === "REVIEW_REQUIRED") {
           return (
             <Pressable

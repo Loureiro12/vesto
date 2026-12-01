@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AVAILABILITY_LABELS, LIMITS, type Category } from "@vesto/domain";
+import { AVAILABILITY_LABELS, LIMITS, thumbnailOf, type Category } from "@vesto/domain";
 import { useItems, useSignedUrls } from "@/lib/api";
 import { Button, Centered, Chip, Photo, Screen } from "@/ui/kit";
 import { OfflineBanner } from "@/ui/offline";
@@ -29,7 +29,7 @@ export default function Wardrobe() {
   const awaitingReview = pending.filter((i) => i.status === "REVIEW_REQUIRED").length;
   const inFlight = pending.filter((i) => i.status !== "REVIEW_REQUIRED" && i.status !== "FAILED").length;
   const shown = ready.filter((i) => filter === "ALL" || i.category === filter);
-  const urls = useSignedUrls(ready.map((i) => i.original_path));
+  const urls = useSignedUrls(ready.map(thumbnailOf));
   const atLimit = all.length >= LIMITS.items;
 
   const add = () => {
@@ -135,7 +135,7 @@ export default function Wardrobe() {
                 onPress={() => router.push(`/item/${item.id}`)}
                 style={styles.tile}
               >
-                <Photo uri={item.original_path ? urls[item.original_path] : undefined} style={[styles.tilePhoto, unavailable && { opacity: 0.45 }]} />
+                <Photo fit="contain" uri={urls[thumbnailOf(item) ?? ""]} style={[styles.tilePhoto, unavailable && { opacity: 0.45 }]} />
                 {unavailable && (
                   <View style={styles.badge}>
                     <Text style={[typography.tag, { color: color.dark.text, fontSize: 11 }]}>{AVAILABILITY_LABELS[item.availability]}</Text>

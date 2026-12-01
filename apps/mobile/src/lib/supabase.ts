@@ -14,6 +14,9 @@ export const supabase = createClient(url, anonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // PKCE: o login com Google volta para o app com um código, que é trocado
+    // pela sessão aqui mesmo, sem expor tokens na URL.
+    flowType: "pkce",
   },
 });
 

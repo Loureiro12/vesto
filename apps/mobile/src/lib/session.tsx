@@ -1,6 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { computeDna, type Affinities, type OnboardingAnswers, type Style } from "@vesto/domain";
 import { clearOnboarding, loadOnboarding } from "./onboarding-store";
 import { supabase } from "./supabase";
@@ -64,6 +64,27 @@ export function profileToAnswers(profile: Profile): OnboardingAnswers | null {
   };
 }
 
+// Na recuperação de senha, o código do e-mail já abre uma sessão, mas a senha
+// nova ainda não foi gravada. Enquanto isso a sessão fica "em espera" e o app
+// continua nas telas de entrada.
+let held = false;
+const holdListeners = new Set<() => void>();
+
+export function holdSession(value: boolean): void {
+  held = value;
+  for (const listener of holdListeners) listener();
+}
+
+function useHeld(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      holdListeners.add(listener);
+      return () => holdListeners.delete(listener);
+    },
+    () => held,
+  );
+}
+
 type SessionState = {
   status: "loading" | "signedOut" | "needsOnboarding" | "ready" | "error";
   userId: string | null;
@@ -78,6 +99,7 @@ const SessionContext = createContext<SessionState | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const onHold = useHeld();
 
   useEffect(() => {
     void loadOnboarding();
@@ -110,12 +132,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
     };
     if (session === undefined) return { ...base, status: "loading" };
-    if (session === null) return { ...base, status: "signedOut" };
+    if (session === null || onHold) return { ...base, status: "signedOut" };
     if (profile.isPending) return { ...base, status: "loading" };
     // Sem rede e sem cache do perfil: não dá para decidir entre onboarding e app.
     if (profile.isError && !profile.data) return { ...base, status: "error" };
     return { ...base, status: profile.data?.onboarding_completed_at ? "ready" : "needsOnboarding" };
-  }, [session, userId, profile, client]);
+  }, [session, userId, profile, client, onHold]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

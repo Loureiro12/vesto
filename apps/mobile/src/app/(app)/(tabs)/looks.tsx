@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { OCCASION_LABELS } from "@vesto/domain";
+import { OCCASION_LABELS, thumbnailOf } from "@vesto/domain";
 import { useCategories, useItems, useLooks, useRestoreLook, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
 import { Tag } from "@/ui/forms";
 import { Button, Centered, Chip, Photo, Screen, Segmented } from "@/ui/kit";
@@ -43,7 +43,7 @@ export default function Looks() {
     .filter((l) => (filter === "DISMISSED" ? l.dismissed_at !== null : l.dismissed_at === null))
     .filter((l) => (filter === "FAVORITES" ? l.favorited : filter === "WORN" ? l.worn_at !== null : true))
     .filter((l) => category === null || l.look_category_links.some((link) => link.category_id === category));
-  const pathOf = (itemId: string) => items.data?.find((i) => i.id === itemId)?.original_path;
+  const pathOf = (itemId: string) => thumbnailOf(items.data?.find((i) => i.id === itemId));
   const urls = useSignedUrls(shown.flatMap((l) => l.look_items.map((li) => pathOf(li.item_id))));
 
   const open = (look: LibraryLook, view?: "tryon") =>
@@ -112,7 +112,7 @@ export default function Looks() {
                   <View style={styles.thumbs}>
                     {pieces.map((piece) => {
                       const path = pathOf(piece.item_id);
-                      return <Photo key={piece.item_id} uri={path ? urls[path] : undefined} style={styles.thumb} />;
+                      return <Photo key={piece.item_id} fit="contain" uri={path ? urls[path] : undefined} style={styles.thumb} />;
                     })}
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>

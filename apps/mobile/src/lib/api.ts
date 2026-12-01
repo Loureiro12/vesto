@@ -134,8 +134,9 @@ export function useSetAvailability() {
 export function useDeleteItem() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (item: Pick<WardrobeItemRow, "id" | "original_path">) => {
-      if (item.original_path) await supabase.storage.from(WARDROBE_BUCKET).remove([item.original_path]);
+    mutationFn: async (item: Pick<WardrobeItemRow, "id" | "original_path" | "cutout_path" | "thumbnail_path">) => {
+      const files = [item.original_path, item.cutout_path, item.thumbnail_path].filter((p): p is string => Boolean(p));
+      if (files.length > 0) await supabase.storage.from(WARDROBE_BUCKET).remove(files);
       const { error } = await supabase.from("wardrobe_items").delete().eq("id", item.id);
       if (error) throw new Error(error.message);
     },

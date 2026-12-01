@@ -16,6 +16,7 @@ import {
   PATTERNS,
   PATTERN_LABELS,
   categoryOf,
+  cutoutOf,
   formalityRangeLabel,
   rowToAttributes,
   subcategoriesOf,
@@ -30,6 +31,7 @@ import {
   type Subcategory,
 } from "@vesto/domain";
 import { useConfirmItem, useDeleteItem, useItems, useSignedUrls } from "@/lib/api";
+import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Row, Screen } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -89,7 +91,7 @@ function Review({ id }: { id: string }) {
   const confirm = useConfirmItem();
   const deleteItem = useDeleteItem();
   const item = items.data?.find((i) => i.id === id);
-  const urls = useSignedUrls([item?.original_path]);
+  const urls = useSignedUrls([cutoutOf(item)]);
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState<Field | null>(null);
@@ -207,7 +209,16 @@ function Review({ id }: { id: string }) {
         </>
       }
     >
-      {hasPhoto && <Photo fit="contain" uri={urls[item.original_path!]} label={draft.name} style={styles.photo} />}
+      {hasPhoto && (
+        <View>
+          <Photo fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={draft.name} style={styles.photo} />
+          {item.cutout_path && (
+            <View style={styles.cutoutTag}>
+              <Tag label="Fundo removido" />
+            </View>
+          )}
+        </View>
+      )}
       <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
         {classified
           ? "Identificamos os atributos abaixo. Toque para corrigir o que estiver errado."
@@ -322,7 +333,8 @@ function Review({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  photo: { height: 220, borderRadius: radius.cardLg, borderWidth: 1, borderColor: color.border.default },
+  photo: { height: 220, borderRadius: radius.cardLg, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface },
+  cutoutTag: { position: "absolute", left: 12, bottom: 12 },
   nameRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
   nameInput: { flex: 1, textAlign: "right", color: color.text.primary, fontFamily: typography.titleSection.fontFamily, paddingVertical: 8 },
 });

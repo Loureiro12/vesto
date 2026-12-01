@@ -1,33 +1,31 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Linking, Text } from "react-native";
-import { landOnWardrobe } from "@/lib/landing";
+import { EMAIL_PATTERN as EMAIL, authMessage } from "@/lib/auth";
+import { useFinishAuth } from "@/lib/finish-auth";
 import { completeAnswers, useOnboarding } from "@/lib/onboarding-store";
-import { profileKey, saveProfile } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { StepShell } from "@/features/onboarding";
 import { TextField } from "@/ui/forms";
 import { Button, InfoBox } from "@/ui/kit";
+import { SocialButtons } from "@/ui/social";
 import { color, typography } from "@/ui/theme";
 
-// Tela 09 (Criar conta, etapa 8). Cria a conta e sincroniza as respostas que
-// estavam só no aparelho. Se a sincronização falhar, as respostas continuam
-// guardadas e a tela inicial tenta de novo.
+// Tela 09 (Criar conta, etapa 8). Cria a conta, confirma o e-mail por código e
+// sincroniza as respostas que estavam só no aparelho. Se a sincronização
+// falhar, as respostas continuam guardadas e a tela inicial tenta de novo.
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL;
 const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
 
 export default function Signup() {
-  const client = useQueryClient();
+  const finish = useFinishAuth();
   const draft = useOnboarding();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmSent, setConfirmSent] = useState(false);
 
   const emailError = touched && !EMAIL.test(email.trim()) ? "Digite um e-mail válido." : null;
   const passwordError = touched && password.length < 8 ? "A senha precisa ter pelo menos 8 caracteres." : null;
@@ -43,59 +41,26 @@ export default function Signup() {
     }
     setBusy(true);
     try {
-      // Instalações antigas do beta têm uma sessão anônima: ela vira a conta,
-      // e o guarda-roupa já cadastrado é mantido.
+      // Instalações antigas do beta tinham uma sessão anônima, que não pode
+      // virar conta sem passar pela verificação de e-mail. Ela é descartada.
       const { data: current } = await supabase.auth.getSession();
-      const anonymous = current.session?.user.is_anonymous === true;
-      const result = anonymous
-        ? await supabase.auth.updateUser({ email: email.trim(), password })
-        : await supabase.auth.signUp({ email: email.trim(), password });
+      if (current.session?.user.is_anonymous) await supabase.auth.signOut({ scope: "local" });
+
+      const result = await supabase.auth.signUp({ email: email.trim(), password });
       if (result.error) {
-        const status = result.error.status;
-        setError(
-          status === undefined
-            ? "Sem conexão. Verifique a internet e tente de novo."
-            : status === 429
-              ? "Muitas tentativas. Aguarde alguns minutos e tente de novo."
-              : result.error.code === "user_already_exists" || result.error.code === "email_exists"
-                ? "Já existe uma conta com este e-mail. Toque em \"Já tenho conta\" para entrar."
-                : result.error.code === "weak_password"
-                  ? "Escolha uma senha mais forte."
-                  : "Não foi possível criar a conta. Tente de novo.",
-        );
+        setError(authMessage(result.error, "Não foi possível criar a conta. Tente de novo."));
         return;
       }
-      const { data: after } = await supabase.auth.getSession();
-      if (!after.session) {
-        // Projeto com confirmação de e-mail ligada: só há sessão depois do link.
-        setConfirmSent(true);
+      if (result.data.session) {
+        // Projeto sem confirmação de e-mail: a conta já nasce com sessão.
+        await finish();
         return;
       }
-      landOnWardrobe();
-      try {
-        await saveProfile(answers);
-      } catch {
-        // A tela inicial refaz a sincronização com as respostas locais.
-      }
-      await client.invalidateQueries({ queryKey: profileKey });
-      router.dismissTo("/");
+      router.push({ pathname: "/verify-email", params: { email: email.trim() } });
     } finally {
       setBusy(false);
     }
   };
-
-  if (confirmSent) {
-    return (
-      <StepShell
-        step={8}
-        title="Confirme o seu e-mail"
-        subtitle={`Enviamos um link para ${email.trim()}. Depois de confirmar, entre com o e-mail e a senha. Suas respostas ficam guardadas neste aparelho.`}
-        footer={<Button label="Já confirmei, quero entrar" onPress={() => router.replace("/login")} />}
-      >
-        {null}
-      </StepShell>
-    );
-  }
 
   return (
     <StepShell
@@ -110,6 +75,7 @@ export default function Signup() {
         </>
       }
     >
+      <SocialButtons divider="below" onSignedIn={finish} />
       <TextField
         testID="signup-email"
         label="E-mail"

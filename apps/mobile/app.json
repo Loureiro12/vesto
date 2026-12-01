@@ -11,7 +11,8 @@
       "bundleIdentifier": "app.vesto.poc",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -40,7 +41,9 @@
           "photosPermission": "O Vesto usa suas fotos para cadastrar peças do guarda-roupa.",
           "cameraPermission": "O Vesto usa a câmera para fotografar peças do guarda-roupa."
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "scheme": "vesto",
     "extra": {
