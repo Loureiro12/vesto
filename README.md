@@ -1,6 +1,6 @@
-# Vesto — POC da integração com IA
+# Vestory
 
-Prova de conceito do fluxo que depende de IA no Vesto: **da foto da peça ao look montado**.
+Prova de conceito do fluxo que depende de IA no Vestory: **da foto da peça ao look montado**.
 
 1. O app envia a foto para o Supabase Storage.
 2. A Edge Function `classify-item` pede ao Claude (visão) a ficha da peça.
@@ -8,6 +8,23 @@ Prova de conceito do fluxo que depende de IA no Vesto: **da foto da peça ao loo
 4. A Edge Function `generate-looks` filtra as peças candidatas, pede ao Claude até três combinações e valida a resposta antes de gravar.
 
 O design e a especificação estão em [vesto-handoff/](vesto-handoff/).
+
+## Marca
+
+O app se chama **Vestory** (antes, Vesto). A identidade está em [vestory-rebranding-design/](vestory-rebranding-design/): manual, pranchas, telas e os arquivos do logo.
+
+- **Arquivos de marca do app:** ícone, splash, ícone adaptativo do Android e favicon são gerados a partir dos SVGs oficiais por `node apps/mobile/scripts/generate-brand.mjs`. Não edite os PNGs de `apps/mobile/assets` à mão.
+- **Splash (tela 00a):** nativa, configurada no plugin `expo-splash-screen` em `app.json`: fundo Forest e o monograma "v." com 56 dp.
+- **Abertura animada (tela 00b):** `apps/mobile/src/ui/AberturaAnimada.tsx`. Começa igual à splash, revela "estory" empurrando o ponto e some para o app. Toca só na abertura a frio e respeita a redução de movimento.
+- **Posicionamento:** a evolução do estilo vem antes da IA. A IA não aparece em nome, títulos nem botões; onde ela gera algo visível, há o selo "Prévia gerada por IA".
+
+| Loja | Campo | Texto |
+| --- | --- | --- |
+| App Store e Google Play | Nome | Vestory: Seu Estilo Masculino |
+| App Store | Subtítulo | Evolua seu estilo, peça a peça |
+| Google Play | Descrição curta | Descubra seu estilo, monte looks com as roupas que você já tem e evolua. |
+
+Nomes internos não mudaram: o escopo dos pacotes (`@vesto/*`), o `slug` do Expo (`vesto`, ligado ao projeto no EAS), o bundle id (`app.vesto.poc`) e o `project_id` do Supabase local. Nenhum deles aparece para o usuário.
 
 ## Estrutura
 
@@ -101,7 +118,7 @@ Os dois fluxos usam um código de 6 dígitos enviado por e-mail, digitado no app
 Os botões só aparecem quando `EXPO_PUBLIC_AUTH_PROVIDERS` lista o provedor (`apple`, `google` ou `apple,google`) no build. Ligue só depois de configurar o provedor no Supabase.
 
 - **Apple (nativo, só iOS):** em Authentication → Sign In / Providers → Apple, habilite e informe o bundle id do app em "Client IDs". O `app.json` já pede a capacidade "Sign in with Apple".
-- **Google (navegador do sistema):** crie um cliente OAuth do tipo "Web" no Google Cloud, com a URL de callback que o Supabase mostra na tela do provedor. Informe o Client ID e o Secret em Authentication → Sign In / Providers → Google. Em Authentication → URL Configuration, adicione `vesto://**` às Redirect URLs.
+- **Google (navegador do sistema):** crie um cliente OAuth do tipo "Web" no Google Cloud, com a URL de callback que o Supabase mostra na tela do provedor. Informe o Client ID e o Secret em Authentication → Sign In / Providers → Google. Em Authentication → URL Configuration, adicione `vestory://**` às Redirect URLs.
 
 Nenhum dos dois foi exercitado contra os provedores reais. A Apple exige "Entrar com a Apple" sempre que o app oferece outro login social, por isso os dois andam juntos no iOS.
 
@@ -121,21 +138,22 @@ Os testes de remoção de fundo só rodam com o serviço de imagens no ar; sem e
 
 ## O que o app cobre
 
-Das 34 telas do handoff, 33 estão no app. A 27 (Histórico) foi substituída pela 18 e não deve ser implementada; a 30 (gerando prévia) virou um estado dentro da 31.
+Das 36 telas do handoff, 35 estão no app. A 27 (Histórico) foi substituída pela 18 e não deve ser implementada; a 30 (gerando prévia) virou um estado dentro da 31.
 
 | Telas | No app |
 | --- | --- |
 | 01, 02, 09 Boas-vindas, entrar, criar conta | E-mail e senha, Apple e Google; verificação de e-mail e recuperação de senha por código |
 | 03 a 07 Onboarding | Objetivo, rotina, estilo atual, teste visual (18 imagens, até 6 extras) e preferências, guardados no aparelho até a conta existir |
 | 08 DNA de estilo | Calculado no aparelho; reaberto pelo perfil, com "Refazer o teste" |
-| 10 Início | Saudação, atalho para criar look, guarda-roupa, alinhamento e favoritos |
+| 00a, 00b Abertura | Splash nativa e abertura animada da marca |
+| 10 Início | Cartão "Sua história" (evolução, alinhamento e próximo passo), "Look de hoje" e "Seu diário" |
 | 11 Sem conexão | Tela ao tentar cadastrar peça ou gerar look sem rede; faixa no guarda-roupa com dados em cache |
 | 12, 13 Guarda-roupa | Grade, filtros de todas as categorias, aviso de pendências, progresso até oito peças |
 | 14 Captura | Câmera e galeria do sistema, fotos de exemplo, cadastro manual |
 | 15 Pendências | Estados `UPLOADING` → `QUEUED` → `PROCESSING` → `REVIEW_REQUIRED` / `FAILED`, por polling |
 | 16 Revisão | Foto recortada com o selo "Fundo removido", todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória; também edita peça já confirmada |
 | 17 Detalhe da peça | Disponibilidade, atributos, usos e favoritos, estilos, excluir, "Criar look com esta peça" |
-| 18 Meus looks | Filtros Todos / Favoritos / Usados / Descartados combinados com as categorias; restaurar |
+| 18 Meus looks | Filtros Todos / Favoritos / Diário / Descartados combinados com as categorias; restaurar |
 | 19 Criar look | Ocasião, modo, clima manual, período, "Gerar prévia em mim", peça obrigatória, observação |
 | 20 Look | Alternativas, peças, explicação, dicas, categorias, favoritar, descartar, "Vou usar este" |
 | 21, 22 Categorizar e descartar | Painéis inferiores; o motivo do descarte entra no prompt das próximas gerações |
@@ -160,6 +178,7 @@ Todas estão marcadas no código como heurística e precisam de validação.
 - **Referências de estilo:** não alteram o DNA; entram como preferência no prompt dos looks.
 - **Limites:** 20 prévias por mês, 20 categorias e 12 referências.
 - **Faixa de formalidade por ocasião:** em `packages/domain/src/taxonomy.ts`.
+- **Próximo passo do Início:** sugere a peça disponível mais alinhada ao estilo desejado que ainda não entrou em nenhum look usado; nunca sugere compra (`nextStep` em `packages/domain/src/style-gap.ts`).
 
 ## O que ficou de fora ou diferente do handoff
 
