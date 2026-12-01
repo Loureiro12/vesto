@@ -60,6 +60,21 @@ apague a linha `AI_PROVIDER=fake` e reinicie `pnpm functions`. Sem chave e sem `
 | Classificação da foto | `claude-haiku-5-5` | `ANTHROPIC_CLASSIFY_MODEL` |
 | Geração de looks | `claude-sonnet-5-5` | `ANTHROPIC_LOOKS_MODEL`, `ANTHROPIC_LOOKS_EFFORT` (padrão `low`) |
 
+### Provador virtual ("look em você")
+
+O Claude não gera imagens, então a prévia do look no corpo usa o Gemini (família Nano Banana), que recebe a foto do usuário e as fotos das peças na mesma chamada. O `.env.example` vem com `IMAGE_PROVIDER=fake`, que devolve a própria foto enviada, sem vestir nada.
+
+Para testar de verdade, em `supabase/functions/.env` apague `IMAGE_PROVIDER=fake` e preencha:
+
+```
+GEMINI_API_KEY=...
+# GEMINI_IMAGE_MODEL=gemini-nano-banana-2.1   (padrão)
+```
+
+A verificação da foto de corpo inteiro (tela 29) usa o Claude Haiku, com a mesma `ANTHROPIC_API_KEY`.
+
+A integração com o Gemini segue a documentação de novembro de 2026 e ainda não foi exercitada contra a API real. O fornecedor fica atrás da interface `ImageProvider` em `packages/ai/src/image.ts`, para ser trocado sem mexer no resto.
+
 ## Testes
 
 ```bash
@@ -82,6 +97,11 @@ pnpm e2e:mobile  # ponta a ponta do app; precisa também de `pnpm mobile` e do s
 | 16 Revisão | Todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória |
 | 19 Criar look | Ocasião, modo, clima manual, período, peça obrigatória, observação, contador de gerações |
 | 20 Look | Alternativas Seguro / Elegante / Criativo, peças, explicação, dicas, favoritar, "Vou usar este" |
+| 18 Meus looks | Biblioteca com filtros Todos / Favoritos / Usados, favoritar na lista, atalho para a prévia |
+| 26 Perfil | Uso do beta (peças, gerações, prévias), foto do provador, atalho para os looks |
+| 28, 29 Provador: foto | Orientações, autorização obrigatória, verificação da foto no backend |
+| 31 Look em você | Prévia com selo "Prévia gerada por IA", "Gerar de novo", limite mensal |
+| 32 Foto do provador | Trocar foto e "Apagar foto e todas as prévias" |
 | 23 Look sem peças | Situação por categoria, motivo e atalho para liberar a peça |
 | 24 Limite | 30 gerações por mês, aplicado no backend |
 
@@ -94,6 +114,7 @@ Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage, 
 - **Login e onboarding:** cada instalação entra como usuário anônimo do Supabase. O perfil de estilo é fixo (atual: casual básico; desejado: casual elegante), então o modo Atual / Transição / Ideal só muda a instrução enviada ao Claude.
 - **Pontuação do motor:** o backend filtra candidatas por disponibilidade, formalidade da ocasião e clima, mas não calcula a pontuação ponderada (ocasião 25%, cores 20%...). A faixa de formalidade por ocasião em `packages/domain/src/taxonomy.ts` é uma heurística a validar.
 - **Afinidade de estilo por peça:** vem do Claude na classificação (uma das pendências da seção 16).
-- **Clima:** escolha manual, sem Open-Meteo. **Provador, biblioteca de looks, categorias, descartar look, Style Gap:** fora do escopo.
+- **Clima:** escolha manual, sem Open-Meteo. **Categorias de look, descartar look, Style Gap, DNA de estilo, medidas e prévia automática:** fora do escopo.
+- **Provador:** o limite de 20 prévias por mês é uma escolha da POC (o handoff deixa a definir). Acessórios não entram na prévia. A geração roda dentro da requisição, sem fila; prévia parada há mais de 3 minutos é tratada como falha no app.
 - **Tela 14:** usa a câmera do sistema em vez do visor próprio com moldura.
 # vesto
