@@ -10,6 +10,8 @@ export type WardrobeItemRow = {
   availability: Availability;
   original_path: string | null;
   original_filename: string | null;
+  cutout_path: string | null;
+  thumbnail_path: string | null;
   failure_reason: string | null;
   name: string | null;
   category: string | null;
@@ -35,7 +37,7 @@ export type WardrobeItemRow = {
 };
 
 export const ITEM_COLUMNS =
-  "id,user_id,status,source,availability,original_path,original_filename,failure_reason,name,category,subcategory," +
+  "id,user_id,status,source,availability,original_path,original_filename,cutout_path,thumbnail_path,failure_reason,name,category,subcategory," +
   "color_primary,colors_secondary,pattern,formality_min,formality_max,climates,material,material_inferred,fit," +
   "fit_inferred,layer,style_affinities,ai_provider,ai_model,classified_at,confirmed_at,created_at,updated_at";
 
@@ -90,6 +92,26 @@ export const WARDROBE_BUCKET = "wardrobe";
 
 export function originalPath(userId: string, itemId: string): string {
   return `users/${userId}/wardrobe/${itemId}/original.jpg`;
+}
+
+export function cutoutPath(userId: string, itemId: string): string {
+  return `users/${userId}/wardrobe/${itemId}/cutout.webp`;
+}
+
+export function thumbnailPath(userId: string, itemId: string): string {
+  return `users/${userId}/wardrobe/${itemId}/thumbnail.webp`;
+}
+
+type ItemPaths = Pick<WardrobeItemRow, "original_path" | "cutout_path" | "thumbnail_path">;
+
+/** Imagem para grades e listas: a miniatura recortada, ou a original. */
+export function thumbnailOf(item: ItemPaths | undefined | null): string | null {
+  return item ? (item.thumbnail_path ?? item.original_path) : null;
+}
+
+/** Imagem para telas de detalhe: o recorte sem fundo, ou a original. */
+export function cutoutOf(item: ItemPaths | undefined | null): string | null {
+  return item ? (item.cutout_path ?? item.original_path) : null;
 }
 
 /** Foto enviada para verificação; só vira a foto em uso depois de confirmada. */

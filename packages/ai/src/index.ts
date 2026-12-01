@@ -7,6 +7,7 @@ export * from "./schemas.ts";
 export * from "./pipeline.ts";
 export * from "./prompts.ts";
 export * from "./image.ts";
+export * from "./cutout.ts";
 export { AnthropicProvider, DEFAULT_CLASSIFY_MODEL, DEFAULT_LOOKS_MODEL } from "./anthropic.ts";
 export { FakeProvider } from "./fake.ts";
 

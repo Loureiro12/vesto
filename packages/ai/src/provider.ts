@@ -57,7 +57,8 @@ export type AiErrorCode =
   | "IMAGE_AUTH"
   | "IMAGE_RATE_LIMITED"
   | "IMAGE_REFUSED"
-  | "IMAGE_UPSTREAM";
+  | "IMAGE_UPSTREAM"
+  | "CUTOUT_UPSTREAM";
 
 export class AiError extends Error {
   constructor(
