@@ -85,36 +85,63 @@ pnpm e2e:mobile  # ponta a ponta do app; precisa também de `pnpm mobile` e do s
 
 `e2e:api` roda com o provedor que estiver configurado nas funções. Com o fake é determinístico; com o Claude ele valida a estrutura (categoria de cada peça, composição dos looks, peças só do usuário) e gasta tokens de verdade.
 
-`e2e:mobile` foi escrito para o provedor fake e apaga os dados do Expo Go no simulador antes de começar.
+`e2e:mobile` percorre a jornada inteira (onboarding, conta, peças, look, provador, organização, Style Gap, perfil, sair, entrar e excluir a conta). Foi escrito para os provedores fake e apaga os dados do Expo Go no simulador antes de começar.
 
-## O que a POC cobre
+## O que o app cobre
 
-| Tela do handoff | Na POC |
+Das 34 telas do handoff, 33 estão no app. A 27 (Histórico) foi substituída pela 18 e não deve ser implementada; a 30 (gerando prévia) virou um estado dentro da 31.
+
+| Telas | No app |
 | --- | --- |
-| 12, 13 Guarda-roupa | Grade, filtros, aviso de pendências, progresso até oito peças, marcar como suja, excluir |
+| 01, 02, 09 Boas-vindas, entrar, criar conta | E-mail e senha. Quem tem sessão pula direto para o Início |
+| 03 a 07 Onboarding | Objetivo, rotina, estilo atual, teste visual (18 imagens, até 6 extras) e preferências, guardados no aparelho até a conta existir |
+| 08 DNA de estilo | Calculado no aparelho; reaberto pelo perfil, com "Refazer o teste" |
+| 10 Início | Saudação, atalho para criar look, guarda-roupa, alinhamento e favoritos |
+| 11 Sem conexão | Tela ao tentar cadastrar peça ou gerar look sem rede; faixa no guarda-roupa com dados em cache |
+| 12, 13 Guarda-roupa | Grade, filtros de todas as categorias, aviso de pendências, progresso até oito peças |
 | 14 Captura | Câmera e galeria do sistema, fotos de exemplo, cadastro manual |
 | 15 Pendências | Estados `UPLOADING` → `QUEUED` → `PROCESSING` → `REVIEW_REQUIRED` / `FAILED`, por polling |
-| 16 Revisão | Todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória |
-| 19 Criar look | Ocasião, modo, clima manual, período, peça obrigatória, observação, contador de gerações |
-| 20 Look | Alternativas Seguro / Elegante / Criativo, peças, explicação, dicas, favoritar, "Vou usar este" |
-| 18 Meus looks | Biblioteca com filtros Todos / Favoritos / Usados, favoritar na lista, atalho para a prévia |
-| 26 Perfil | Uso do beta (peças, gerações, prévias), foto do provador, atalho para os looks |
-| 28, 29 Provador: foto | Orientações, autorização obrigatória, verificação da foto no backend |
-| 31 Look em você | Prévia com selo "Prévia gerada por IA", "Gerar de novo", limite mensal |
-| 32 Foto do provador | Trocar foto e "Apagar foto e todas as prévias" |
-| 23 Look sem peças | Situação por categoria, motivo e atalho para liberar a peça |
-| 24 Limite | 30 gerações por mês, aplicado no backend |
+| 16 Revisão | Todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória; também edita peça já confirmada |
+| 17 Detalhe da peça | Disponibilidade, atributos, usos e favoritos, estilos, excluir, "Criar look com esta peça" |
+| 18 Meus looks | Filtros Todos / Favoritos / Usados / Descartados combinados com as categorias; restaurar |
+| 19 Criar look | Ocasião, modo, clima manual, período, "Gerar prévia em mim", peça obrigatória, observação |
+| 20 Look | Alternativas, peças, explicação, dicas, categorias, favoritar, descartar, "Vou usar este" |
+| 21, 22 Categorizar e descartar | Painéis inferiores; o motivo do descarte entra no prompt das próximas gerações |
+| 23, 24 Look sem peças e limite | Situação por categoria e atalho para liberar a peça; 30 gerações por mês |
+| 25 Style Gap | Anel de alinhamento, faixa, participação por estilo e cobertura por categoria |
+| 26 Perfil | DNA, uso do beta, edição de objetivo, rotina e preferências, privacidade, excluir conta, sair |
+| 28, 29, 31, 32 Provador | Foto com autorização, verificação, prévia, prévia automática, medidas e "Apagar foto e todas as prévias" |
+| 33, 34 Referências de estilo | Até 12 imagens; a IA lê só as roupas e o app mostra o que elas têm em comum |
 
-Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage, limite de 50 peças (trigger), 60 classificações e 30 gerações por mês, composição do look, peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome geração.
+Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage; limites de 50 peças, 20 categorias e 12 referências (triggers); 60 classificações, 30 gerações e 20 prévias por mês; composição do look; peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome limite. "Excluir conta e fotos" apaga o Storage e o usuário, e as tabelas saem em cascata.
+
+O motor de looks usa o perfil do usuário: estilos atual e desejado do DNA, cores evitadas, restrições, dress code (em ocasiões de trabalho), características das referências e motivos de descartes dos últimos 60 dias.
+
+## Decisões tomadas onde o handoff deixava em aberto
+
+Todas estão marcadas no código como heurística e precisam de validação.
+
+- **Imagens do teste visual:** as 54 imagens são ilustrações geradas por `apps/mobile/scripts/generate-quiz.mjs`, no lugar das fotos curadas e com direitos de uso que o handoff pede. Para trocar, substitua os arquivos em `apps/mobile/assets/quiz` mantendo os nomes.
+- **DNA de estilo:** teste visual 70%, estilo declarado 20% e objetivo 10%, como no handoff. O estilo declarado entra só na afinidade atual e o objetivo só na desejada. O mapeamento objetivo → estilos e o critério de "inconclusivo" são meus (`packages/domain/src/onboarding.ts` e `dna.ts`).
+- **Fórmula do Style Gap:** cada peça vale o seu melhor encaixe em um dos estilos desejados, em vez da soma ponderada, que nunca chega perto de 100 para quem deseja mais de um estilo (`packages/domain/src/style-gap.ts`).
+- **Cobertura "Boa":** 4 partes de cima, 3 de baixo, 3 calçados e 2 casacos disponíveis.
+- **Referências de estilo:** não alteram o DNA; entram como preferência no prompt dos looks.
+- **Limites:** 20 prévias por mês, 20 categorias e 12 referências.
+- **Faixa de formalidade por ocasião:** em `packages/domain/src/taxonomy.ts`.
 
 ## O que ficou de fora ou diferente do handoff
 
-- **Stack de backend:** Supabase (Postgres, Auth, Storage, Edge Functions) no lugar de NestJS, Prisma, BullMQ e R2. A classificação roda dentro da requisição da função, sem fila.
-- **Remoção de fundo:** não existe. O app mostra a foto original; o recorte (`cutout.webp`) e a miniatura dependem do serviço de imagens.
-- **Login e onboarding:** cada instalação entra como usuário anônimo do Supabase. O perfil de estilo é fixo (atual: casual básico; desejado: casual elegante), então o modo Atual / Transição / Ideal só muda a instrução enviada ao Claude.
-- **Pontuação do motor:** o backend filtra candidatas por disponibilidade, formalidade da ocasião e clima, mas não calcula a pontuação ponderada (ocasião 25%, cores 20%...). A faixa de formalidade por ocasião em `packages/domain/src/taxonomy.ts` é uma heurística a validar.
-- **Afinidade de estilo por peça:** vem do Claude na classificação (uma das pendências da seção 16).
-- **Clima:** escolha manual, sem Open-Meteo. **Categorias de look, descartar look, Style Gap, DNA de estilo, medidas e prévia automática:** fora do escopo.
-- **Provador:** o limite de 20 prévias por mês é uma escolha da POC (o handoff deixa a definir). Acessórios não entram na prévia. A geração roda dentro da requisição, sem fila; prévia parada há mais de 3 minutos é tratada como falha no app.
+- **Stack de backend:** Supabase (Postgres, Auth, Storage, Edge Functions) no lugar de NestJS, Prisma, BullMQ e R2. Classificação, análise de referência e prévia rodam dentro da requisição, sem fila.
+- **Login com Apple e Google:** não implementado; dependem de credenciais dos dois provedores. Só e-mail e senha.
+- **Recuperação de senha e verificação de e-mail:** sem telas. Se o projeto Supabase exigir confirmação de e-mail, o cadastro avisa e pede para entrar depois de confirmar.
+- **Termos de uso e Política de privacidade:** o texto aparece sem link até `EXPO_PUBLIC_TERMS_URL` e `EXPO_PUBLIC_PRIVACY_URL` serem definidas.
+- **Remoção de fundo:** não existe. O app mostra a foto original.
+- **Clima:** escolha manual, sem localização nem Open-Meteo; o chip de clima do Início não aparece.
+- **Style Gap e DNA no backend:** são calculados no aparelho com o código de `packages/domain`, não recalculados no servidor.
+- **Pontuação do motor:** o backend filtra candidatas, mas não calcula a pontuação ponderada (ocasião 25%, cores 20%...).
+- **Compartilhar look, analytics (Firebase), notificações, exportação de dados e renomear ou excluir categoria:** não implementados.
+- **Nome do usuário:** o cadastro não pede nome, então a saudação do Início não o usa.
 - **Tela 14:** usa a câmera do sistema em vez do visor próprio com moldura.
+- **Provador:** acessórios não entram na prévia; prévia parada há mais de 3 minutos é tratada como falha no app.
+
 # vesto
