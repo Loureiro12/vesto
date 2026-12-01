@@ -12,3 +12,6 @@ apps/mobile/dist/
 apps/mobile/ios/
 apps/mobile/android/
 e2e/.maestro-output/
+
+# Builds do EAS
+*.ipa
