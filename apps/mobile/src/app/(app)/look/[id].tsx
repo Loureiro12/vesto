@@ -1,22 +1,30 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   CATEGORY_LABELS,
   CLIMATE_LABELS,
+  DISMISS_REASONS,
+  DISMISS_REASON_LABELS,
   OCCASION_LABELS,
   OUTFIT_TYPES,
   OUTFIT_TYPE_LABELS,
   PERIOD_LABELS,
+  type DismissReason,
   type OutfitType,
 } from "@vesto/domain";
 import {
   ApiError,
   isStale,
+  useCategories,
+  useCreateCategory,
+  useDismissLook,
+  useSetLookCategories,
   useGenerateTryon,
   useGeneration,
   useItems,
   useLatestPreview,
+  useLooks,
   usePreviewUsage,
   useSetAvailability,
   useSignedUrls,
@@ -25,7 +33,8 @@ import {
   type SavedGeneration,
   type SavedLook,
 } from "@/lib/api";
-import { Button, Card, Centered, InfoBox, Photo, Row, Screen, Segmented } from "@/ui/kit";
+import { Checkbox, Sheet, Tag } from "@/ui/forms";
+import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen, Segmented } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
 // Telas 20 (Look), 31 (Look em você) e 23 (Look sem peças). O conteúdo vem do que a função
@@ -37,7 +46,7 @@ export default function Look() {
 
   if (generation.isPending) {
     return (
-      <Screen leading="back" onLeading={() => (router.canGoBack() ? router.back() : router.replace("/"))}>
+      <Screen leading="back" onLeading={() => (router.canGoBack() ? router.back() : router.replace("/looks"))}>
         <Centered>
           <ActivityIndicator color={color.brand.primary} />
         </Centered>
@@ -46,7 +55,7 @@ export default function Look() {
   }
   if (generation.isError) {
     return (
-      <Screen leading="back" onLeading={() => (router.canGoBack() ? router.back() : router.replace("/"))} scroll={false}>
+      <Screen leading="back" onLeading={() => (router.canGoBack() ? router.back() : router.replace("/looks"))} scroll={false}>
         <Centered>
           <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>Não foi possível abrir este look.</Text>
           <Button label="Tentar de novo" onPress={() => generation.refetch()} style={{ alignSelf: "stretch" }} />
@@ -78,6 +87,8 @@ function Outfits({
   const looks = OUTFIT_TYPES.flatMap((type) => data.looks.filter((l) => l.type === type));
   const [selected, setSelected] = useState<OutfitType>((looks.find((l) => l.id === initialLook) ?? looks[0]!).type);
   const [view, setView] = useState<LookView>(initialView);
+  const [sheet, setSheet] = useState<"categorize" | "dismiss" | null>(null);
+  const categories = useCategories();
   const look = looks.find((l) => l.type === selected) ?? looks[0]!;
   const items = useItems();
   const update = useUpdateLook(data.id);
@@ -107,7 +118,7 @@ function Outfits({
       centeredTitle
       title={context}
       leading="back"
-      onLeading={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      onLeading={() => (router.canGoBack() ? router.back() : router.replace("/looks"))}
       footer={
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Pressable
@@ -120,13 +131,22 @@ function Outfits({
           >
             <Text style={{ fontSize: 24, color: look.favorited ? color.feedback.error : color.text.primary }}>{look.favorited ? "♥" : "♡"}</Text>
           </Pressable>
+          <Pressable
+            testID="dismiss-look"
+            accessibilityRole="button"
+            accessibilityLabel="Descartar look"
+            onPress={() => setSheet("dismiss")}
+            style={styles.iconButton}
+          >
+            <Text style={{ fontSize: 20, color: color.feedback.error }}>✕</Text>
+          </Pressable>
           <Button
             testID="wear-look"
             label={look.worn_at ? "Marcado como usado" : "Vou usar este"}
             disabled={Boolean(look.worn_at)}
             loading={update.isPending}
             style={{ flex: 1 }}
-            onPress={() => update.mutate({ id: look.id, patch: { worn_at: new Date().toISOString() } }, { onSuccess: () => router.replace("/") })}
+            onPress={() => update.mutate({ id: look.id, patch: { worn_at: new Date().toISOString() } }, { onSuccess: () => router.replace("/looks") })}
           />
         </View>
       }
@@ -160,7 +180,17 @@ function Outfits({
         <Text testID="look-name" style={[typography.headingSm, { color: color.text.primary }]}>
           {look.name}
         </Text>
-        <Text style={[typography.bodySm, { color: color.text.secondary }]}>Salvo em Looks</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          {look.look_category_links.map((link) => {
+            const name = categories.data?.find((c) => c.id === link.category_id)?.name;
+            return name ? <Tag key={link.category_id} label={name} /> : null;
+          })}
+          <Pressable testID="categorize-look" accessibilityRole="button" hitSlop={10} onPress={() => setSheet("categorize")}>
+            <Text style={[typography.bodySm, { color: color.brand.primary, fontFamily: typography.button.fontFamily }]}>+ Categorizar</Text>
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          <Text style={[typography.bodySm, { color: color.text.secondary }]}>Salvo em Looks</Text>
+        </View>
       </View>
       <Text testID="look-explanation" style={[typography.bodyLg, { color: color.text.tertiary }]}>
         {look.explanation}
@@ -173,7 +203,124 @@ function Outfits({
           {limitation}
         </InfoBox>
       ))}
+      <CategorizeSheet key={`c-${look.id}-${sheet}`} visible={sheet === "categorize"} look={look} generationId={data.id} onClose={() => setSheet(null)} />
+      <DismissSheet key={`d-${look.id}-${sheet}`} visible={sheet === "dismiss"} look={look} generationId={data.id} onClose={() => setSheet(null)} />
     </Screen>
+  );
+}
+
+/** Tela 21: um look pode estar em várias categorias, que são do usuário. */
+function CategorizeSheet({ visible, look, generationId, onClose }: { visible: boolean; look: SavedLook; generationId: string; onClose: () => void }) {
+  const categories = useCategories();
+  const all = useLooks();
+  const create = useCreateCategory();
+  const save = useSetLookCategories(generationId);
+  const [selected, setSelected] = useState<string[]>(look.look_category_links.map((l) => l.category_id));
+  const [name, setName] = useState("");
+  const countOf = (id: string) =>
+    (all.data ?? []).filter((l) => !l.dismissed_at && l.look_category_links.some((link) => link.category_id === id)).length;
+  const toggle = (id: string) => setSelected((list) => (list.includes(id) ? list.filter((c) => c !== id) : [...list, id]));
+  const add = () =>
+    create.mutate(name, {
+      onSuccess: (category) => {
+        setSelected((list) => [...list, category.id]);
+        setName("");
+      },
+    });
+
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flex: 1 }}>
+          <Text style={[typography.headingSm, { color: color.text.primary }]}>Categorizar look</Text>
+          <Text style={[typography.bodySm, { color: color.text.secondary }]}>{look.name} · pode estar em mais de uma</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar sem salvar" hitSlop={12} onPress={onClose}>
+          <Text style={{ fontSize: 28, color: color.text.primary }}>×</Text>
+        </Pressable>
+      </View>
+      <Card>
+        {(categories.data ?? []).map((category) => {
+          const count = countOf(category.id);
+          const checked = selected.includes(category.id);
+          return (
+            <Pressable
+              key={category.id}
+              testID={`categorize-${category.name}`}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked }}
+              onPress={() => toggle(category.id)}
+              style={styles.categoryRow}
+            >
+              <Text style={[typography.bodyLg, { color: color.text.primary, fontFamily: typography.titleSection.fontFamily }]}>{category.name}</Text>
+              <Text style={[typography.bodySm, { color: color.text.secondary, flex: 1 }]}>
+                {count === 0 ? "vazia" : count === 1 ? "1 look" : `${count} looks`}
+              </Text>
+              <Checkbox checked={checked} />
+            </Pressable>
+          );
+        })}
+        <View style={{ flexDirection: "row", gap: 8, paddingVertical: 10 }}>
+          <TextInput
+            testID="category-name"
+            accessibilityLabel="Nova categoria"
+            value={name}
+            onChangeText={setName}
+            placeholder="Nova categoria"
+            placeholderTextColor={color.text.secondary}
+            maxLength={24}
+            style={[typography.bodyLg, styles.categoryInput]}
+          />
+          <Button variant="secondary" testID="category-create" label="Criar" onPress={add} loading={create.isPending} disabled={name.trim().length === 0} style={{ minHeight: 48 }} />
+        </View>
+      </Card>
+      {create.isError && <InfoBox tone="error">{create.error.message}</InfoBox>}
+      {save.isError && <InfoBox tone="error">{save.error.message}</InfoBox>}
+      <Button testID="categorize-save" label="Salvar" loading={save.isPending} onPress={() => save.mutate({ lookId: look.id, categoryIds: selected }, { onSuccess: onClose })} />
+    </Sheet>
+  );
+}
+
+/** Tela 22: descartar não apaga, e o motivo alimenta as próximas sugestões. */
+function DismissSheet({ visible, look, generationId, onClose }: { visible: boolean; look: SavedLook; generationId: string; onClose: () => void }) {
+  const dismiss = useDismissLook(generationId);
+  const [reasons, setReasons] = useState<DismissReason[]>([]);
+  const toggle = (reason: DismissReason) => setReasons((list) => (list.includes(reason) ? list.filter((r) => r !== reason) : [...list, reason]));
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      <Text style={[typography.headingSm, { color: color.text.primary }]}>Descartar este look?</Text>
+      <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
+        Ele sai da sua lista e vai para Descartados, de onde você pode restaurar quando quiser.
+      </Text>
+      <Text style={[typography.titleSection, { color: color.text.primary, fontSize: 15 }]}>
+        O que não funcionou? <Text style={{ fontFamily: typography.bodyLg.fontFamily, color: color.text.secondary }}>(opcional)</Text>
+      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {DISMISS_REASONS.map((reason) => (
+          <Chip key={reason} testID={`reason-${reason}`} label={DISMISS_REASON_LABELS[reason]} selected={reasons.includes(reason)} onPress={() => toggle(reason)} />
+        ))}
+      </View>
+      <Text style={[typography.bodySm, { color: color.text.secondary }]}>Usamos o motivo para acertar mais nas próximas sugestões.</Text>
+      {dismiss.isError && <InfoBox tone="error">{dismiss.error.message}</InfoBox>}
+      <Button
+        testID="dismiss-confirm"
+        label="Descartar look"
+        loading={dismiss.isPending}
+        style={{ backgroundColor: color.feedback.error }}
+        onPress={() =>
+          dismiss.mutate(
+            { id: look.id, reasons },
+            {
+              onSuccess: () => {
+                onClose();
+                router.replace("/looks");
+              },
+            },
+          )
+        }
+      />
+      <Button variant="text" label="Manter o look" onPress={onClose} disabled={dismiss.isPending} />
+    </Sheet>
   );
 }
 
@@ -291,7 +438,7 @@ function Missing({ data, context }: { data: SavedGeneration; context: string }) 
       centeredTitle
       title={context}
       leading="back"
-      onLeading={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      onLeading={() => (router.canGoBack() ? router.back() : router.replace("/looks"))}
       footer={
         <>
           {fixable.slice(0, 1).map((item) => (
@@ -346,5 +493,7 @@ const styles = StyleSheet.create({
   tryonBox: { minHeight: 300, borderRadius: radius.cardLg, backgroundColor: color.surface.placeholder, alignItems: "center", justifyContent: "center" },
   tryonImage: { height: 396, borderRadius: radius.cardLg },
   aiBadge: { position: "absolute", top: 12, left: 12, backgroundColor: color.dark.background, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
+  categoryRow: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
+  categoryInput: { flex: 1, minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface, paddingHorizontal: 14, color: color.text.primary },
   iconButton: { width: 56, height: 56, borderRadius: radius.control, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, alignItems: "center", justifyContent: "center" },
 });

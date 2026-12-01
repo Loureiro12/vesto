@@ -14,6 +14,12 @@ import {
   type TryonPhotoResponse,
   TRYON_CONSENT_VERSION,
   tryonCandidatePath,
+  referencePath,
+  type Affinities,
+  type AnalyzeReferenceResponse,
+  type DismissReason,
+  type ReferenceIntent,
+  type ReferenceLike,
   tryonFolder,
   type ItemAttributes,
   type MissingCategory,
@@ -56,6 +62,8 @@ export const keys = {
   tryonProfile: ["tryon-profile"] as const,
   previews: (lookId: string) => ["previews", lookId] as const,
   previewUsage: ["preview-usage"] as const,
+  categories: ["categories"] as const,
+  references: ["references"] as const,
 };
 
 /** Todas as peças do usuário. Faz polling enquanto houver peça em processamento. */
@@ -187,7 +195,9 @@ export type SavedLook = {
   styling_tips: string[];
   favorited: boolean;
   worn_at: string | null;
+  dismissed_at: string | null;
   look_items: { item_id: string; slot: Slot; position: number }[];
+  look_category_links: { category_id: string }[];
 };
 
 export type SavedGeneration = {
@@ -209,7 +219,8 @@ export function useGeneration(id: string) {
         .from("look_generations")
         .select(
           "id,request,status,missing_categories,slot_options,limitations," +
-            "looks(id,type,name,explanation,styling_tips,favorited,worn_at,look_items(item_id,slot,position))",
+            "looks(id,type,name,explanation,styling_tips,favorited,worn_at,dismissed_at," +
+            "look_items(item_id,slot,position),look_category_links(category_id))",
         )
         .eq("id", id)
         .single<SavedGeneration>();
@@ -245,7 +256,9 @@ export type LibraryLook = {
   name: string;
   favorited: boolean;
   worn_at: string | null;
+  dismissed_at: string | null;
   created_at: string;
+  look_category_links: { category_id: string }[];
   look_generations: { request: GenerateLooksRequest } | null;
   look_items: { item_id: string; slot: Slot; position: number }[];
 };
@@ -257,8 +270,10 @@ export function useLooks() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("looks")
-        .select("id,generation_id,type,name,favorited,worn_at,created_at,look_generations(request),look_items(item_id,slot,position)")
-        .is("dismissed_at", null)
+        .select(
+          "id,generation_id,type,name,favorited,worn_at,dismissed_at,created_at,look_generations(request)," +
+            "look_items(item_id,slot,position),look_category_links(category_id)",
+        )
         .order("created_at", { ascending: false })
         .limit(100)
         .returns<LibraryLook[]>();
@@ -280,7 +295,17 @@ export function useToggleFavorite() {
   });
 }
 
-export type TryonProfile = { photo_path: string | null; consent_at: string | null; updated_at: string };
+export type TryonProfile = {
+  photo_path: string | null;
+  consent_at: string | null;
+  updated_at: string;
+  auto_preview: boolean;
+  height_cm: number | null;
+  weight_kg: number | null;
+  shirt_size: string | null;
+  pants_size: string | null;
+  shoe_size: string | null;
+};
 
 export function useTryonProfile() {
   return useQuery({
@@ -288,7 +313,7 @@ export function useTryonProfile() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("tryon_profiles")
-        .select("photo_path,consent_at,updated_at")
+        .select("photo_path,consent_at,updated_at,auto_preview,height_cm,weight_kg,shirt_size,pants_size,shoe_size")
         .maybeSingle<TryonProfile>();
       if (error) throw new Error(error.message);
       return data;
@@ -400,4 +425,183 @@ export function useDeleteTryonData() {
     },
     onSuccess: () => client.invalidateQueries(),
   });
+}
+
+export const isNetworkError = (error: unknown) => error instanceof ApiError && error.code === "NETWORK";
+
+/** Medidas e prévia automática (tela 32). Cria a linha se ainda não existir. */
+export function useUpdateTryonSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Omit<TryonProfile, "photo_path" | "consent_at" | "updated_at">>) => {
+      const userId = await ensureSession();
+      const { error } = await supabase.from("tryon_profiles").upsert({ user_id: userId, ...patch });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.tryonProfile }),
+  });
+}
+
+export type Category = { id: string; name: string };
+
+export function useCategories() {
+  return useQuery({
+    queryKey: keys.categories,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("look_categories").select("id,name").order("created_at").returns<Category[]>();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  });
+}
+
+export function useCreateCategory() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const { data, error } = await supabase.from("look_categories").insert({ name: name.trim() }).select("id,name").single<Category>();
+      if (error) {
+        if (error.code === "23505") throw new Error("Você já tem uma categoria com este nome.");
+        if (error.message.includes("CATEGORY_LIMIT_REACHED")) throw new Error("Você chegou ao limite de 20 categorias.");
+        throw new Error("Não foi possível criar a categoria.");
+      }
+      return data;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.categories }),
+  });
+}
+
+function invalidateLooks(client: ReturnType<typeof useQueryClient>, generationId?: string) {
+  client.invalidateQueries({ queryKey: keys.looks });
+  if (generationId) client.invalidateQueries({ queryKey: keys.generation(generationId) });
+}
+
+/** "Salvar" do painel Categorizar (tela 21): troca o conjunto de categorias do look. */
+export function useSetLookCategories(generationId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ lookId, categoryIds }: { lookId: string; categoryIds: string[] }) => {
+      const removal = await supabase.from("look_category_links").delete().eq("look_id", lookId);
+      if (removal.error) throw new Error(removal.error.message);
+      if (categoryIds.length === 0) return;
+      const { error } = await supabase
+        .from("look_category_links")
+        .insert(categoryIds.map((category_id) => ({ look_id: lookId, category_id })));
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidateLooks(client, generationId),
+  });
+}
+
+/** Descartar não apaga: o look vai para Descartados, com o motivo. */
+export function useDismissLook(generationId?: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reasons }: { id: string; reasons: DismissReason[] }) => {
+      const { error } = await supabase
+        .from("looks")
+        .update({ dismissed_at: new Date().toISOString(), dismiss_reasons: reasons })
+        .eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidateLooks(client, generationId),
+  });
+}
+
+export function useRestoreLook() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("looks").update({ dismissed_at: null, dismiss_reasons: [] }).eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidateLooks(client),
+  });
+}
+
+export type StyleReference = {
+  id: string;
+  image_path: string | null;
+  status: "PROCESSING" | "READY" | "FAILED";
+  failure_reason: string | null;
+  traits: string[];
+  style_affinities: Affinities;
+  intent: ReferenceIntent;
+  created_at: string;
+};
+
+export const REFERENCE_LIMIT = 12;
+
+export function useReferences() {
+  return useQuery({
+    queryKey: keys.references,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("style_references")
+        .select("id,image_path,status,failure_reason,traits,style_affinities,intent,created_at")
+        .order("created_at", { ascending: false })
+        .returns<StyleReference[]>();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    refetchInterval: (query) => (query.state.data?.some((r) => r.status === "PROCESSING") ? 2000 : false),
+  });
+}
+
+/** Envia a imagem e pede a análise (tela 34). A grade acompanha por polling. */
+export function useAddReference() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { bytes: ArrayBuffer; liked: ReferenceLike[]; intent: ReferenceIntent; filename?: string | null }) => {
+      const userId = await ensureSession();
+      const { data, error } = await supabase
+        .from("style_references")
+        .insert({ liked: input.liked, intent: input.intent })
+        .select("id")
+        .single<{ id: string }>();
+      if (error) {
+        throw new Error(
+          error.message.includes("REFERENCE_LIMIT_REACHED")
+            ? `Você chegou ao limite de ${REFERENCE_LIMIT} referências. Apague uma para adicionar outra.`
+            : "Não foi possível adicionar a referência.",
+        );
+      }
+      const path = referencePath(userId, data.id);
+      const upload = await supabase.storage.from(WARDROBE_BUCKET).upload(path, input.bytes, { contentType: "image/jpeg", upsert: true });
+      if (upload.error) {
+        await supabase.from("style_references").delete().eq("id", data.id);
+        throw new Error("Não conseguimos enviar a imagem. Verifique a conexão e tente de novo.");
+      }
+      await supabase.from("style_references").update({ image_path: path }).eq("id", data.id);
+      await client.invalidateQueries({ queryKey: keys.references });
+      // A função grava READY ou FAILED; um erro de rede aqui deixaria PROCESSING.
+      try {
+        await invoke<AnalyzeReferenceResponse>("analyze-reference", { referenceId: data.id, filename: input.filename ?? undefined });
+      } catch {
+        await supabase
+          .from("style_references")
+          .update({ status: "FAILED", failure_reason: "Não conseguimos analisar esta imagem agora." })
+          .eq("id", data.id)
+          .eq("status", "PROCESSING");
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.references }),
+  });
+}
+
+export function useDeleteReference() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (reference: Pick<StyleReference, "id" | "image_path">) => {
+      if (reference.image_path) await supabase.storage.from(WARDROBE_BUCKET).remove([reference.image_path]);
+      const { error } = await supabase.from("style_references").delete().eq("id", reference.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.references }),
+  });
+}
+
+/** Excluir conta e fotos: o backend apaga o Storage e o usuário; as tabelas saem em cascata. */
+export async function deleteAccount(): Promise<void> {
+  await invoke("delete-account", { confirm: "EXCLUIR" });
 }

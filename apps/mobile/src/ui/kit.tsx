@@ -2,7 +2,9 @@ import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -86,7 +88,10 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, foo
     <View style={[styles.content, { flex: 1 }]}>{children}</View>
   );
   return (
-    <View style={{ flex: 1, backgroundColor: background, paddingTop: insets.top + 12 }}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={{ flex: 1, backgroundColor: background, paddingTop: insets.top + 12 }}
+    >
       {(title || leading || trailing) && (
         <View style={styles.header}>
           {leading && (
@@ -116,7 +121,7 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, foo
       )}
       {body}
       {footer && <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.screenBottom) }]}>{footer}</View>}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -144,7 +149,16 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.segmentSelected]}
           >
-            <Text style={[typography.bodyLg, { fontFamily: typography.button.fontFamily, color: selected ? color.text.primary : color.text.secondary }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[
+                typography.bodyLg,
+                // Com quatro opções o rótulo precisa caber em uma linha só.
+                { fontFamily: typography.button.fontFamily, fontSize: options.length > 3 ? 13 : 15, color: selected ? color.text.primary : color.text.secondary },
+              ]}
+            >
               {option.label}
             </Text>
           </Pressable>
@@ -323,7 +337,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.screenX, paddingTop: 12, paddingBottom: 24, gap: space.section },
   footer: { paddingHorizontal: space.screenX, paddingTop: 12, gap: space.itemTight, backgroundColor: "transparent" },
   segmented: { flexDirection: "row", backgroundColor: color.surface.segmented, borderRadius: radius.control, padding: 4 },
-  segment: { flex: 1, minHeight: 44, borderRadius: radius.segment, alignItems: "center", justifyContent: "center" },
+  segment: { flex: 1, minHeight: 44, borderRadius: radius.segment, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   segmentSelected: { backgroundColor: color.background.surface },
   chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, alignItems: "center", justifyContent: "center" },
   chipBlock: { borderRadius: radius.input, paddingHorizontal: 4 },

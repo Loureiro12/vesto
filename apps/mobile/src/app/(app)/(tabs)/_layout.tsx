@@ -2,8 +2,7 @@ import { Tabs } from "expo-router/js-tabs";
 import { Text, type ColorValue } from "react-native";
 import { color, size, typography } from "@/ui/theme";
 
-// Barra inferior. O design tem cinco abas; o beta traz as três que já existem
-// (Início e Evolução dependem do onboarding e do Style Gap).
+// Barra inferior com as cinco abas do design.
 
 const icon = (glyph: string) =>
   function TabIcon({ color: tint }: { color: ColorValue }) {
@@ -22,8 +21,10 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: color.background.primary },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Roupas", tabBarIcon: icon("◫"), tabBarButtonTestID: "tab-wardrobe" }} />
+      <Tabs.Screen name="index" options={{ title: "Início", tabBarIcon: icon("⌂"), tabBarButtonTestID: "tab-home" }} />
+      <Tabs.Screen name="wardrobe" options={{ title: "Roupas", tabBarIcon: icon("◫"), tabBarButtonTestID: "tab-wardrobe" }} />
       <Tabs.Screen name="looks" options={{ title: "Looks", tabBarIcon: icon("✦"), tabBarButtonTestID: "tab-looks" }} />
+      <Tabs.Screen name="evolution" options={{ title: "Evolução", tabBarIcon: icon("↗"), tabBarButtonTestID: "tab-evolution" }} />
       <Tabs.Screen name="profile" options={{ title: "Perfil", tabBarIcon: icon("◉"), tabBarButtonTestID: "tab-profile" }} />
     </Tabs>
   );

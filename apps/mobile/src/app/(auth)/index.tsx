@@ -1,0 +1,98 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { completeAnswers, useOnboarding } from "@/lib/onboarding-store";
+import { profileKey, saveProfile, useSession } from "@/lib/session";
+import { Button, Centered, InfoBox } from "@/ui/kit";
+import { color, radius, space, typography } from "@/ui/theme";
+
+// Tela 01 (Boas-vindas). Quem já tem sessão mas ainda não tem perfil cai aqui
+// também: se as respostas do onboarding estão no aparelho, elas são
+// sincronizadas; senão, o onboarding começa.
+
+export default function Welcome() {
+  const insets = useSafeAreaInsets();
+  const { status, signOut } = useSession();
+  const draft = useOnboarding();
+  const client = useQueryClient();
+  const answers = completeAnswers(draft);
+  const signedIn = status === "needsOnboarding";
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const shouldSync = signedIn && answers !== null;
+
+  useEffect(() => {
+    if (!shouldSync || !answers) return;
+    let cancelled = false;
+    setSyncError(null);
+    saveProfile(answers).then(
+      () => client.invalidateQueries({ queryKey: profileKey }),
+      (e) => !cancelled && setSyncError(e instanceof Error ? e.message : "Erro ao salvar."),
+    );
+    return () => {
+      cancelled = true;
+    };
+    // `answers` é recriado a cada render; a sincronização depende só de existir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldSync, attempt, client]);
+
+  if (shouldSync) {
+    return (
+      <Centered>
+        {syncError ? (
+          <>
+            <Text style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Não conseguimos salvar o seu perfil</Text>
+            <Text style={[typography.bodyMd, { color: color.text.secondary, textAlign: "center" }]}>
+              Suas respostas continuam guardadas neste aparelho. Você não precisa refazer o teste.
+            </Text>
+            <Button label="Tentar de novo" onPress={() => setAttempt((n) => n + 1)} style={{ alignSelf: "stretch" }} />
+          </>
+        ) : (
+          <>
+            <ActivityIndicator color={color.brand.primary} />
+            <Text style={[typography.bodyLg, { color: color.text.secondary }]}>Salvando o seu DNA de estilo</Text>
+          </>
+        )}
+      </Centered>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: color.background.primary, paddingTop: insets.top + 24, paddingHorizontal: space.screenX }}>
+      <Text accessibilityRole="header" style={[typography.wordmark, { color: color.brand.primary }]}>vesto.</Text>
+      <View style={styles.collage} accessible={false} importantForAccessibility="no-hide-descendants">
+        <View style={[styles.block, { flex: 1, backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default }]} />
+        <View style={{ flex: 1, gap: 12 }}>
+          <View style={[styles.block, { flex: 1, backgroundColor: color.brand.accent }]} />
+          <View style={[styles.block, { flex: 1, backgroundColor: color.brand.primary }]} />
+        </View>
+      </View>
+      <Text style={[typography.headingXl, { color: color.text.primary, fontSize: 32, lineHeight: 38 }]}>
+        Vista-se melhor. Com o que você já tem.
+      </Text>
+      <Text style={[typography.bodyLg, { color: color.text.secondary, marginTop: 10 }]}>
+        Descubra seu estilo, digitalize suas roupas e receba looks para cada ocasião.
+      </Text>
+      <View style={{ flex: 1 }} />
+      <View style={{ gap: 8, paddingBottom: Math.max(insets.bottom, space.screenBottom) }}>
+        {signedIn && <InfoBox>Falta só descobrir o seu estilo para liberar o app.</InfoBox>}
+        <Button testID="start-onboarding" label="Descobrir meu estilo" onPress={() => router.push("/onboarding/goal")} />
+        <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
+          Leva de 2 a 4 minutos.{signedIn ? "" : " Sem cadastro para começar."}
+        </Text>
+        {signedIn ? (
+          <Button variant="text" label="Sair" onPress={() => void signOut()} />
+        ) : (
+          <Button variant="text" testID="go-login" label="Já tenho conta" onPress={() => router.push("/login")} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  collage: { flexDirection: "row", gap: 12, height: 250, marginVertical: 28 },
+  block: { borderRadius: radius.cardLg },
+});

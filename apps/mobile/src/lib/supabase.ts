@@ -17,21 +17,9 @@ export const supabase = createClient(url, anonKey, {
   },
 });
 
-/**
- * A POC não tem telas de login: cada instalação entra como usuário anônimo do
- * Supabase, o que já dá um user_id real para o RLS e para o Storage.
- */
+/** ID do usuário logado. As telas que chamam isto só existem com sessão. */
 export async function ensureSession(): Promise<string> {
   const { data } = await supabase.auth.getSession();
-  if (data.session) {
-    // A sessão guardada pode ser de um usuário que não existe mais (por exemplo
-    // depois de `supabase db reset`). Nesse caso, começa uma nova.
-    const { data: current, error } = await supabase.auth.getUser();
-    if (!error && current.user) return current.user.id;
-    if (error && error.status === undefined) throw new Error(error.message);
-    await supabase.auth.signOut({ scope: "local" });
-  }
-  const { data: created, error } = await supabase.auth.signInAnonymously();
-  if (error || !created.user) throw new Error(error?.message ?? "Não foi possível iniciar a sessão.");
-  return created.user.id;
+  if (!data.session) throw new Error("Sua sessão expirou. Entre de novo.");
+  return data.session.user.id;
 }

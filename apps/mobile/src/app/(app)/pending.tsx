@@ -24,7 +24,7 @@ export default function Pending() {
   // Quando a última pendência é resolvida, não há mais o que mostrar aqui.
   useEffect(() => {
     if (pending.length > 0) hadPending.current = true;
-    else if (hadPending.current && items.isSuccess) router.replace("/");
+    else if (hadPending.current && items.isSuccess) router.replace("/wardrobe");
   }, [pending.length, items.isSuccess]);
 
   const retake = (item: WardrobeItemRow) =>
@@ -34,7 +34,7 @@ export default function Pending() {
     <Screen
       title="Pendências"
       leading="back"
-      onLeading={() => router.replace("/")}
+      onLeading={() => router.replace("/wardrobe")}
       footer={<Button variant="secondary" testID="add-more" label="Cadastrar mais peças" onPress={() => router.replace("/capture")} />}
     >
       <Text style={[typography.bodyLg, { color: color.text.secondary }]}>

@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AVAILABILITY_LABELS, CATEGORY_LABELS, LIMITS, type Category, type WardrobeItemRow } from "@vesto/domain";
-import { useDeleteItem, useItems, useSetAvailability, useSignedUrls } from "@/lib/api";
+import { AVAILABILITY_LABELS, LIMITS, type Category } from "@vesto/domain";
+import { useItems, useSignedUrls } from "@/lib/api";
 import { Button, Centered, Chip, Photo, Screen } from "@/ui/kit";
+import { OfflineBanner } from "@/ui/offline";
 import { color, radius, typography } from "@/ui/theme";
 
 // Telas 12 (Guarda-roupa) e 13 (Guarda-roupa vazio).
@@ -21,8 +22,6 @@ const FILTERS: { value: Category | "ALL"; label: string }[] = [
 export default function Wardrobe() {
   const items = useItems();
   const [filter, setFilter] = useState<Category | "ALL">("ALL");
-  const setAvailability = useSetAvailability();
-  const deleteItem = useDeleteItem();
 
   const all = items.data ?? [];
   const ready = all.filter((i) => i.status === "READY");
@@ -32,26 +31,6 @@ export default function Wardrobe() {
   const shown = ready.filter((i) => filter === "ALL" || i.category === filter);
   const urls = useSignedUrls(ready.map((i) => i.original_path));
   const atLimit = all.length >= LIMITS.items;
-
-  const openActions = (item: WardrobeItemRow) => {
-    const available = item.availability === "AVAILABLE";
-    Alert.alert(item.name ?? "Peça", `${CATEGORY_LABELS[item.category as Category] ?? ""} · ${AVAILABILITY_LABELS[item.availability]}`, [
-      {
-        text: available ? "Marcar como suja" : "Marcar como disponível",
-        onPress: () => setAvailability.mutate({ id: item.id, availability: available ? "DIRTY" : "AVAILABLE" }),
-      },
-      {
-        text: "Excluir peça",
-        style: "destructive",
-        onPress: () =>
-          Alert.alert("Excluir esta peça?", "Ela sai do guarda-roupa e dos looks em que aparece.", [
-            { text: "Cancelar", style: "cancel" },
-            { text: "Excluir", style: "destructive", onPress: () => deleteItem.mutate(item) },
-          ]),
-      },
-      { text: "Cancelar", style: "cancel" },
-    ]);
-  };
 
   const add = () => {
     if (atLimit) Alert.alert("Limite de peças", `O beta permite até ${LIMITS.items} peças. Exclua uma para cadastrar outra.`);
@@ -67,7 +46,9 @@ export default function Wardrobe() {
       </Screen>
     );
   }
-  if (items.isError) {
+  // Com erro mas com dados em cache, a tela segue com a faixa "Sem conexão".
+  const offline = items.isError && items.data !== undefined;
+  if (items.isError && !offline) {
     return (
       <Screen title="Guarda-roupa" scroll={false}>
         <Centered>
@@ -134,6 +115,7 @@ export default function Wardrobe() {
         ))}
         <View style={{ width: 40 }} />
       </ScrollView>
+      {offline && <OfflineBanner />}
       {pendingBanner}
       {ready.length < LIMITS.activationItems && <Progress count={ready.length} />}
       {shown.length === 0 ? (
@@ -150,7 +132,7 @@ export default function Wardrobe() {
                 testID={`item-${item.subcategory}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name}${unavailable ? `, ${AVAILABILITY_LABELS[item.availability]}` : ""}`}
-                onPress={() => openActions(item)}
+                onPress={() => router.push(`/item/${item.id}`)}
                 style={styles.tile}
               >
                 <Photo uri={item.original_path ? urls[item.original_path] : undefined} style={[styles.tilePhoto, unavailable && { opacity: 0.45 }]} />

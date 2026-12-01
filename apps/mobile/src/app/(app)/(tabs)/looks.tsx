@@ -1,20 +1,22 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { OCCASION_LABELS } from "@vesto/domain";
-import { useItems, useLooks, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
-import { Button, Centered, Photo, Screen, Segmented } from "@/ui/kit";
+import { useCategories, useItems, useLooks, useRestoreLook, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
+import { Tag } from "@/ui/forms";
+import { Button, Centered, Chip, Photo, Screen, Segmented } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
-// Tela 18 (Meus looks). Todo look gerado é salvo automaticamente.
-// Categorias e "Descartados" ficam para depois.
+// Tela 18 (Meus looks). Todo look gerado é salvo automaticamente. "Todos" não
+// inclui os descartados, e os filtros de estado e de categoria se combinam.
 
-type Filter = "ALL" | "FAVORITES" | "WORN";
+type Filter = "ALL" | "FAVORITES" | "WORN" | "DISMISSED";
 
 const EMPTY: Record<Filter, string> = {
   ALL: "Gere o primeiro look a partir das suas peças.",
   FAVORITES: "Toque no coração de um look para guardá-lo aqui.",
   WORN: 'Os looks que você marcar com "Vou usar este" aparecem aqui.',
+  DISMISSED: "Os looks que você descartar ficam aqui e podem ser restaurados.",
 };
 
 function dayLabel(iso: string): string {
@@ -33,7 +35,14 @@ export default function Looks() {
   const [filter, setFilter] = useState<Filter>("ALL");
 
   const all = looks.data ?? [];
-  const shown = all.filter((l) => (filter === "FAVORITES" ? l.favorited : filter === "WORN" ? l.worn_at !== null : true));
+  const categories = useCategories();
+  const restore = useRestoreLook();
+  const [category, setCategory] = useState<string | null>(null);
+  const nameOf = (id: string) => categories.data?.find((c) => c.id === id)?.name;
+  const shown = all
+    .filter((l) => (filter === "DISMISSED" ? l.dismissed_at !== null : l.dismissed_at === null))
+    .filter((l) => (filter === "FAVORITES" ? l.favorited : filter === "WORN" ? l.worn_at !== null : true))
+    .filter((l) => category === null || l.look_category_links.some((link) => link.category_id === category));
   const pathOf = (itemId: string) => items.data?.find((i) => i.id === itemId)?.original_path;
   const urls = useSignedUrls(shown.flatMap((l) => l.look_items.map((li) => pathOf(li.item_id))));
 
@@ -57,8 +66,18 @@ export default function Looks() {
           { value: "ALL", label: "Todos" },
           { value: "FAVORITES", label: "Favoritos" },
           { value: "WORN", label: "Usados" },
+          { value: "DISMISSED", label: "Descartados" },
         ]}
       />
+      {(categories.data?.length ?? 0) > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -24, paddingHorizontal: 24, flexGrow: 0 }}>
+          <Chip label="Todas" selected={category === null} onPress={() => setCategory(null)} />
+          {categories.data!.map((c) => (
+            <Chip key={c.id} testID={`category-${c.name}`} label={c.name} selected={category === c.id} onPress={() => setCategory(c.id)} />
+          ))}
+          <View style={{ width: 40 }} />
+        </ScrollView>
+      )}
       {looks.isPending ? (
         <Centered>
           <ActivityIndicator color={color.brand.primary} />
@@ -104,32 +123,46 @@ export default function Looks() {
                       {occasion} · {dayLabel(look.created_at)}
                       {look.worn_at ? " · Usado" : ""}
                     </Text>
+                    {look.look_category_links.length > 0 && (
+                      <View style={{ flexDirection: "row", gap: 4, marginTop: 2 }}>
+                        {look.look_category_links.slice(0, 2).map((link) => {
+                          const name = nameOf(link.category_id);
+                          return name ? <Tag key={link.category_id} label={name} /> : null;
+                        })}
+                      </View>
+                    )}
                   </View>
                 </Pressable>
-                <Pressable
-                  testID="look-card-tryon"
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ver ${look.name} em você`}
-                  hitSlop={6}
-                  onPress={() => open(look, "tryon")}
-                  style={styles.action}
-                >
-                  <View style={styles.personHead} />
-                  <View style={styles.personBody} />
-                </Pressable>
-                <Pressable
-                  testID="look-card-favorite"
-                  accessibilityRole="button"
-                  accessibilityLabel={look.favorited ? "Remover dos favoritos" : "Favoritar"}
-                  accessibilityState={{ selected: look.favorited }}
-                  hitSlop={6}
-                  onPress={() => favorite.mutate({ id: look.id, favorited: !look.favorited })}
-                  style={styles.action}
-                >
-                  <Text style={{ fontSize: 22, color: look.favorited ? color.brand.primary : color.text.primary }}>
-                    {look.favorited ? "♥" : "♡"}
-                  </Text>
-                </Pressable>
+                {look.dismissed_at ? (
+                  <Button variant="text" testID="look-restore" label="Restaurar" loading={restore.isPending && restore.variables === look.id} onPress={() => restore.mutate(look.id)} />
+                ) : (
+                  <>
+                    <Pressable
+                      testID="look-card-tryon"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ver ${look.name} em você`}
+                      hitSlop={6}
+                      onPress={() => open(look, "tryon")}
+                      style={styles.action}
+                    >
+                      <View style={styles.personHead} />
+                      <View style={styles.personBody} />
+                    </Pressable>
+                    <Pressable
+                      testID="look-card-favorite"
+                      accessibilityRole="button"
+                      accessibilityLabel={look.favorited ? "Remover dos favoritos" : "Favoritar"}
+                      accessibilityState={{ selected: look.favorited }}
+                      hitSlop={6}
+                      onPress={() => favorite.mutate({ id: look.id, favorited: !look.favorited })}
+                      style={styles.action}
+                    >
+                      <Text style={{ fontSize: 22, color: look.favorited ? color.brand.primary : color.text.primary }}>
+                        {look.favorited ? "♥" : "♡"}
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
               </View>
             );
           })}

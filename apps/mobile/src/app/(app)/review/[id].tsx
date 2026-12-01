@@ -112,7 +112,7 @@ function Review({ id }: { id: string }) {
   }
   if (!item) {
     return (
-      <Screen centeredTitle title="Revisar peça" leading="close" onLeading={() => router.replace("/")} scroll={false}>
+      <Screen centeredTitle title="Revisar peça" leading="close" onLeading={() => router.replace("/wardrobe")} scroll={false}>
         <Centered>
           <Text style={[typography.bodyLg, { color: color.text.secondary }]}>Esta peça não existe mais.</Text>
         </Centered>
@@ -166,8 +166,10 @@ function Review({ id }: { id: string }) {
       { id: item.id, attributes: parsed.data },
       {
         onSuccess: () => {
+          // Edição de uma peça já confirmada: volta para o detalhe.
+          if (item.status === "READY" && router.canGoBack()) return router.back();
           const next = queue.find((i) => i.id !== item.id);
-          router.replace(next ? `/review/${next.id}` : "/");
+          router.replace(next ? `/review/${next.id}` : "/wardrobe");
         },
         onError: (e) => setError(e.message),
       },
@@ -180,9 +182,9 @@ function Review({ id }: { id: string }) {
   return (
     <Screen
       centeredTitle
-      title="Revisar peça"
+      title={item.status === "READY" ? "Editar peça" : "Revisar peça"}
       leading="close"
-      onLeading={() => router.replace("/")}
+      onLeading={() => (router.canGoBack() ? router.back() : router.replace("/wardrobe"))}
       trailing={
         queue.length > 0 ? (
           <Text style={[typography.bodySm, { color: color.text.secondary }]}>
@@ -194,7 +196,7 @@ function Review({ id }: { id: string }) {
         <>
           {error && <InfoBox tone="error">{error}</InfoBox>}
           <Button testID="confirm-item" label="Confirmar e salvar" onPress={save} loading={confirm.isPending} />
-          {hasPhoto && (
+          {hasPhoto && item.status !== "READY" && (
             <Button
               variant="text"
               label="Refazer a foto"

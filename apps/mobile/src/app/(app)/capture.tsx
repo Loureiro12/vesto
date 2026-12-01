@@ -7,6 +7,7 @@ import { createManualItem, useItems } from "@/lib/api";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
 import { addPhotos, type PickedPhoto } from "@/lib/upload";
 import { Button, Screen } from "@/ui/kit";
+import { OfflineScreen } from "@/ui/offline";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 14 (Captura de peça). A POC usa a câmera e a galeria do sistema no
@@ -18,6 +19,7 @@ export default function Capture() {
   const items = useItems();
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<{ message: string; settings?: boolean } | null>(null);
+  const [offline, setOffline] = useState(false);
   const count = items.data?.length ?? 0;
   const remaining = Math.max(0, LIMITS.items - count);
 
@@ -27,7 +29,9 @@ export default function Capture() {
     try {
       await action();
     } catch (e) {
-      setError({ message: e instanceof Error ? e.message : "Algo deu errado. Tente de novo." });
+      const message = e instanceof Error ? e.message : "Algo deu errado. Tente de novo.";
+      if (/network request failed|failed to fetch/i.test(message)) setOffline(true);
+      else setError({ message });
     } finally {
       setBusy(null);
     }
@@ -72,6 +76,8 @@ export default function Capture() {
       const id = await createManualItem();
       router.replace(`/review/${id}`);
     });
+
+  if (offline) return <OfflineScreen action="cadastrar peças" onRetry={() => setOffline(false)} />;
 
   return (
     <Screen

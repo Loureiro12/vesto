@@ -1,6 +1,6 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import {
   CLIMATES,
   CLIMATE_LABELS,
@@ -16,12 +16,12 @@ import {
   type Occasion,
   type Period,
 } from "@vesto/domain";
-import { ApiError, useGenerateLooks, useGenerationUsage, useItems } from "@/lib/api";
+import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItems, useTryonProfile } from "@/lib/api";
+import { OfflineScreen } from "@/ui/offline";
 import { Button, Card, Centered, Chip, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
-// Tela 19 (Criar look). Sem localização na POC, o clima é sempre manual.
-// "Gerar prévia em mim" (provador) fica fora do escopo.
+// Tela 19 (Criar look). Sem localização no beta, o clima é sempre manual.
 
 export default function CreateLook() {
   const items = useItems();
@@ -29,10 +29,15 @@ export default function CreateLook() {
   const generate = useGenerateLooks();
 
   const [occasion, setOccasion] = useState<Occasion | null>(null);
-  const [mode, setMode] = useState<LookMode>("TRANSITION");
+  const params = useLocalSearchParams<{ mode?: string; requiredItemId?: string }>();
+  const tryon = useTryonProfile();
+  const [mode, setMode] = useState<LookMode>(LOOK_MODES.find((m) => m === params.mode) ?? "TRANSITION");
+  // null segue a preferência "Prévia automática" do perfil até o usuário mexer.
+  const [previewChoice, setPreviewChoice] = useState<boolean | null>(null);
+  const preview = previewChoice ?? tryon.data?.auto_preview ?? false;
   const [climate, setClimate] = useState<Climate>("MILD");
   const [period, setPeriod] = useState<Period>("NIGHT");
-  const [requiredItemId, setRequiredItemId] = useState<string | null>(null);
+  const [requiredItemId, setRequiredItemId] = useState<string | null>(params.requiredItemId ?? null);
   const [note, setNote] = useState("");
   const [picking, setPicking] = useState(false);
 
@@ -47,13 +52,23 @@ export default function CreateLook() {
     generate.mutate(
       { occasion, mode, climate, period, requiredItemId: required?.id, note: note.trim() || undefined },
       {
-        onSuccess: (response) => router.replace(`/look/${response.generationId}`),
+        onSuccess: (response) => {
+          const first = response.outfits[0];
+          if (!preview || !first) return router.replace(`/look/${response.generationId}`);
+          // Com a prévia ligada: abre o look já em "Em você". Sem foto enviada,
+          // a própria aba leva ao envio da foto.
+          router.replace(`/look/${response.generationId}?look=${first.id}&view=tryon&autogen=1`);
+        },
         onError: (error) => {
           if (error instanceof ApiError && error.code === "GENERATION_LIMIT_REACHED") router.replace("/limit");
         },
       },
     );
   };
+
+  if (generate.isError && isNetworkError(generate.error)) {
+    return <OfflineScreen action="gerar looks" onRetry={submit} />;
+  }
 
   if (generate.isPending) {
     return (
@@ -115,6 +130,16 @@ export default function CreateLook() {
       <Segmented value={period} onChange={setPeriod} options={PERIODS.map((value) => ({ value, label: PERIOD_LABELS[value] }))} />
 
       <Card>
+        <View style={styles.switchRow}>
+          <Text style={[typography.bodyLg, { color: color.text.secondary, flex: 1 }]}>Gerar prévia em mim</Text>
+          <Switch
+            testID="preview-switch"
+            accessibilityLabel="Gerar prévia em mim"
+            value={preview}
+            onValueChange={setPreviewChoice}
+            trackColor={{ true: color.brand.primary, false: color.brand.secondary }}
+          />
+        </View>
         <Row last testID="required-item" label="Peça obrigatória" value={required?.name ?? "Escolher"} onPress={() => setPicking(true)} />
       </Card>
 
@@ -151,5 +176,6 @@ const styles = StyleSheet.create({
   label: { color: color.text.primary, fontSize: 15, marginBottom: -4 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4, rowGap: 8 },
   cell: { width: "33.33%", paddingHorizontal: 4 },
+  switchRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
   input: { minHeight: 52, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface, paddingHorizontal: 14, color: color.text.primary },
 });

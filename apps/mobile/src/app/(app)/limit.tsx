@@ -14,7 +14,7 @@ function renewalDate(): string {
 
 export default function Limit() {
   return (
-    <Screen footer={<Button label="Voltar ao guarda-roupa" onPress={() => router.replace("/")} />}>
+    <Screen footer={<Button label="Voltar ao guarda-roupa" onPress={() => router.replace("/wardrobe")} />}>
       <Text style={[typography.wordmark, { color: color.text.primary, fontSize: 44, marginTop: 32 }]}>
         {LIMITS.generationsPerMonth} de {LIMITS.generationsPerMonth}
       </Text>
