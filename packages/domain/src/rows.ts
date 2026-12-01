@@ -108,3 +108,12 @@ export function tryonPreviewPath(userId: string, previewId: string): string {
 export function tryonFolder(userId: string): string {
   return `users/${userId}/tryon`;
 }
+
+export function referencePath(userId: string, referenceId: string): string {
+  return `users/${userId}/references/${referenceId}.jpg`;
+}
+
+/** Raiz de tudo o que o usuário tem no Storage. */
+export function userFolder(userId: string): string {
+  return `users/${userId}`;
+}

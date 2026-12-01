@@ -202,3 +202,30 @@ export const GenerateTryonResponseSchema = z.object({
   usage: UsageSchema,
 });
 export type GenerateTryonResponse = z.infer<typeof GenerateTryonResponseSchema>;
+
+/** Preferências e histórico que acompanham o pedido de look até o prompt. */
+export type LookContext = {
+  avoidedColors: string[];
+  restrictions: string[];
+  dressCode: string | null;
+  referenceTraits: string[];
+  dismissalFeedback: string[];
+};
+
+export const EMPTY_LOOK_CONTEXT: LookContext = {
+  avoidedColors: [],
+  restrictions: [],
+  dressCode: null,
+  referenceTraits: [],
+  dismissalFeedback: [],
+};
+
+/** Resposta de POST /functions/v1/analyze-reference. */
+export const AnalyzeReferenceResponseSchema = z.object({
+  referenceId: z.uuid(),
+  status: z.enum(["READY", "FAILED"]),
+  provider: z.string(),
+  traits: z.array(z.string()),
+  failureReason: z.string().nullable(),
+});
+export type AnalyzeReferenceResponse = z.infer<typeof AnalyzeReferenceResponseSchema>;
