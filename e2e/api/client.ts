@@ -38,6 +38,32 @@ export class TestUser {
     return new TestUser(supabase, data.user.id, data.session.access_token);
   }
 
+  /** Conta com e-mail e senha, como a tela 09 cria. */
+  static async createWithEmail(): Promise<TestUser & { email: string; password: string }> {
+    const supabase = createClient(env.url, env.anonKey, {
+      auth: { persistSession: false },
+      realtime: { transport: WebSocket as never },
+    });
+    const email = `teste-${crypto.randomUUID()}@vesto.test`;
+    const password = "senha-de-teste-123";
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error || !data.session || !data.user) throw new Error(`Cadastro falhou: ${error?.message ?? "sem sessão"}`);
+    return Object.assign(new TestUser(supabase, data.user.id, data.session.access_token), { email, password });
+  }
+
+  /** Cliente novo, sem sessão, para tentar entrar com e-mail e senha. */
+  static anonymousClient(): SupabaseClient {
+    return createClient(env.url, env.anonKey, { auth: { persistSession: false }, realtime: { transport: WebSocket as never } });
+  }
+
+  /** Envia um arquivo de fixture para um caminho do bucket. */
+  async uploadFixture(filename: string, objectPath: string): Promise<void> {
+    const { error } = await this.supabase.storage
+      .from(WARDROBE_BUCKET)
+      .upload(objectPath, await readFile(path.join(fixtures, filename)), { contentType: "image/jpeg", upsert: true });
+    if (error) throw new Error(`upload: ${error.message}`);
+  }
+
   /** Chama uma Edge Function e devolve status e corpo, sem lançar em 4xx/5xx. */
   async call<T>(fn: string, body: unknown, options: { authenticated?: boolean } = {}): Promise<ApiResult<T>> {
     const headers: Record<string, string> = { "Content-Type": "application/json", apikey: env.anonKey };

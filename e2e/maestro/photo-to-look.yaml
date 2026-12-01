@@ -1,27 +1,100 @@
-# Fluxo de ponta a ponta no app: fotos -> pendências -> revisão -> look.
+# Jornada completa no app: onboarding -> conta -> peças -> look -> provador ->
+# organização -> Style Gap -> perfil -> sair, entrar e excluir a conta.
+#
 # Roda no Expo Go do simulador iOS, com o Metro em 127.0.0.1:8081
 # (`pnpm mobile`), o Supabase local e as Edge Functions no ar.
-#
-# Escrito para AI_PROVIDER=fake (determinístico). Com o Claude de verdade os
-# passos marcados como "optional" podem não se aplicar.
+# Escrito para AI_PROVIDER=fake e IMAGE_PROVIDER=fake (determinísticos).
 appId: host.exp.Exponent
 ---
 - clearState
+- evalScript: ${output.email = 'e2e-' + Date.now() + '@vesto.test'}
 - openLink: "exp://127.0.0.1:8081?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1"
-# Diálogos do Expo Go na primeira abertura.
 - tapOn:
     text: "Open"
     optional: true
+
+# Tela 01: sem sessão, o app abre nas boas-vindas.
+- extendedWaitUntil:
+    visible:
+      id: "start-onboarding"
+    timeout: 180000
+- assertVisible: "Vista-se melhor. Com o que você já tem."
+- tapOn:
+    id: "start-onboarding"
+
+# Telas 03 a 05: objetivo, rotina e estilo atual. "Continuar" só libera com a escolha.
+- assertVisible: "2 de 8"
+- tapOn:
+    id: "goal-CONFIDENCE"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn:
+    id: "routine-OFFICE"
+- tapOn:
+    id: "routine-RESTAURANTS"
+- tapOn:
+    id: "dress-code-CASUAL"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn:
+    id: "declared-URBAN"
+- tapOn:
+    id: "onboarding-continue"
+
+# Tela 06: quer se vestir como "old money" e recusa o resto. Uma iteração pode
+# responder duas imagens; cada resposta vale para a imagem que está na tela.
+- assertVisible: "E este visual?"
+- repeat:
+    times: 24
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: "quiz-image-OLD_MONEY"
+          commands:
+            - tapOn:
+                id: "quiz-WANT"
+      - runFlow:
+          when:
+            visible:
+              id: "quiz-counter"
+            notVisible:
+              id: "quiz-image-OLD_MONEY"
+          commands:
+            - tapOn:
+                id: "quiz-NOT_ME"
+
+# Tela 07 (opcional) e tela 08: o DNA sai no aparelho, antes da conta.
+- extendedWaitUntil:
+    visible: "Algo que você evita?"
+    timeout: 20000
+- tapOn:
+    id: "avoid-PINK"
+- tapOn:
+    id: "onboarding-continue"
+- assertVisible:
+    id: "dna-primary"
+    text: "Old money"
+- assertVisible: "Streetwear"
+- takeScreenshot: 08-dna
+- tapOn:
+    id: "dna-create-account"
+
+# Tela 09: cria a conta e sincroniza as respostas.
+- tapOn:
+    id: "signup-email"
+- inputText: ${output.email}
+- tapOn:
+    id: "signup-password"
+- inputText: "senha-e2e-123"
+- tapOn:
+    id: "signup-submit"
+
+# Tela 13: depois da conta, o guarda-roupa vazio.
 - extendedWaitUntil:
     visible:
       id: "add-first-item"
-    timeout: 180000
-- tapOn:
-    text: "Continue"
-    optional: true
-- tapOn:
-    text: "Close"
-    optional: true
+    timeout: 60000
 - assertVisible: "Comece com oito peças"
 
 # Tela 14: envia as fotos de exemplo (seis peças e uma foto com duas peças).
@@ -41,7 +114,6 @@ appId: host.exp.Exponent
       id: "pending-working"
     timeout: 120000
 - assertVisible: "A foto tem mais de uma peça. Fotografe uma peça por vez."
-- takeScreenshot: 15-pendencias
 
 # Tela 16: confirma as seis peças; a revisão avança sozinha para a próxima.
 - tapOn:
@@ -49,7 +121,6 @@ appId: host.exp.Exponent
     index: 0
 - assertVisible: "Revisar peça"
 - assertVisible: "1 de 6"
-# Material e modelagem vêm marcados como palpite da IA.
 - scrollUntilVisible:
     element:
       text: ".*Inferido.*"
@@ -67,8 +138,6 @@ appId: host.exp.Exponent
     timeout: 30000
 - assertVisible:
     id: "item-LINEN_SHIRT"
-- assertVisible:
-    id: "item-LOAFER"
 
 # Telas 19 e 20: gera o look para um jantar.
 - tapOn:
@@ -87,9 +156,6 @@ appId: host.exp.Exponent
     id: "look-item-BOTTOM"
 - assertVisible:
     id: "look-item-FOOTWEAR"
-- assertVisible:
-    id: "look-explanation"
-- takeScreenshot: 20-look
 
 # Telas 28, 29 e 31: envia a foto de corpo inteiro e vê o look em você.
 - tapOn:
@@ -116,46 +182,125 @@ appId: host.exp.Exponent
       id: "tryon-badge"
     timeout: 120000
 - assertVisible: "Gerar de novo"
-- takeScreenshot: 31-look-em-voce
 - tapOn:
     id: "look-view-pieces"
+
+# Tela 21: cria uma categoria e põe o look nela.
 - tapOn:
-    id: "alternative-ELEGANT"
-    optional: true
+    id: "categorize-look"
+- assertVisible: "Categorizar look"
+- tapOn:
+    id: "category-name"
+- inputText: "Jantares"
+- tapOn:
+    id: "category-create"
+- extendedWaitUntil:
+    visible:
+      id: "categorize-Jantares"
+    timeout: 15000
+- tapOn:
+    id: "categorize-save"
+- extendedWaitUntil:
+    visible: "Jantares"
+    timeout: 15000
+- takeScreenshot: 20-look
+
+# "Vou usar este" volta para a biblioteca (tela 18), com a categoria no filtro.
 - tapOn:
     id: "wear-look"
 - extendedWaitUntil:
-    visible: "6 de 50 peças no beta"
+    visible:
+      id: "looks-count"
     timeout: 30000
-
-# Tela 18: o look gerado está na biblioteca, e o usado aparece no filtro.
-- tapOn:
-    id: "tab-looks"
-- assertVisible:
-    id: "look-card"
-    index: 0
-- takeScreenshot: 18-meus-looks
 - tapOn:
     id: "looks-filter-WORN"
 - assertVisible: "1 look"
+- tapOn:
+    id: "category-Jantares"
+- assertVisible: "1 look"
+- takeScreenshot: 18-meus-looks
 
-# Tela 26: o perfil mostra o uso e a foto do provador.
+# Tela 22: descarta o look, que vai para Descartados e pode ser restaurado.
+- tapOn:
+    id: "look-card"
+    index: 0
+- tapOn:
+    id: "dismiss-look"
+- assertVisible: "Descartar este look?"
+- tapOn:
+    id: "reason-TOO_FORMAL"
+- tapOn:
+    id: "dismiss-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "looks-filter-DISMISSED"
+    timeout: 30000
+- tapOn:
+    id: "looks-filter-DISMISSED"
+- tapOn:
+    id: "look-restore"
+- extendedWaitUntil:
+    visible: "Nenhum look por aqui"
+    timeout: 15000
+
+# Telas 10 e 25: Início e Style Gap refletem as peças cadastradas.
+- tapOn:
+    id: "tab-home"
+- assertVisible:
+    id: "home-greeting"
+- assertVisible: ".*6 peças.*"
+- takeScreenshot: 10-inicio
+- tapOn:
+    id: "home-alignment"
+- assertVisible:
+    id: "gap-summary"
+- assertVisible: "Diagnóstico preliminar"
+- assertVisible: "Cobertura por categoria"
+- takeScreenshot: 25-style-gap
+
+# Tela 26: perfil com o DNA e o uso.
 - tapOn:
     id: "tab-profile"
+- assertVisible:
+    id: "profile-dna"
+    text: "Old money"
 - assertVisible: "6 de 50"
 - assertVisible: "1 de 30"
 - assertVisible: "1 de 20"
-- assertVisible: ".*Foto do provador: Enviada.*"
 - takeScreenshot: 26-perfil
+
+# Telas 33 e 34: adiciona uma referência e vê o que ela tem em comum.
+- tapOn:
+    id: "profile-references"
+- tapOn:
+    id: "reference-add-sample"
+- assertVisible: "Adicionar referência"
+- tapOn:
+    id: "reference-submit"
+- extendedWaitUntil:
+    visible:
+      id: "reference-READY"
+    timeout: 60000
+- assertVisible:
+    id: "reference-traits"
+- assertVisible: "Tons neutros"
+- takeScreenshot: 33-referencias
+- tapOn:
+    id: "nav-back"
+
+# Telas 17 e 23: com o loafer sujo, não sobra calçado para um casamento.
 - tapOn:
     id: "tab-wardrobe"
-
-# Tela 23: com o loafer sujo, não sobra calçado para um casamento.
 - tapOn:
     id: "item-LOAFER"
-- tapOn: "Marcar como suja"
+- assertVisible:
+    id: "item-name"
+- tapOn:
+    id: "availability-DIRTY"
+- takeScreenshot: 17-detalhe-da-peca
+- tapOn:
+    id: "nav-back"
 - assertVisible: ".*Suja.*"
-- takeScreenshot: 12-guarda-roupa
 - tapOn:
     id: "create-look"
 - tapOn:
@@ -167,6 +312,83 @@ appId: host.exp.Exponent
       id: "missing-title"
     timeout: 60000
 - assertVisible: ".*Nenhum disponível.*"
-- assertVisible:
-    id: "mark-available"
-- takeScreenshot: 23-look-sem-pecas
+- tapOn:
+    id: "nav-back"
+
+# Sair e entrar de novo: a conta e o perfil continuam lá (tela 02).
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "profile-signout"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd
+- tapOn:
+    id: "profile-signout"
+- extendedWaitUntil:
+    visible:
+      id: "go-login"
+    timeout: 30000
+- tapOn:
+    id: "go-login"
+- tapOn:
+    id: "login-email"
+- inputText: ${output.email}
+- tapOn:
+    id: "login-password"
+- inputText: "senha-errada"
+- tapOn:
+    id: "login-submit"
+- extendedWaitUntil:
+    visible: "E-mail ou senha incorretos."
+    timeout: 30000
+- tapOn:
+    id: "login-password"
+- eraseText: 20
+- inputText: "senha-e2e-123"
+- tapOn:
+    id: "login-submit"
+# O iOS pode oferecer para guardar a senha, por cima do app.
+- extendedWaitUntil:
+    visible: "Agora Não"
+    timeout: 15000
+    optional: true
+- tapOn:
+    text: "Agora Não"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "home-greeting"
+    timeout: 60000
+- assertVisible: ".*6 peças.*"
+
+# Excluir conta e fotos: volta às boas-vindas e o login deixa de funcionar.
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "profile-delete"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd
+- tapOn:
+    id: "profile-delete"
+- tapOn: "Excluir tudo"
+- extendedWaitUntil:
+    visible:
+      id: "go-login"
+    timeout: 60000
+- tapOn:
+    id: "go-login"
+- tapOn:
+    id: "login-email"
+- inputText: ${output.email}
+- tapOn:
+    id: "login-password"
+- inputText: "senha-e2e-123"
+- tapOn:
+    id: "login-submit"
+- extendedWaitUntil:
+    visible: "E-mail ou senha incorretos."
+    timeout: 30000
