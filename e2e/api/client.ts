@@ -13,6 +13,7 @@ import {
   type WardrobeItemRow,
 } from "@vesto/domain";
 import { loadEnv } from "./env.ts";
+import { waitForCode } from "./mail.ts";
 
 const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const env = loadEnv();
@@ -46,8 +47,11 @@ export class TestUser {
     });
     const email = `teste-${crypto.randomUUID()}@vesto.test`;
     const password = "senha-de-teste-123";
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error || !data.session || !data.user) throw new Error(`Cadastro falhou: ${error?.message ?? "sem sessão"}`);
+    const signUp = await supabase.auth.signUp({ email, password });
+    if (signUp.error) throw new Error(`Cadastro falhou: ${signUp.error.message}`);
+    // O projeto exige confirmar o e-mail: a sessão só existe depois do código.
+    const { data, error } = await supabase.auth.verifyOtp({ email, token: await waitForCode(email), type: "signup" });
+    if (error || !data.session || !data.user) throw new Error(`Confirmação falhou: ${error?.message ?? "sem sessão"}`);
     return Object.assign(new TestUser(supabase, data.user.id, data.session.access_token), { email, password });
   }
 

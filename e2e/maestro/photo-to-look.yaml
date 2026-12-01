@@ -90,6 +90,30 @@ appId: host.exp.Exponent
 - tapOn:
     id: "signup-submit"
 
+# Verificação de e-mail: código errado é recusado; o código do e-mail confirma.
+- extendedWaitUntil:
+    visible: "Confirme o seu e-mail"
+    timeout: 30000
+- tapOn:
+    id: "verify-code"
+- inputText: "000000"
+- tapOn:
+    id: "verify-submit"
+- extendedWaitUntil:
+    visible: "Código inválido ou vencido. Confira os números ou peça um código novo."
+    timeout: 30000
+- runScript:
+    file: scripts/mail-code.js
+    env:
+      EMAIL: ${output.email}
+      SKIP: 0
+- tapOn:
+    id: "verify-code"
+- eraseText: 6
+- inputText: ${output.code}
+- tapOn:
+    id: "verify-submit"
+
 # Tela 13: depois da conta, o guarda-roupa vazio.
 - extendedWaitUntil:
     visible:
@@ -315,7 +339,7 @@ appId: host.exp.Exponent
 - tapOn:
     id: "nav-back"
 
-# Sair e entrar de novo: a conta e o perfil continuam lá (tela 02).
+# Sair e voltar: senha errada é recusada (tela 02).
 - tapOn:
     id: "tab-profile"
 - scrollUntilVisible:
@@ -343,12 +367,36 @@ appId: host.exp.Exponent
 - extendedWaitUntil:
     visible: "E-mail ou senha incorretos."
     timeout: 30000
+# Recuperação de senha: código por e-mail e senha nova, e o app já entra.
 - tapOn:
-    id: "login-password"
-- eraseText: 20
-- inputText: "senha-e2e-123"
+    id: "login-forgot"
+# Ao sair da tela de login, o iOS pode oferecer para guardar a senha digitada.
+- extendedWaitUntil:
+    visible: "Agora Não"
+    timeout: 8000
+    optional: true
 - tapOn:
-    id: "login-submit"
+    text: "Agora Não"
+    optional: true
+- assertVisible: "Esqueci minha senha"
+- tapOn:
+    id: "forgot-submit"
+- extendedWaitUntil:
+    visible: "Nova senha"
+    timeout: 30000
+- runScript:
+    file: scripts/mail-code.js
+    env:
+      EMAIL: ${output.email}
+      SKIP: 1
+- tapOn:
+    id: "reset-code"
+- inputText: ${output.code}
+- tapOn:
+    id: "reset-password"
+- inputText: "senha-nova-456"
+- tapOn:
+    id: "reset-submit"
 # O iOS pode oferecer para guardar a senha, por cima do app.
 - extendedWaitUntil:
     visible: "Agora Não"
@@ -386,7 +434,7 @@ appId: host.exp.Exponent
 - inputText: ${output.email}
 - tapOn:
     id: "login-password"
-- inputText: "senha-e2e-123"
+- inputText: "senha-nova-456"
 - tapOn:
     id: "login-submit"
 - extendedWaitUntil:
