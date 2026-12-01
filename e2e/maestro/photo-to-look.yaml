@@ -13,12 +13,12 @@ appId: host.exp.Exponent
     text: "Open"
     optional: true
 
-# Tela 01: sem sessão, o app abre nas boas-vindas.
+# Telas 00b e 01: depois da abertura animada, sem sessão, vêm as boas-vindas.
 - extendedWaitUntil:
     visible:
       id: "start-onboarding"
     timeout: 180000
-- assertVisible: "Vista-se melhor. Com o que você já tem."
+- assertVisible: "Seu estilo tem história."
 - tapOn:
     id: "start-onboarding"
 
@@ -229,7 +229,7 @@ appId: host.exp.Exponent
     timeout: 15000
 - takeScreenshot: 20-look
 
-# "Vou usar este" volta para a biblioteca (tela 18), com a categoria no filtro.
+# "Vou usar este" volta para a biblioteca (tela 18); o look entra no Diário.
 - tapOn:
     id: "wear-look"
 - extendedWaitUntil:
@@ -267,15 +267,18 @@ appId: host.exp.Exponent
     visible: "Nenhum look por aqui"
     timeout: 15000
 
-# Telas 10 e 25: Início e Style Gap refletem as peças cadastradas.
+# Telas 10 e 25: o Início abre pela história e leva ao Style Gap.
 - tapOn:
     id: "tab-home"
 - assertVisible:
     id: "home-greeting"
-- assertVisible: ".*6 peças.*"
+- assertVisible: "Com as suas 6 peças"
 - takeScreenshot: 10-inicio
+# O look usado virou uma página do diário, e o cartão da história abre a evolução.
+- assertVisible:
+    id: "home-diary-look"
 - tapOn:
-    id: "home-alignment"
+    id: "home-story"
 - assertVisible:
     id: "gap-summary"
 - assertVisible: "Diagnóstico preliminar"
@@ -409,7 +412,7 @@ appId: host.exp.Exponent
     visible:
       id: "home-greeting"
     timeout: 60000
-- assertVisible: ".*6 peças.*"
+- assertVisible: "Com as suas 6 peças"
 
 # Excluir conta e fotos: volta às boas-vindas e o login deixa de funcionar.
 - tapOn:
