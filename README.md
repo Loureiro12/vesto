@@ -75,15 +75,47 @@ A verificação da foto de corpo inteiro (tela 29) usa o Claude Haiku, com a mes
 
 A integração com o Gemini segue a documentação de novembro de 2026 e ainda não foi exercitada contra a API real. O fornecedor fica atrás da interface `ImageProvider` em `packages/ai/src/image.ts`, para ser trocado sem mexer no resto.
 
+### Remoção de fundo
+
+Cada foto de peça passa pelo serviço em `apps/image-processing` (FastAPI + rembg), que devolve o recorte sem fundo (WebP transparente de até 1024 px) e a miniatura (320 px). A função `classify-item` chama o serviço em paralelo com a classificação e grava os dois arquivos ao lado da original. Se o recorte falhar ou não for confiável, a peça fica só com a foto original.
+
+```bash
+pnpm images:build     # constrói a imagem Docker (baixa o modelo, cerca de 180 MB)
+pnpm images           # sobe o serviço em :8000
+```
+
+Em `supabase/functions/.env`, defina `CUTOUT_SERVICE_URL=http://host.docker.internal:8000` e reinicie `pnpm functions`. Sem a variável, a remoção de fundo fica desligada.
+
+Em produção, o serviço precisa ser hospedado à parte (Cloud Run, Fly.io ou similar, com 2 GB de memória ou mais). Defina `SERVICE_TOKEN` no serviço e os secrets `CUTOUT_SERVICE_URL` e `CUTOUT_SERVICE_TOKEN` no Supabase. Cada recorte levou de 3 a 6 segundos em CPU nos testes locais.
+
+### Verificação de e-mail e recuperação de senha
+
+Os dois fluxos usam um código de 6 dígitos enviado por e-mail, digitado no app; não há link para abrir. Por isso os modelos de e-mail precisam mostrar `{{ .Token }}`.
+
+- **Local:** já configurado em `supabase/config.toml`, com os modelos em `supabase/templates`. Os e-mails caem no Mailpit, em http://127.0.0.1:54324.
+- **Nuvem:** em Authentication → Sign In / Providers → Email, ligue "Confirm email". Em Authentication → Email Templates, cole o conteúdo de `supabase/templates/confirmation.html` em "Confirm signup" e o de `recovery.html` em "Reset password". Sem isso o e-mail chega com um link, e o app fica esperando um código que não vem.
+- **Envio:** o e-mail embutido do Supabase tem limite baixo por hora. Para testers de verdade, configure um SMTP próprio em Authentication → Emails → SMTP Settings.
+
+### Login com Apple e Google
+
+Os botões só aparecem quando `EXPO_PUBLIC_AUTH_PROVIDERS` lista o provedor (`apple`, `google` ou `apple,google`) no build. Ligue só depois de configurar o provedor no Supabase.
+
+- **Apple (nativo, só iOS):** em Authentication → Sign In / Providers → Apple, habilite e informe o bundle id do app em "Client IDs". O `app.json` já pede a capacidade "Sign in with Apple".
+- **Google (navegador do sistema):** crie um cliente OAuth do tipo "Web" no Google Cloud, com a URL de callback que o Supabase mostra na tela do provedor. Informe o Client ID e o Secret em Authentication → Sign In / Providers → Google. Em Authentication → URL Configuration, adicione `vesto://**` às Redirect URLs.
+
+Nenhum dos dois foi exercitado contra os provedores reais. A Apple exige "Entrar com a Apple" sempre que o app oferece outro login social, por isso os dois andam juntos no iOS.
+
 ## Testes
 
 ```bash
 pnpm test        # unidade: domínio e pipeline de IA (sem rede)
-pnpm e2e:api     # ponta a ponta da API; precisa do Supabase e das funções no ar
+pnpm e2e:api     # ponta a ponta da API; precisa do Supabase (com o Mailpit) e das funções no ar
 pnpm e2e:mobile  # ponta a ponta do app; precisa também de `pnpm mobile` e do simulador aberto
 ```
 
 `e2e:api` roda com o provedor que estiver configurado nas funções. Com o fake é determinístico; com o Claude ele valida a estrutura (categoria de cada peça, composição dos looks, peças só do usuário) e gasta tokens de verdade.
+
+Os testes de remoção de fundo só rodam com o serviço de imagens no ar; sem ele, são pulados.
 
 `e2e:mobile` percorre a jornada inteira (onboarding, conta, peças, look, provador, organização, Style Gap, perfil, sair, entrar e excluir a conta). Foi escrito para os provedores fake e apaga os dados do Expo Go no simulador antes de começar.
 
@@ -93,7 +125,7 @@ Das 34 telas do handoff, 33 estão no app. A 27 (Histórico) foi substituída pe
 
 | Telas | No app |
 | --- | --- |
-| 01, 02, 09 Boas-vindas, entrar, criar conta | E-mail e senha. Quem tem sessão pula direto para o Início |
+| 01, 02, 09 Boas-vindas, entrar, criar conta | E-mail e senha, Apple e Google; verificação de e-mail e recuperação de senha por código |
 | 03 a 07 Onboarding | Objetivo, rotina, estilo atual, teste visual (18 imagens, até 6 extras) e preferências, guardados no aparelho até a conta existir |
 | 08 DNA de estilo | Calculado no aparelho; reaberto pelo perfil, com "Refazer o teste" |
 | 10 Início | Saudação, atalho para criar look, guarda-roupa, alinhamento e favoritos |
@@ -101,7 +133,7 @@ Das 34 telas do handoff, 33 estão no app. A 27 (Histórico) foi substituída pe
 | 12, 13 Guarda-roupa | Grade, filtros de todas as categorias, aviso de pendências, progresso até oito peças |
 | 14 Captura | Câmera e galeria do sistema, fotos de exemplo, cadastro manual |
 | 15 Pendências | Estados `UPLOADING` → `QUEUED` → `PROCESSING` → `REVIEW_REQUIRED` / `FAILED`, por polling |
-| 16 Revisão | Todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória; também edita peça já confirmada |
+| 16 Revisão | Foto recortada com o selo "Fundo removido", todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória; também edita peça já confirmada |
 | 17 Detalhe da peça | Disponibilidade, atributos, usos e favoritos, estilos, excluir, "Criar look com esta peça" |
 | 18 Meus looks | Filtros Todos / Favoritos / Usados / Descartados combinados com as categorias; restaurar |
 | 19 Criar look | Ocasião, modo, clima manual, período, "Gerar prévia em mim", peça obrigatória, observação |
@@ -132,10 +164,9 @@ Todas estão marcadas no código como heurística e precisam de validação.
 ## O que ficou de fora ou diferente do handoff
 
 - **Stack de backend:** Supabase (Postgres, Auth, Storage, Edge Functions) no lugar de NestJS, Prisma, BullMQ e R2. Classificação, análise de referência e prévia rodam dentro da requisição, sem fila.
-- **Login com Apple e Google:** não implementado; dependem de credenciais dos dois provedores. Só e-mail e senha.
-- **Recuperação de senha e verificação de e-mail:** sem telas. Se o projeto Supabase exigir confirmação de e-mail, o cadastro avisa e pede para entrar depois de confirmar.
 - **Termos de uso e Política de privacidade:** o texto aparece sem link até `EXPO_PUBLIC_TERMS_URL` e `EXPO_PUBLIC_PRIVACY_URL` serem definidas.
-- **Remoção de fundo:** não existe. O app mostra a foto original.
+- **Logos de Apple e Google:** a Apple usa o botão oficial do iOS; o do Google está só com texto e precisa do logo oficial antes de ir para a loja.
+- **Exclusão de conta com Apple:** a Apple pede que o app revogue o token do "Entrar com a Apple" ao excluir a conta; isso ainda não é feito.
 - **Clima:** escolha manual, sem localização nem Open-Meteo; o chip de clima do Início não aparece.
 - **Style Gap e DNA no backend:** são calculados no aparelho com o código de `packages/domain`, não recalculados no servidor.
 - **Pontuação do motor:** o backend filtra candidatas, mas não calcula a pontuação ponderada (ocasião 25%, cores 20%...).
