@@ -29,7 +29,7 @@ MIN_FILL = 0.15
 # Pixels com alfa acima disto contam como parte da peça.
 ALPHA_THRESHOLD = 24
 
-app = FastAPI(title="Vesto image processing")
+app = FastAPI(title="Vestory image processing")
 session = new_session(MODEL)
 
 
