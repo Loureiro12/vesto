@@ -63,6 +63,9 @@ const AI_STATUS: Record<string, number> = {
   AI_NOT_CONFIGURED: 500,
   AI_AUTH: 500,
   AI_RATE_LIMITED: 503,
+  IMAGE_NOT_CONFIGURED: 500,
+  IMAGE_AUTH: 500,
+  IMAGE_RATE_LIMITED: 503,
 };
 
 export function aiErrorResponse(error: AiError): Response {
