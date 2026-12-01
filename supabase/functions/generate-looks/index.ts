@@ -1,6 +1,19 @@
 import { AiError, buildLooks, createProvider } from "@vesto/ai";
 import {
+  AVOID_COLORS,
+  AffinitiesSchema,
+  DRESS_CODE_LABELS,
+  EMPTY_LOOK_CONTEXT,
   GenerateLooksRequestSchema,
+  OCCASION_LABELS,
+  RESTRICTION_LABELS,
+  commonTraits,
+  styleProfileFromDna,
+  summarizeDismissals,
+  type DressCode,
+  type LookContext,
+  type Occasion,
+  type Restriction,
   ITEM_COLUMNS,
   LIMITS,
   RequiredItemError,
@@ -10,21 +23,75 @@ import {
   type WardrobeItem,
   type WardrobeItemRow,
 } from "@vesto/domain";
-import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve } from "../_shared/http.ts";
+import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve, type Session } from "../_shared/http.ts";
 
 // POST /functions/v1/generate-looks
 // O backend filtra as peças candidatas, o Claude escolhe e explica as
 // combinações, e o backend valida IDs e composição antes de gravar.
 // Só geração bem-sucedida conta no limite mensal.
 
+type ProfileRow = {
+  dress_code: string | null;
+  avoided_colors: string[];
+  restrictions: string[];
+  style_current: unknown;
+  style_desired: unknown;
+};
+
+/** Preferências do perfil, referências de estilo e descartes dos últimos 60 dias. */
+async function loadContext(supabase: Session["supabase"], occasion: Occasion) {
+  const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+  const [profile, references, dismissed] = await Promise.all([
+    supabase.from("profiles").select("dress_code,avoided_colors,restrictions,style_current,style_desired").maybeSingle<ProfileRow>(),
+    supabase.from("style_references").select("traits").eq("status", "READY").returns<{ traits: string[] }[]>(),
+    supabase
+      .from("looks")
+      .select("dismiss_reasons,look_generations(request)")
+      .gte("dismissed_at", since)
+      .returns<{ dismiss_reasons: string[]; look_generations: { request: { occasion?: Occasion } } | null }[]>(),
+  ]);
+  if (profile.error) throw profile.error;
+  if (references.error) throw references.error;
+  if (dismissed.error) throw dismissed.error;
+
+  const row = profile.data;
+  const current = AffinitiesSchema.safeParse(row?.style_current);
+  const desired = AffinitiesSchema.safeParse(row?.style_desired);
+  const hasDna = current.success && desired.success && Object.keys(desired.data).length > 0;
+  const workOccasion = occasion === "WORK" || occasion === "MEETING";
+
+  const look: LookContext = row
+    ? {
+        avoidedColors: row.avoided_colors.flatMap((code) => AVOID_COLORS.find((c) => c.code === code)?.label ?? []),
+        restrictions: row.restrictions.flatMap((code) => RESTRICTION_LABELS[code as Restriction] ?? []),
+        dressCode: workOccasion && row.dress_code ? (DRESS_CODE_LABELS[row.dress_code as DressCode] ?? null) : null,
+        referenceTraits: commonTraits(references.data ?? [], 6),
+        dismissalFeedback: summarizeDismissals(
+          (dismissed.data ?? []).map((d) => ({
+            occasion: OCCASION_LABELS[d.look_generations?.request.occasion ?? "OTHER"] ?? "outra ocasião",
+            reasons: d.dismiss_reasons,
+          })),
+        ),
+      }
+    : EMPTY_LOOK_CONTEXT;
+  return { look, dna: hasDna ? { current: current.data, desired: desired.data } : null };
+}
+
 serve(async (req) => {
   const { supabase, userId } = await authenticate(req);
-  const parsed = GenerateLooksRequestSchema.safeParse(await readJson(req));
+  const body = await readJson(req);
+  const parsed = GenerateLooksRequestSchema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new HttpError(400, "INVALID_BODY", `${issue?.path.join(".") || "corpo"}: ${issue?.message ?? "inválido"}`);
   }
   const request = parsed.data;
+  const context = await loadContext(supabase, request.occasion);
+  // O perfil de estilo vem do DNA gravado no onboarding; o corpo da requisição
+  // só vale quando o chamador manda um perfil explícito.
+  if (!(body as { profile?: unknown } | null)?.profile) {
+    request.profile = styleProfileFromDna(context.dna, request.profile);
+  }
 
   const { count, error: countError } = await supabase
     .from("look_generations")
@@ -89,7 +156,7 @@ serve(async (req) => {
   let result;
   try {
     provider = createProvider(Deno.env.toObject());
-    result = await buildLooks(provider, request, selection.candidates);
+    result = await buildLooks(provider, request, selection.candidates, context.look);
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
     console.error(`generate-looks ${userId}: ${error.code} ${error.message}`);
