@@ -167,3 +167,38 @@ export const ApiErrorSchema = z.object({
   }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+/** Versão do texto de autorização da tela 28. Mude ao alterar o texto. */
+export const TRYON_CONSENT_VERSION = "2026-12-01";
+
+export const PhotoCheckSchema = z.object({
+  fullBody: z.boolean(),
+  lighting: z.boolean(),
+  singlePerson: z.boolean(),
+  approved: z.boolean(),
+  /** Frase pronta para a tela 29 quando a foto é reprovada. */
+  reason: z.string().nullable(),
+});
+export type PhotoCheck = z.infer<typeof PhotoCheckSchema>;
+
+/** Resposta de POST /functions/v1/tryon-photo. */
+export const TryonPhotoResponseSchema = z.object({
+  action: z.enum(["check", "confirm"]),
+  provider: z.string(),
+  check: PhotoCheckSchema,
+  /** true quando a foto candidata passou a ser a foto em uso. */
+  confirmed: z.boolean(),
+});
+export type TryonPhotoResponse = z.infer<typeof TryonPhotoResponseSchema>;
+
+/** Resposta de POST /functions/v1/generate-tryon. */
+export const GenerateTryonResponseSchema = z.object({
+  previewId: z.uuid(),
+  lookId: z.uuid(),
+  status: z.enum(["READY", "FAILED"]),
+  provider: z.string(),
+  model: z.string().nullable(),
+  failureReason: z.string().nullable(),
+  usage: UsageSchema,
+});
+export type GenerateTryonResponse = z.infer<typeof GenerateTryonResponseSchema>;

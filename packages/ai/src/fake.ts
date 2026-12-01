@@ -1,6 +1,6 @@
 import { STYLES, type Style, type Subcategory } from "@vesto/domain";
 import type { AiCallMeta, AiProvider, Candidate, ClassifyInput, ProposeLooksInput } from "./provider.ts";
-import type { AiClassification, AiLooks } from "./schemas.ts";
+import type { AiClassification, AiLooks, AiPhotoCheck } from "./schemas.ts";
 
 // Provedor determinístico para testes e para rodar o app sem chave da
 // Anthropic. Ele NÃO olha a imagem: decide pela palavra-chave no nome do
@@ -67,6 +67,18 @@ export class FakeProvider implements AiProvider {
     }
     const preset = PRESETS.find(([keyword]) => name.includes(keyword))?.[1] ?? FALLBACK;
     return { ...META, output: fromPreset(preset) };
+  }
+
+  async checkPersonPhoto(input: ClassifyInput): Promise<AiCallMeta & { output: AiPhotoCheck }> {
+    const name = slug(input.filename ?? "");
+    return {
+      ...META,
+      output: {
+        fullBody: !name.includes("meio-corpo"),
+        lighting: !name.includes("escura"),
+        singlePerson: !name.includes("grupo"),
+      },
+    };
   }
 
   async proposeLooks(input: ProposeLooksInput): Promise<AiCallMeta & { output: AiLooks }> {

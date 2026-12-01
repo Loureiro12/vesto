@@ -91,3 +91,20 @@ export const WARDROBE_BUCKET = "wardrobe";
 export function originalPath(userId: string, itemId: string): string {
   return `users/${userId}/wardrobe/${itemId}/original.jpg`;
 }
+
+/** Foto enviada para verificação; só vira a foto em uso depois de confirmada. */
+export function tryonCandidatePath(userId: string): string {
+  return `users/${userId}/tryon/candidate.jpg`;
+}
+
+export function tryonPhotoPath(userId: string): string {
+  return `users/${userId}/tryon/person.jpg`;
+}
+
+export function tryonPreviewPath(userId: string, previewId: string): string {
+  return `users/${userId}/tryon/previews/${previewId}.jpg`;
+}
+
+export function tryonFolder(userId: string): string {
+  return `users/${userId}/tryon`;
+}

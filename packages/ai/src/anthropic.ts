@@ -1,7 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { CLASSIFY_SYSTEM, CLASSIFY_USER, LOOKS_SYSTEM, buildLooksUserMessage } from "./prompts.ts";
+import {
+  CLASSIFY_SYSTEM,
+  CLASSIFY_USER,
+  LOOKS_SYSTEM,
+  PHOTO_CHECK_SYSTEM,
+  PHOTO_CHECK_USER,
+  buildLooksUserMessage,
+} from "./prompts.ts";
 import {
   AiError,
   type AiCallMeta,
@@ -9,7 +16,14 @@ import {
   type ClassifyInput,
   type ProposeLooksInput,
 } from "./provider.ts";
-import { AiClassificationSchema, AiLooksSchema, type AiClassification, type AiLooks } from "./schemas.ts";
+import {
+  AiClassificationSchema,
+  AiLooksSchema,
+  AiPhotoCheckSchema,
+  type AiClassification,
+  type AiLooks,
+  type AiPhotoCheck,
+} from "./schemas.ts";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -93,6 +107,40 @@ export class AnthropicProvider implements AiProvider {
       assertFinished(message);
       if (!message.parsed_output) {
         throw new AiError("AI_INVALID_OUTPUT", "A classificação não veio no formato esperado.");
+      }
+      return {
+        output: message.parsed_output,
+        model: message.model,
+        usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+      };
+    } catch (error) {
+      throw toAiError(error);
+    }
+  }
+
+  async checkPersonPhoto(input: ClassifyInput): Promise<AiCallMeta & { output: AiPhotoCheck }> {
+    try {
+      const message = await this.client.messages.parse({
+        model: this.classifyModel,
+        max_tokens: 2000,
+        system: PHOTO_CHECK_SYSTEM,
+        output_config: { effort: "low", format: zodOutputFormat(AiPhotoCheckSchema) },
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "image",
+                source: { type: "base64", media_type: input.mediaType, data: input.imageBase64 },
+              },
+              { type: "text", text: PHOTO_CHECK_USER },
+            ],
+          },
+        ],
+      });
+      assertFinished(message);
+      if (!message.parsed_output) {
+        throw new AiError("AI_INVALID_OUTPUT", "A verificação da foto não veio no formato esperado.");
       }
       return {
         output: message.parsed_output,

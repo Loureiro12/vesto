@@ -350,4 +350,6 @@ export const LIMITS = {
   maxAccessoriesPerLook: 3,
   maxOutfitsPerGeneration: 3,
   noteMaxLength: 280,
+  /** HEURÍSTICA DA POC: o handoff deixa o limite de prévias do provador a definir. */
+  previewsPerMonth: 20,
 } as const;

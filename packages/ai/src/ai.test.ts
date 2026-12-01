@@ -8,6 +8,10 @@ import {
   classifyItem,
   createProvider,
   normalizeClassification,
+  FakeImageProvider,
+  buildTryOnPrompt,
+  createImageProvider,
+  toPhotoCheck,
   type AiLooks,
   type AiProvider,
   type ProposeLooksInput,
@@ -40,6 +44,7 @@ function scripted(responses: AiLooks[]): AiProvider & { calls: ProposeLooksInput
     name: "fake",
     calls,
     classifyItem: fake.classifyItem.bind(fake),
+    checkPersonPhoto: fake.checkPersonPhoto.bind(fake),
     async proposeLooks(input) {
       calls.push(input);
       const output = responses[calls.length - 1];
@@ -179,5 +184,34 @@ describe("createProvider", () => {
     expect(() => createProvider({})).toThrow(AiError);
     expect(createProvider({ AI_PROVIDER: "fake" }).name).toBe("fake");
     expect(createProvider({ ANTHROPIC_API_KEY: "sk-ant-teste" }).name).toBe("anthropic");
+  });
+});
+
+describe("provador", () => {
+  it("aprova a foto só quando as três verificações passam", () => {
+    expect(toPhotoCheck({ fullBody: true, lighting: true, singlePerson: true })).toMatchObject({ approved: true, reason: null });
+    const cut = toPhotoCheck({ fullBody: false, lighting: true, singlePerson: true });
+    expect(cut.approved).toBe(false);
+    expect(cut.reason).toContain("corpo inteiro");
+    expect(toPhotoCheck({ fullBody: false, lighting: false, singlePerson: false }).reason).toContain("só você");
+  });
+
+  it("numera as peças no prompt a partir da imagem 2", () => {
+    const prompt = buildTryOnPrompt([
+      { base64: "", mediaType: "image/jpeg", slot: "TOP", name: "Camisa de linho" },
+      { base64: "", mediaType: "image/jpeg", slot: "FOOTWEAR", name: "Loafer marrom" },
+    ]);
+    expect(prompt).toContain('- Image 2: the top ("Camisa de linho")');
+    expect(prompt).toContain('- Image 3: the shoes ("Loafer marrom")');
+  });
+
+  it("não cai no fake quando falta a chave do gerador de imagens", async () => {
+    expect(() => createImageProvider({})).toThrow(AiError);
+    expect(createImageProvider({ GEMINI_API_KEY: "x" }).name).toBe("gemini");
+    const provider = createImageProvider({ IMAGE_PROVIDER: "fake" });
+    expect(provider).toBeInstanceOf(FakeImageProvider);
+    const person = { base64: "abc", mediaType: "image/jpeg" as const };
+    const out = await provider.generateTryOn({ person, garments: [{ ...person, slot: "TOP", name: "Polo" }] });
+    expect(out.imageBase64).toBe("abc");
   });
 });

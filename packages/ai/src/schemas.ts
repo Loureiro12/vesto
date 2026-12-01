@@ -14,6 +14,7 @@ import {
   SUBCATEGORIES,
   categoryOf,
   type ItemAttributes,
+  type PhotoCheck,
   type RejectionReason,
   type Style,
 } from "@vesto/domain";
@@ -77,6 +78,25 @@ export const AiLooksSchema = z.object({
     .describe("Ressalvas honestas em português, por exemplo uma peça que faria falta; vazio se não houver"),
 });
 export type AiLooks = z.infer<typeof AiLooksSchema>;
+
+export const AiPhotoCheckSchema = z.object({
+  fullBody: z.boolean().describe("true quando a pessoa aparece inteira, da cabeça aos pés, de frente ou quase de frente"),
+  lighting: z.boolean().describe("true quando a pessoa está nítida e bem iluminada, sem contraluz forte nem borrão"),
+  singlePerson: z.boolean().describe("true quando há exatamente uma pessoa em destaque na foto"),
+});
+export type AiPhotoCheck = z.infer<typeof AiPhotoCheckSchema>;
+
+/** Monta o resultado da tela 29, com o motivo da primeira verificação reprovada. */
+export function toPhotoCheck(ai: AiPhotoCheck): PhotoCheck {
+  const reason = !ai.singlePerson
+    ? "A foto precisa mostrar só você."
+    : !ai.fullBody
+      ? "A foto precisa mostrar o corpo inteiro, da cabeça aos pés."
+      : !ai.lighting
+        ? "A foto ficou escura ou sem foco. Tente com mais luz."
+        : null;
+  return { ...ai, approved: reason === null, reason };
+}
 
 const REJECTION_MESSAGES: Record<Exclude<RejectionReason, "NONE">, string> = {
   MULTIPLE_ITEMS: "A foto tem mais de uma peça. Fotografe uma peça por vez.",

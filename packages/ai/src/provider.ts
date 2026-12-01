@@ -1,5 +1,5 @@
 import type { GenerateLooksRequest, WardrobeItem } from "@vesto/domain";
-import type { AiClassification, AiLooks } from "./schemas.ts";
+import type { AiClassification, AiLooks, AiPhotoCheck } from "./schemas.ts";
 
 export type TokenUsage = { inputTokens: number; outputTokens: number };
 
@@ -36,6 +36,8 @@ export interface AiProvider {
   readonly name: "anthropic" | "fake";
   classifyItem(input: ClassifyInput): Promise<AiCallMeta & { output: AiClassification }>;
   proposeLooks(input: ProposeLooksInput): Promise<AiCallMeta & { output: AiLooks }>;
+  /** Confere se a foto serve para o provador (tela 29). */
+  checkPersonPhoto(input: ClassifyInput): Promise<AiCallMeta & { output: AiPhotoCheck }>;
 }
 
 export type AiErrorCode =
@@ -46,7 +48,12 @@ export type AiErrorCode =
   | "AI_TRUNCATED"
   | "AI_INVALID_OUTPUT"
   | "AI_UPSTREAM"
-  | "NO_VALID_OUTFIT";
+  | "NO_VALID_OUTFIT"
+  | "IMAGE_NOT_CONFIGURED"
+  | "IMAGE_AUTH"
+  | "IMAGE_RATE_LIMITED"
+  | "IMAGE_REFUSED"
+  | "IMAGE_UPSTREAM";
 
 export class AiError extends Error {
   constructor(
