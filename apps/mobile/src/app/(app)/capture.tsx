@@ -50,7 +50,7 @@ export default function Capture() {
     run("camera", async () => {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setError({ message: "O Vesto precisa da câmera para fotografar suas peças.", settings: true });
+        setError({ message: "O Vestory precisa da câmera para fotografar suas peças.", settings: true });
         return;
       }
       const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1, exif: false });

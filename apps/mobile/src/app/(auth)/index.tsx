@@ -61,7 +61,7 @@ export default function Welcome() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.background.primary, paddingTop: insets.top + 24, paddingHorizontal: space.screenX }}>
-      <Text accessibilityRole="header" style={[typography.wordmark, { color: color.brand.primary }]}>vesto.</Text>
+      <Text accessibilityRole="header" style={[typography.wordmark, { color: color.brand.primary }]}>vestory.</Text>
       <View style={styles.collage} accessible={false} importantForAccessibility="no-hide-descendants">
         <View style={[styles.block, { flex: 1, backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default }]} />
         <View style={{ flex: 1, gap: 12 }}>
@@ -70,10 +70,10 @@ export default function Welcome() {
         </View>
       </View>
       <Text style={[typography.headingXl, { color: color.text.primary, fontSize: 32, lineHeight: 38 }]}>
-        Vista-se melhor. Com o que você já tem.
+        Seu estilo tem história.
       </Text>
       <Text style={[typography.bodyLg, { color: color.text.secondary, marginTop: 10 }]}>
-        Descubra seu estilo, digitalize suas roupas e receba looks para cada ocasião.
+        Descubra seu estilo, monte looks com as roupas que você já tem e acompanhe sua evolução, peça a peça.
       </Text>
       <View style={{ flex: 1 }} />
       <View style={{ gap: 8, paddingBottom: Math.max(insets.bottom, space.screenBottom) }}>

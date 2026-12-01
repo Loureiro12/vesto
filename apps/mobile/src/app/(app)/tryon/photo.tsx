@@ -46,7 +46,7 @@ export default function TryonPhoto() {
     run("camera", async () => {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setError({ message: "O Vesto precisa da câmera para tirar a sua foto.", settings: true });
+        setError({ message: "O Vestory precisa da câmera para tirar a sua foto.", settings: true });
         return null;
       }
       return fromResult(await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1, exif: false }));

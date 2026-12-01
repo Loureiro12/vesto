@@ -3,23 +3,27 @@ import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from "@expo-google-fon
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, Text } from "react-native";
+import { useState } from "react";
+import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { persister, queryClient, shouldPersist } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
+import { AberturaAnimada } from "@/ui/AberturaAnimada";
 import { Button, Centered } from "@/ui/kit";
 import { color, typography } from "@/ui/theme";
 
+// A splash nativa (tela 00a) fica até as fontes e a sessão carregarem.
+void SplashScreen.preventAutoHideAsync();
+
+// A abertura animada (tela 00b) toca só na abertura a frio: o estado mora fora
+// dos componentes para não repetir se a árvore for remontada.
+let openingPlayed = false;
+
 function Routes() {
   const { status, retry, signOut } = useSession();
-  if (status === "loading") {
-    return (
-      <Centered>
-        <ActivityIndicator color={color.brand.primary} />
-      </Centered>
-    );
-  }
+  if (status === "loading") return null;
   if (status === "error") {
     return (
       <Centered>
@@ -45,6 +49,27 @@ function Routes() {
   );
 }
 
+function App({ fontsLoaded }: { fontsLoaded: boolean }) {
+  const { status } = useSession();
+  const [opening, setOpening] = useState(!openingPlayed);
+  const ready = fontsLoaded && status !== "loading";
+  return (
+    <View style={{ flex: 1, backgroundColor: color.background.primary }}>
+      {fontsLoaded && <Routes />}
+      {opening && (
+        <AberturaAnimada
+          start={ready}
+          onShown={() => void SplashScreen.hideAsync()}
+          onDone={() => {
+            openingPlayed = true;
+            setOpening(false);
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -64,15 +89,9 @@ export default function RootLayout() {
         }}
       >
         <StatusBar style="dark" />
-        {fontsLoaded ? (
-          <SessionProvider>
-            <Routes />
-          </SessionProvider>
-        ) : (
-          <Centered>
-            <ActivityIndicator color={color.brand.primary} />
-          </Centered>
-        )}
+        <SessionProvider>
+          <App fontsLoaded={fontsLoaded} />
+        </SessionProvider>
       </PersistQueryClientProvider>
     </SafeAreaProvider>
   );

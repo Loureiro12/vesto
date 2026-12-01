@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { OCCASION_LABELS, thumbnailOf } from "@vesto/domain";
 import { useCategories, useItems, useLooks, useRestoreLook, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
@@ -7,7 +7,8 @@ import { Tag } from "@/ui/forms";
 import { Button, Centered, Chip, Photo, Screen, Segmented } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
-// Tela 18 (Meus looks). Todo look gerado é salvo automaticamente. "Todos" não
+// Tela 18 (Meus looks). Todo look gerado é salvo automaticamente. O Diário
+// reúne os looks marcados como usados. "Todos" não
 // inclui os descartados, e os filtros de estado e de categoria se combinam.
 
 type Filter = "ALL" | "FAVORITES" | "WORN" | "DISMISSED";
@@ -15,7 +16,7 @@ type Filter = "ALL" | "FAVORITES" | "WORN" | "DISMISSED";
 const EMPTY: Record<Filter, string> = {
   ALL: "Gere o primeiro look a partir das suas peças.",
   FAVORITES: "Toque no coração de um look para guardá-lo aqui.",
-  WORN: 'Os looks que você marcar com "Vou usar este" aparecem aqui.',
+  WORN: 'Seu diário começa no primeiro look marcado com "Vou usar este".',
   DISMISSED: "Os looks que você descartar ficam aqui e podem ser restaurados.",
 };
 
@@ -32,7 +33,12 @@ export default function Looks() {
   const looks = useLooks();
   const items = useItems();
   const favorite = useToggleFavorite();
-  const [filter, setFilter] = useState<Filter>("ALL");
+  const params = useLocalSearchParams<{ filter?: string }>();
+  const [filter, setFilter] = useState<Filter>(params.filter === "WORN" ? "WORN" : "ALL");
+  // "Ver tudo" do Início abre a aba já no Diário, mesmo com ela montada.
+  useEffect(() => {
+    if (params.filter === "WORN") setFilter("WORN");
+  }, [params.filter]);
 
   const all = looks.data ?? [];
   const categories = useCategories();
@@ -42,7 +48,9 @@ export default function Looks() {
   const shown = all
     .filter((l) => (filter === "DISMISSED" ? l.dismissed_at !== null : l.dismissed_at === null))
     .filter((l) => (filter === "FAVORITES" ? l.favorited : filter === "WORN" ? l.worn_at !== null : true))
-    .filter((l) => category === null || l.look_category_links.some((link) => link.category_id === category));
+    .filter((l) => category === null || l.look_category_links.some((link) => link.category_id === category))
+    // O Diário conta a história: do look usado mais recente para o mais antigo.
+    .sort((a, b) => (filter === "WORN" ? (b.worn_at ?? "").localeCompare(a.worn_at ?? "") : 0));
   const pathOf = (itemId: string) => thumbnailOf(items.data?.find((i) => i.id === itemId));
   const urls = useSignedUrls(shown.flatMap((l) => l.look_items.map((li) => pathOf(li.item_id))));
 
@@ -65,7 +73,7 @@ export default function Looks() {
         options={[
           { value: "ALL", label: "Todos" },
           { value: "FAVORITES", label: "Favoritos" },
-          { value: "WORN", label: "Usados" },
+          { value: "WORN", label: "Diário" },
           { value: "DISMISSED", label: "Descartados" },
         ]}
       />

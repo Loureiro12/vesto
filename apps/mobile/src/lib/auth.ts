@@ -71,7 +71,7 @@ export async function signInWithApple(): Promise<SocialResult> {
 
 /**
  * Entrar com o Google pelo navegador do sistema. O Supabase conduz o OAuth e
- * devolve o app em vesto://auth-callback com um código (PKCE).
+ * devolve o app em vestory://auth-callback com um código (PKCE).
  */
 export async function signInWithGoogle(): Promise<SocialResult> {
   try {

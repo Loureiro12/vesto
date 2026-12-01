@@ -46,7 +46,7 @@ export default function Login() {
 
   return (
     <Screen leading="back" onLeading={() => router.back()}>
-      <Text style={[typography.wordmark, { color: color.brand.primary }]}>vesto.</Text>
+      <Text style={[typography.wordmark, { color: color.brand.primary }]}>vestory.</Text>
       <Text accessibilityRole="header" style={[typography.headingLg, { color: color.text.primary }]}>
         Entrar
       </Text>

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Vesto",
+    "name": "Vestory",
     "slug": "vesto",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,7 +16,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#34483A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -38,14 +38,22 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Vesto usa suas fotos para cadastrar peças do guarda-roupa.",
-          "cameraPermission": "O Vesto usa a câmera para fotografar peças do guarda-roupa."
+          "photosPermission": "O Vestory usa suas fotos para cadastrar peças do guarda-roupa.",
+          "cameraPermission": "O Vestory usa a câmera para fotografar peças do guarda-roupa."
         }
       ],
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#34483A",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 112
+        }
+      ]
     ],
-    "scheme": "vesto",
+    "scheme": "vestory",
     "extra": {
       "router": {
         "asyncRoutes": {
