@@ -10,7 +10,7 @@ export type PickedPhoto = { uri: string; width: number; height: number; filename
 const MAX_SIDE = 1600;
 
 /** JPEG de até 1600 px. Reencodar também descarta o EXIF (localização etc.). */
-async function normalize(photo: PickedPhoto): Promise<string> {
+export async function normalize(photo: PickedPhoto): Promise<string> {
   const context = ImageManipulator.manipulate(photo.uri);
   if (Math.max(photo.width, photo.height) > MAX_SIDE) {
     context.resize(photo.width >= photo.height ? { width: MAX_SIDE } : { height: MAX_SIDE });

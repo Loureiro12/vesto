@@ -9,13 +9,19 @@ import {
   type GenerateLooksInput,
   type GenerateLooksRequest,
   type GenerateLooksResponse,
+  type GenerateTryonResponse,
+  type PhotoCheck,
+  type TryonPhotoResponse,
+  TRYON_CONSENT_VERSION,
+  tryonCandidatePath,
+  tryonFolder,
   type ItemAttributes,
   type MissingCategory,
   type OutfitType,
   type Slot,
   type WardrobeItemRow,
 } from "@vesto/domain";
-import { supabase } from "./supabase";
+import { ensureSession, supabase } from "./supabase";
 
 export const IN_FLIGHT = ["UPLOADING", "QUEUED", "PROCESSING"] as const;
 const isInFlight = (row: WardrobeItemRow) => (IN_FLIGHT as readonly string[]).includes(row.status);
@@ -46,6 +52,10 @@ export const keys = {
   usage: ["usage"] as const,
   generation: (id: string) => ["generation", id] as const,
   signed: (paths: string[]) => ["signed", ...paths] as const,
+  looks: ["looks"] as const,
+  tryonProfile: ["tryon-profile"] as const,
+  previews: (lookId: string) => ["previews", lookId] as const,
+  previewUsage: ["preview-usage"] as const,
 };
 
 /** Todas as peças do usuário. Faz polling enquanto houver peça em processamento. */
@@ -66,10 +76,11 @@ export function useItems() {
 }
 
 /** URLs assinadas de curta duração para as fotos do bucket privado. */
-export function useSignedUrls(paths: (string | null | undefined)[]) {
+export function useSignedUrls(paths: (string | null | undefined)[], version = "") {
   const wanted = [...new Set(paths.filter((p): p is string => Boolean(p)))].sort();
   const query = useQuery({
-    queryKey: keys.signed(wanted),
+    // `version` força uma URL nova quando o arquivo é trocado no mesmo caminho.
+    queryKey: [...keys.signed(wanted), version],
     enabled: wanted.length > 0,
     staleTime: 50 * 60 * 1000,
     queryFn: async () => {
@@ -161,7 +172,10 @@ export function useGenerateLooks() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (request: GenerateLooksInput) => invoke<GenerateLooksResponse>("generate-looks", request),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.usage }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.usage });
+      client.invalidateQueries({ queryKey: keys.looks });
+    },
   });
 }
 
@@ -212,6 +226,178 @@ export function useUpdateLook(generationId: string) {
       const { error } = await supabase.from("looks").update(patch).eq("id", id);
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.generation(generationId) }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.generation(generationId) });
+      client.invalidateQueries({ queryKey: keys.looks });
+    },
+  });
+}
+
+function monthStartIso(): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+export type LibraryLook = {
+  id: string;
+  generation_id: string;
+  type: OutfitType;
+  name: string;
+  favorited: boolean;
+  worn_at: string | null;
+  created_at: string;
+  look_generations: { request: GenerateLooksRequest } | null;
+  look_items: { item_id: string; slot: Slot; position: number }[];
+};
+
+/** Biblioteca de looks (tela 18): todo look gerado fica salvo. */
+export function useLooks() {
+  return useQuery({
+    queryKey: keys.looks,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("looks")
+        .select("id,generation_id,type,name,favorited,worn_at,created_at,look_generations(request),look_items(item_id,slot,position)")
+        .is("dismissed_at", null)
+        .order("created_at", { ascending: false })
+        .limit(100)
+        .returns<LibraryLook[]>();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  });
+}
+
+/** Favoritar direto da lista, sem abrir o look. */
+export function useToggleFavorite() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, favorited }: { id: string; favorited: boolean }) => {
+      const { error } = await supabase.from("looks").update({ favorited }).eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.looks }),
+  });
+}
+
+export type TryonProfile = { photo_path: string | null; consent_at: string | null; updated_at: string };
+
+export function useTryonProfile() {
+  return useQuery({
+    queryKey: keys.tryonProfile,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tryon_profiles")
+        .select("photo_path,consent_at,updated_at")
+        .maybeSingle<TryonProfile>();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  });
+}
+
+/** Envia a foto candidata e pede a verificação (tela 29). */
+export async function checkTryonPhoto(bytes: ArrayBuffer, filename?: string | null): Promise<PhotoCheck> {
+  const userId = await ensureSession();
+  const { error } = await supabase.storage
+    .from(WARDROBE_BUCKET)
+    .upload(tryonCandidatePath(userId), bytes, { contentType: "image/jpeg", upsert: true });
+  if (error) throw new ApiError("UPLOAD", "Não conseguimos enviar a foto. Verifique a conexão e tente de novo.");
+  const response = await invoke<TryonPhotoResponse>("tryon-photo", { action: "check", filename: filename ?? undefined });
+  return response.check;
+}
+
+export function useConfirmTryonPhoto() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => invoke<TryonPhotoResponse>("tryon-photo", { action: "confirm", consentVersion: TRYON_CONSENT_VERSION }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.tryonProfile }),
+  });
+}
+
+export type Preview = {
+  id: string;
+  status: "PROCESSING" | "READY" | "FAILED";
+  image_path: string | null;
+  failure_reason: string | null;
+  created_at: string;
+};
+
+/** Uma prévia PROCESSING há mais tempo que isto é tratada como perdida. */
+export const PREVIEW_TIMEOUT_MS = 3 * 60 * 1000;
+export const isStale = (preview: Preview) =>
+  preview.status === "PROCESSING" && Date.now() - new Date(preview.created_at).getTime() > PREVIEW_TIMEOUT_MS;
+
+/** Prévia mais recente do look. Faz polling enquanto ela está sendo gerada. */
+export function useLatestPreview(lookId: string, expecting: boolean) {
+  return useQuery({
+    queryKey: keys.previews(lookId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tryon_previews")
+        .select("id,status,image_path,failure_reason,created_at")
+        .eq("look_id", lookId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<Preview>();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    refetchInterval: (query) => {
+      const preview = query.state.data;
+      return expecting || (preview?.status === "PROCESSING" && !isStale(preview)) ? 2000 : false;
+    },
+  });
+}
+
+export function usePreviewUsage() {
+  return useQuery({
+    queryKey: keys.previewUsage,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("tryon_previews")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "READY")
+        .gte("created_at", monthStartIso());
+      if (error) throw new Error(error.message);
+      return { used: count ?? 0, limit: LIMITS.previewsPerMonth };
+    },
+  });
+}
+
+export function useGenerateTryon(lookId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => invoke<GenerateTryonResponse>("generate-tryon", { lookId }),
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: keys.previews(lookId) });
+      client.invalidateQueries({ queryKey: keys.previewUsage });
+    },
+  });
+}
+
+/** "Apagar foto e todas as prévias" (tela 32): arquivos e registros. */
+export function useDeleteTryonData() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const userId = await ensureSession();
+      const storage = supabase.storage.from(WARDROBE_BUCKET);
+      const folder = tryonFolder(userId);
+      for (const dir of [folder, `${folder}/previews`]) {
+        const { data, error } = await storage.list(dir, { limit: 1000 });
+        if (error) throw new Error(error.message);
+        const files = data.filter((entry) => entry.id !== null).map((entry) => `${dir}/${entry.name}`);
+        if (files.length > 0) {
+          const { error: removeError } = await storage.remove(files);
+          if (removeError) throw new Error(removeError.message);
+        }
+      }
+      const previews = await supabase.from("tryon_previews").delete().eq("user_id", userId);
+      if (previews.error) throw new Error(previews.error.message);
+      const profile = await supabase.from("tryon_profiles").delete().eq("user_id", userId);
+      if (profile.error) throw new Error(profile.error.message);
+    },
+    onSuccess: () => client.invalidateQueries(),
   });
 }

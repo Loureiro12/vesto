@@ -1,0 +1,151 @@
+import { router } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { OCCASION_LABELS } from "@vesto/domain";
+import { useItems, useLooks, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
+import { Button, Centered, Photo, Screen, Segmented } from "@/ui/kit";
+import { color, radius, typography } from "@/ui/theme";
+
+// Tela 18 (Meus looks). Todo look gerado é salvo automaticamente.
+// Categorias e "Descartados" ficam para depois.
+
+type Filter = "ALL" | "FAVORITES" | "WORN";
+
+const EMPTY: Record<Filter, string> = {
+  ALL: "Gere o primeiro look a partir das suas peças.",
+  FAVORITES: "Toque no coração de um look para guardá-lo aqui.",
+  WORN: 'Os looks que você marcar com "Vou usar este" aparecem aqui.',
+};
+
+function dayLabel(iso: string): string {
+  const date = new Date(iso);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(new Date()) - startOf(date)) / 86_400_000);
+  if (days === 0) return "Hoje";
+  if (days === 1) return "Ontem";
+  return date.toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
+}
+
+export default function Looks() {
+  const looks = useLooks();
+  const items = useItems();
+  const favorite = useToggleFavorite();
+  const [filter, setFilter] = useState<Filter>("ALL");
+
+  const all = looks.data ?? [];
+  const shown = all.filter((l) => (filter === "FAVORITES" ? l.favorited : filter === "WORN" ? l.worn_at !== null : true));
+  const pathOf = (itemId: string) => items.data?.find((i) => i.id === itemId)?.original_path;
+  const urls = useSignedUrls(shown.flatMap((l) => l.look_items.map((li) => pathOf(li.item_id))));
+
+  const open = (look: LibraryLook, view?: "tryon") =>
+    router.push(`/look/${look.generation_id}?look=${look.id}${view ? "&view=tryon" : ""}`);
+
+  return (
+    <Screen
+      title="Looks"
+      trailing={
+        <Pressable testID="looks-create" accessibilityRole="button" onPress={() => router.push("/create-look")} style={styles.create}>
+          <Text style={[typography.button, { color: color.text.onPrimary, fontSize: 15 }]}>+ Criar look</Text>
+        </Pressable>
+      }
+    >
+      <Segmented
+        testID="looks-filter"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "ALL", label: "Todos" },
+          { value: "FAVORITES", label: "Favoritos" },
+          { value: "WORN", label: "Usados" },
+        ]}
+      />
+      {looks.isPending ? (
+        <Centered>
+          <ActivityIndicator color={color.brand.primary} />
+        </Centered>
+      ) : looks.isError ? (
+        <Centered>
+          <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>Não foi possível carregar seus looks.</Text>
+          <Button label="Tentar de novo" onPress={() => looks.refetch()} style={{ alignSelf: "stretch" }} />
+        </Centered>
+      ) : shown.length === 0 ? (
+        <View style={{ paddingVertical: 40, gap: 6 }}>
+          <Text style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Nenhum look por aqui</Text>
+          <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>{EMPTY[filter]}</Text>
+        </View>
+      ) : (
+        <>
+          <Text testID="looks-count" style={[typography.bodySm, { color: color.text.secondary }]}>
+            {shown.length} {shown.length === 1 ? "look" : "looks"}
+          </Text>
+          {shown.map((look) => {
+            const pieces = [...look.look_items].sort((a, b) => a.position - b.position).slice(0, 3);
+            const occasion = look.look_generations ? OCCASION_LABELS[look.look_generations.request.occasion] : "Look";
+            return (
+              <View key={look.id} style={styles.card}>
+                <Pressable
+                  testID="look-card"
+                  accessibilityRole="button"
+                  accessibilityLabel={`${look.name}, ${occasion}, ${dayLabel(look.created_at)}`}
+                  onPress={() => open(look)}
+                  style={styles.cardMain}
+                >
+                  <View style={styles.thumbs}>
+                    {pieces.map((piece) => {
+                      const path = pathOf(piece.item_id);
+                      return <Photo key={piece.item_id} uri={path ? urls[path] : undefined} style={styles.thumb} />;
+                    })}
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text numberOfLines={1} style={[typography.titleSection, { color: color.text.primary }]}>
+                      {look.name}
+                    </Text>
+                    <Text numberOfLines={1} style={[typography.bodySm, { color: color.text.secondary }]}>
+                      {occasion} · {dayLabel(look.created_at)}
+                      {look.worn_at ? " · Usado" : ""}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable
+                  testID="look-card-tryon"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver ${look.name} em você`}
+                  hitSlop={6}
+                  onPress={() => open(look, "tryon")}
+                  style={styles.action}
+                >
+                  <View style={styles.personHead} />
+                  <View style={styles.personBody} />
+                </Pressable>
+                <Pressable
+                  testID="look-card-favorite"
+                  accessibilityRole="button"
+                  accessibilityLabel={look.favorited ? "Remover dos favoritos" : "Favoritar"}
+                  accessibilityState={{ selected: look.favorited }}
+                  hitSlop={6}
+                  onPress={() => favorite.mutate({ id: look.id, favorited: !look.favorited })}
+                  style={styles.action}
+                >
+                  <Text style={{ fontSize: 22, color: look.favorited ? color.brand.primary : color.text.primary }}>
+                    {look.favorited ? "♥" : "♡"}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  create: { minHeight: 48, paddingHorizontal: 16, borderRadius: radius.control, backgroundColor: color.brand.primary, alignItems: "center", justifyContent: "center" },
+  card: { flexDirection: "row", alignItems: "center", backgroundColor: color.background.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.border.default, paddingRight: 6 },
+  cardMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 10 },
+  thumbs: { flexDirection: "row", gap: 3, backgroundColor: color.surface.track, borderRadius: 12, padding: 5 },
+  thumb: { width: 28, height: 44, borderRadius: 6 },
+  personHead: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: color.text.primary, marginBottom: 2 },
+  personBody: { width: 14, height: 12, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1.5, borderColor: color.text.primary },
+  action: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+});

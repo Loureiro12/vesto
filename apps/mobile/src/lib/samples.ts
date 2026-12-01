@@ -28,3 +28,9 @@ export async function loadSamples(): Promise<PickedPhoto[]> {
     }),
   );
 }
+
+/** Foto de pessoa (manequim) para testar o provador no simulador. */
+export async function loadPersonSample(): Promise<PickedPhoto> {
+  const asset = await Asset.fromModule(require("../../assets/samples/pessoa.jpg")).downloadAsync();
+  return { uri: asset.localUri ?? asset.uri, width: asset.width ?? 1200, height: asset.height ?? 1500, filename: "pessoa.jpg" };
+}
