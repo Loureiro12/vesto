@@ -4,6 +4,7 @@ import {
   STYLES,
   computeDna,
   computeStyleGap,
+  nextStep,
   pickExtraImages,
   pickQuizImages,
   styleProfileFromDna,
@@ -132,6 +133,26 @@ describe("Style Gap", () => {
     // Peça suja conta no alinhamento, mas não na cobertura para montar looks.
     expect(gap.coverage.find((c) => c.category === "FOOTWEAR")).toEqual({ category: "FOOTWEAR", count: 0, good: false });
     expect(gap.coverage.find((c) => c.category === "TOP")).toMatchObject({ count: 2, good: false });
+  });
+
+  it("escolhe o próximo passo sem sugerir compra", () => {
+    const desired = { SMART_CASUAL: 1 };
+    const few = [item("TOP", "POLO", { SMART_CASUAL: 1 })];
+    expect(nextStep(few, desired, new Set())).toEqual({ kind: "ADD_ITEMS", missing: 7 });
+
+    const eight = [
+      item("TOP", "POLO", { SMART_CASUAL: 0.9 }),
+      item("TOP", "T_SHIRT", { SMART_CASUAL: 0.2 }),
+      item("BOTTOM", "CHINO", { SMART_CASUAL: 1 }),
+      item("BOTTOM", "JEANS", { SMART_CASUAL: 0.6 }, "DIRTY"),
+      ...Array.from({ length: 4 }, () => item("TOP", "T_SHIRT", { CASUAL: 1 })),
+    ];
+    expect(nextStep(eight, null, new Set())).toEqual({ kind: "DEFINE_GOAL" });
+    // A mais alinhada e disponível que ainda não foi usada.
+    expect(nextStep(eight, desired, new Set())).toMatchObject({ kind: "WEAR_ITEM", itemId: eight[2]!.id });
+    expect(nextStep(eight, desired, new Set([eight[2]!.id]))).toMatchObject({ kind: "WEAR_ITEM", itemId: eight[0]!.id });
+    // Peça suja não é sugerida; sem alinhadas inéditas, o passo é o modo Ideal.
+    expect(nextStep(eight, desired, new Set([eight[0]!.id, eight[2]!.id]))).toEqual({ kind: "GO_IDEAL" });
   });
 
   it("ignora peças arquivadas", () => {

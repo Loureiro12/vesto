@@ -87,3 +87,30 @@ export function computeStyleGap(items: WardrobeItem[], desired: Affinities | nul
     coverage,
   };
 }
+
+export type NextStep =
+  | { kind: "ADD_ITEMS"; missing: number }
+  | { kind: "DEFINE_GOAL" }
+  | { kind: "WEAR_ITEM"; itemId: string; name: string }
+  | { kind: "GO_IDEAL" };
+
+/**
+ * "Próximo passo" do cartão Sua história (tela 10). HEURÍSTICA DA POC: o
+ * handoff deixa a regra a definir. A ideia é sempre apontar algo que a pessoa
+ * consegue fazer com o que já tem, sem sugerir compra:
+ * 1. com menos de oito peças, completar o guarda-roupa;
+ * 2. sem estilo desejado, refazer o teste;
+ * 3. usar a peça disponível mais alinhada ao estilo desejado que ainda não
+ *    apareceu em nenhum look usado;
+ * 4. se todas as alinhadas já foram usadas, montar um look no modo Ideal.
+ */
+export function nextStep(items: WardrobeItem[], desired: Affinities | null, wornItemIds: ReadonlySet<string>): NextStep {
+  const active = items.filter((i) => i.availability !== "ARCHIVED");
+  if (active.length < LIMITS.activationItems) return { kind: "ADD_ITEMS", missing: LIMITS.activationItems - active.length };
+  const target = desired ? topStyles(desired, 1)[0] : undefined;
+  if (!target) return { kind: "DEFINE_GOAL" };
+  const candidate = active
+    .filter((i) => i.availability === "AVAILABLE" && !wornItemIds.has(i.id) && (i.styleAffinities[target] ?? 0) >= 0.5)
+    .sort((a, b) => (b.styleAffinities[target] ?? 0) - (a.styleAffinities[target] ?? 0))[0];
+  return candidate ? { kind: "WEAR_ITEM", itemId: candidate.id, name: candidate.name } : { kind: "GO_IDEAL" };
+}
