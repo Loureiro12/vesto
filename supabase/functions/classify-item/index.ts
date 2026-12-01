@@ -1,27 +1,40 @@
-import { encodeBase64 } from "@std/encoding/base64";
+import { decodeBase64, encodeBase64 } from "@std/encoding/base64";
 import { z } from "zod";
-import { AiError, classifyItem, createProvider, type ImageMediaType } from "@vesto/ai";
+import { AiError, classifyItem, createBackgroundRemover, createProvider, type ImageMediaType } from "@vesto/ai";
 import {
   ITEM_COLUMNS,
   LIMITS,
   WARDROBE_BUCKET,
   attributesToRow,
+  cutoutPath,
+  thumbnailPath,
   type ClassifyItemResponse,
   type WardrobeItemRow,
 } from "@vesto/domain";
 import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve } from "../_shared/http.ts";
 
 // POST /functions/v1/classify-item { itemId }
-// Lê a foto original do Storage, pede a ficha ao Claude e leva a peça para
-// REVIEW_REQUIRED (ou FAILED, com o motivo). O app acompanha por polling.
+// Lê a foto original do Storage, pede a ficha ao Claude e, em paralelo, o
+// recorte sem fundo ao serviço de imagens. Leva a peça para REVIEW_REQUIRED
+// (ou FAILED, com o motivo). O app acompanha por polling.
 
 const BodySchema = z.object({ itemId: z.uuid() });
 
 const MEDIA_TYPES: ImageMediaType[] = ["image/jpeg", "image/png", "image/webp"];
 const GENERIC_FAILURE = "Não conseguimos processar a foto agora. Tente de novo.";
 
+async function removeBackground(bytes: ArrayBuffer, mediaType: ImageMediaType) {
+  try {
+    const remover = createBackgroundRemover(Deno.env.toObject());
+    return remover ? await remover.remove(bytes, mediaType) : null;
+  } catch (error) {
+    console.error(`classify-item: recorte indisponível: ${error instanceof Error ? error.message : error}`);
+    return null;
+  }
+}
+
 serve(async (req) => {
-  const { supabase } = await authenticate(req);
+  const { supabase, userId } = await authenticate(req);
   const body = BodySchema.safeParse(await readJson(req));
   if (!body.success) throw new HttpError(400, "INVALID_BODY", "Informe itemId (uuid).");
   const { itemId } = body.data;
@@ -63,12 +76,29 @@ serve(async (req) => {
       throw new HttpError(422, "PHOTO_NOT_FOUND", "A foto da peça não está no Storage.");
     }
     const mediaType = MEDIA_TYPES.find((t) => t === file.type) ?? "image/jpeg";
+    const bytes = await file.arrayBuffer();
     const provider = createProvider(Deno.env.toObject());
+
+    // O recorte nunca derruba o cadastro: se falhar, a peça fica com a original.
+    const cutoutTask = removeBackground(bytes, mediaType);
     const outcome = await classifyItem(provider, {
-      imageBase64: encodeBase64(await file.arrayBuffer()),
+      imageBase64: encodeBase64(bytes),
       mediaType,
       filename: row.original_filename ?? undefined,
     });
+    const cutout = outcome.result.usable ? await cutoutTask : null;
+    let cutoutPatch: Record<string, string | null> = { cutout_path: null, thumbnail_path: null };
+    if (cutout) {
+      const storage = supabase.storage.from(WARDROBE_BUCKET);
+      const paths = { cutout_path: cutoutPath(userId, itemId), thumbnail_path: thumbnailPath(userId, itemId) };
+      const uploads = await Promise.all([
+        storage.upload(paths.cutout_path, decodeBase64(cutout.cutoutBase64), { contentType: cutout.mediaType, upsert: true }),
+        storage.upload(paths.thumbnail_path, decodeBase64(cutout.thumbnailBase64), { contentType: cutout.mediaType, upsert: true }),
+      ]);
+      const failed = uploads.find((u) => u.error);
+      if (failed) console.error(`classify-item ${itemId}: upload do recorte falhou: ${failed.error!.message}`);
+      else cutoutPatch = paths;
+    }
 
     const trace = {
       ai_provider: provider.name,
@@ -81,7 +111,7 @@ serve(async (req) => {
       await setStatus({ ...trace, status: "FAILED", failure_reason: outcome.result.message });
       return respond("FAILED", provider.name, outcome.model, outcome.result.message);
     }
-    await setStatus({ ...trace, ...attributesToRow(outcome.result.attributes), status: "REVIEW_REQUIRED" });
+    await setStatus({ ...trace, ...cutoutPatch, ...attributesToRow(outcome.result.attributes), status: "REVIEW_REQUIRED" });
     return respond("REVIEW_REQUIRED", provider.name, outcome.model, null);
   } catch (error) {
     if (error instanceof HttpError) throw error;
