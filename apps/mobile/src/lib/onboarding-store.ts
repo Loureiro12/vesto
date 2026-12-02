@@ -8,6 +8,8 @@ import { OnboardingAnswersSchema, type OnboardingAnswers } from "@vesto/domain";
 export type OnboardingDraft = Partial<OnboardingAnswers> & {
   /** Semente do sorteio das imagens, para o teste continuar igual ao reabrir. */
   quizSeed?: number;
+  /** Nome digitado no cadastro, ou vindo do login com Apple ou Google. */
+  name?: string;
 };
 
 const KEY = "vesto.onboarding.v1";

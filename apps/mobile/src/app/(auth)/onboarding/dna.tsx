@@ -30,7 +30,7 @@ export default function Dna() {
     setBusy(true);
     setError(null);
     try {
-      await saveProfile(answers);
+      await saveProfile(answers, draft.name);
       landOnWardrobe();
       await client.invalidateQueries({ queryKey: profileKey });
     } catch (e) {

@@ -11,4 +11,6 @@ export const queryClient = new QueryClient({
 export const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: "vesto.query.v1" });
 
 /** URLs assinadas expiram, então não vale a pena guardá-las em disco. */
-export const shouldPersist = (queryKey: readonly unknown[]) => queryKey[0] !== "signed";
+// Clima e permissão de localização mudam fora do app e não devem vir do disco.
+export const shouldPersist = (queryKey: readonly unknown[]) =>
+  !["signed", "weather", "location-permission"].includes(String(queryKey[0]));

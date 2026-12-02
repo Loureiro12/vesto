@@ -59,10 +59,12 @@ export default function Profile() {
     <Screen>
       <View style={styles.header}>
         <View style={styles.avatar}>
-          <Text style={[typography.headingMd, { color: color.text.primary }]}>{(email ?? "V").charAt(0).toUpperCase()}</Text>
+          <Text style={[typography.headingMd, { color: color.text.primary }]}>{(profile?.first_name ?? email ?? "V").charAt(0).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[typography.headingMd, { color: color.text.primary }]}>Seu perfil</Text>
+          <Text testID="profile-name" numberOfLines={1} style={[typography.headingMd, { color: color.text.primary }]}>
+            {profile?.first_name ?? "Seu perfil"}
+          </Text>
           <Text testID="profile-email" numberOfLines={1} style={[typography.bodySm, { color: color.text.secondary }]}>
             {email ?? "Conta de teste"} · Beta
           </Text>
@@ -94,6 +96,7 @@ export default function Profile() {
       </Card>
 
       <Card>
+        <Row testID="profile-edit-name" label="Nome" value={profile?.first_name ?? "Adicionar"} onPress={() => router.push("/profile/name")} />
         <Row testID="profile-goal" label="Objetivo e rotina" value="" onPress={() => router.push("/profile/goal")} />
         <Row testID="profile-preferences" label="Preferências e restrições" value="" onPress={() => router.push("/profile/preferences")} />
         <Row

@@ -14,6 +14,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FieldScrollContext, useFieldScroll } from "./field-scroll";
 import { color, radius, size, space, typography } from "./theme";
 
 type ButtonProps = {
@@ -80,10 +81,13 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, foo
   const insets = useSafeAreaInsets();
   const background = dark ? color.dark.background : color.background.primary;
   const foreground = dark ? color.dark.text : color.text.primary;
+  const field = useFieldScroll();
   const body = scroll ? (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
+    <FieldScrollContext.Provider value={field.reveal}>
+      <ScrollView ref={field.scroll} onScroll={field.onScroll} onLayout={field.onLayout} scrollEventThrottle={32} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+    </FieldScrollContext.Provider>
   ) : (
     <View style={[styles.content, { flex: 1 }]}>{children}</View>
   );

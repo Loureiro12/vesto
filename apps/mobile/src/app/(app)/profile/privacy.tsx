@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { Linking, Text } from "react-native";
+import { useWeather } from "@/lib/weather";
 import { useTryonProfile } from "@/lib/api";
 import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
 import { color, typography } from "@/ui/theme";
@@ -13,6 +14,9 @@ const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL;
 
 export default function Privacy() {
   const tryon = useTryonProfile();
+  const weather = useWeather();
+  const location =
+    weather.status === "prompt" ? "Não ativada" : weather.status === "denied" ? "Negada" : weather.status === "loading" ? "…" : "Ativada";
   const consent = tryon.data?.consent_at ? new Date(tryon.data.consent_at).toLocaleDateString("pt-BR") : null;
   return (
     <Screen title="Privacidade" leading="back" onLeading={() => router.back()}>
@@ -22,8 +26,18 @@ export default function Privacy() {
       <Card>
         <Row label="Fotos das peças" value="Analisadas por IA" />
         <Row label="Referências de estilo" value="Só as roupas" />
-        <Row last label="Foto do provador" value={consent ? `Autorizada em ${consent}` : "Não enviada"} />
+        <Row label="Foto do provador" value={consent ? `Autorizada em ${consent}` : "Não enviada"} />
+        <Row
+          last
+          testID="privacy-location"
+          label="Localização"
+          value={location}
+          onPress={weather.status === "prompt" ? () => void weather.enable() : () => void Linking.openSettings()}
+        />
       </Card>
+      <Text style={[typography.bodySm, { color: color.text.secondary }]}>
+        A localização é opcional e serve só para mostrar a temperatura. Ela é arredondada (cerca de 11 km) antes de ser enviada ao serviço de clima Open-Meteo e não fica guardada. Para desligar, use os ajustes do sistema.
+      </Text>
       <InfoBox>
         Para identificar as peças, analisar as referências, conferir a foto do provador e montar os looks, as imagens são enviadas à Anthropic. Para gerar a prévia do provador, a sua foto de corpo inteiro e as fotos das peças são enviadas ao Google.
       </InfoBox>

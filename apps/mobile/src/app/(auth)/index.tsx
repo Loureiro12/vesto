@@ -27,7 +27,7 @@ export default function Welcome() {
     if (!shouldSync || !answers) return;
     let cancelled = false;
     setSyncError(null);
-    saveProfile(answers).then(
+    saveProfile(answers, draft.name).then(
       () => client.invalidateQueries({ queryKey: profileKey }),
       (e) => !cancelled && setSyncError(e instanceof Error ? e.message : "Erro ao salvar."),
     );

@@ -30,6 +30,7 @@ import {
   type StyleDna,
 } from "@vesto/domain";
 import { QUIZ_ASSETS } from "@/lib/quiz-assets";
+import { FieldScrollContext, useFieldScroll } from "@/ui/field-scroll";
 import { Button, Card, Chip, Segmented } from "@/ui/kit";
 import { ProgressBar, SelectCard } from "@/ui/forms";
 import { color, radius, space, typography } from "@/ui/theme";
@@ -59,6 +60,7 @@ export function StepShell({
   trailing?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const field = useFieldScroll();
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -77,7 +79,8 @@ export function StepShell({
           </>
         )}
       </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FieldScrollContext.Provider value={field.reveal}>
+      <ScrollView ref={field.scroll} onScroll={field.onScroll} onLayout={field.onLayout} scrollEventThrottle={32} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {title !== "" && (
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
             <Text accessibilityRole="header" style={[typography.headingXl, { color: color.text.primary, flex: 1 }]}>
@@ -89,6 +92,7 @@ export function StepShell({
         {subtitle && <Text style={[typography.bodyLg, { color: color.text.secondary, marginTop: -4 }]}>{subtitle}</Text>}
         {children}
       </ScrollView>
+      </FieldScrollContext.Provider>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.screenBottom) }]}>{footer}</View>
     </KeyboardAvoidingView>
   );

@@ -1,21 +1,30 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
+import { useRevealField, type InputInstance } from "./field-scroll";
 import { color, radius, typography } from "./theme";
 
 export function TextField({
   label,
   error,
+  onFocus,
   ...input
 }: TextInputProps & { label: string; error?: string | null }) {
+  const ref = useRef<InputInstance>(null);
+  const reveal = useRevealField();
   return (
     <View style={{ gap: 6 }}>
       <Text style={[typography.bodyMd, { fontFamily: typography.titleSection.fontFamily, color: color.text.primary }]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
+        ref={ref}
         placeholderTextColor={color.text.secondary}
         {...input}
+        onFocus={(event) => {
+          if (ref.current) reveal?.(ref.current);
+          onFocus?.(event);
+        }}
         style={[typography.bodyLg, styles.input, error ? { borderColor: color.feedback.error } : null]}
       />
       {error ? (

@@ -1,7 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { computeDna, type Affinities, type OnboardingAnswers, type Style } from "@vesto/domain";
+import { computeDna, normalizeName, type Affinities, type OnboardingAnswers, type Style } from "@vesto/domain";
 import { clearOnboarding, loadOnboarding } from "./onboarding-store";
 import { supabase } from "./supabase";
 
@@ -9,6 +9,7 @@ import { supabase } from "./supabase";
 // com sessão mas sem perfil (falta salvar o onboarding) e pronto.
 
 export type Profile = {
+  first_name: string | null;
   goal: OnboardingAnswers["goal"] | null;
   routines: OnboardingAnswers["routines"];
   dress_code: OnboardingAnswers["dressCode"] | null;
@@ -25,15 +26,20 @@ export type Profile = {
 };
 
 const PROFILE_COLUMNS =
-  "goal,routines,dress_code,declared_style,avoided_colors,restrictions,quiz,style_current,style_desired," +
+  "first_name,goal,routines,dress_code,declared_style,avoided_colors,restrictions,quiz,style_current,style_desired," +
   "primary_current,primary_desired,dna_conclusive,onboarding_completed_at";
 
 export const profileKey = ["profile"] as const;
 
-/** Grava as respostas e o DNA calculado a partir delas. */
-export async function saveProfile(answers: OnboardingAnswers): Promise<void> {
+/**
+ * Grava as respostas e o DNA calculado a partir delas. O nome só é gravado
+ * quando informado, para uma edição do perfil não apagar o que já existe.
+ */
+export async function saveProfile(answers: OnboardingAnswers, name?: string | null): Promise<void> {
   const dna = computeDna(answers);
+  const firstName = normalizeName(name);
   const { error } = await supabase.from("profiles").upsert({
+    ...(firstName ? { first_name: firstName } : {}),
     goal: answers.goal,
     routines: answers.routines,
     dress_code: answers.dressCode,
@@ -48,6 +54,16 @@ export async function saveProfile(answers: OnboardingAnswers): Promise<void> {
     dna_conclusive: dna.conclusive,
     onboarding_completed_at: new Date().toISOString(),
   });
+  if (error) throw new Error(error.message);
+}
+
+/** Troca o nome no perfil já existente. */
+export async function updateName(name: string): Promise<void> {
+  const firstName = normalizeName(name);
+  if (!firstName) throw new Error("Digite o seu nome.");
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new Error("Sua sessão expirou. Entre de novo.");
+  const { error } = await supabase.from("profiles").update({ first_name: firstName }).eq("user_id", data.session.user.id);
   if (error) throw new Error(error.message);
 }
 

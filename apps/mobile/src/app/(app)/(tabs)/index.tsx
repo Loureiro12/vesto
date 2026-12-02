@@ -1,17 +1,19 @@
 import { router } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { LIMITS, OCCASION_LABELS, STYLE_LABELS, nextStep, thumbnailOf, type NextStep } from "@vesto/domain";
+import { CLIMATE_LABELS, LIMITS, OCCASION_LABELS, STYLE_LABELS, greetingName, nextStep, thumbnailOf, type NextStep } from "@vesto/domain";
 import { useItems, useLooks, useSignedUrls } from "@/lib/api";
 import { consumeLanding } from "@/lib/landing";
 import { useSession } from "@/lib/session";
 import { useReadyItems, useStyleGap } from "@/lib/wardrobe";
+import { useWeather } from "@/lib/weather";
 import { Button, Photo, Screen } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 10 (Início). O posicionamento do Vestory é a evolução do estilo, então
-// ela vem primeiro; o look do dia continua a um toque. Sem localização no
-// beta, o chip de clima não aparece.
+// ela vem primeiro; o look do dia continua a um toque. O chip de clima só
+// mostra a temperatura com a localização permitida; sem ela, vira um convite
+// para ativar e, se o usuário negar, some.
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -54,6 +56,9 @@ export default function Home() {
   const looks = useLooks();
   const ready = useReadyItems();
   const gap = useStyleGap();
+  const weather = useWeather();
+  const name = greetingName(profile?.first_name);
+  const forecast = weather.status === "ready" ? weather.weather : null;
 
   // Logo depois de criar a conta, o destino é o guarda-roupa vazio (tela 13).
   useEffect(() => {
@@ -95,9 +100,32 @@ export default function Home() {
 
   return (
     <Screen>
-      <Text accessibilityRole="header" testID="home-greeting" style={[typography.headingMd, { color: color.text.primary }]}>
-        {greeting()}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View accessible accessibilityRole="header" testID="home-greeting" style={{ flex: 1 }}>
+          {name ? (
+            <>
+              <Text style={[typography.bodyLg, { color: color.text.secondary }]}>{greeting()},</Text>
+              <Text testID="home-name" numberOfLines={1} style={[typography.headingLg, { color: color.text.primary }]}>
+                {name}
+              </Text>
+            </>
+          ) : (
+            <Text style={[typography.headingMd, { color: color.text.primary }]}>{greeting()}</Text>
+          )}
+        </View>
+        {forecast && (
+          <View testID="home-weather" accessible accessibilityLabel={`Agora ${forecast.temperatureC} graus, clima ${CLIMATE_LABELS[forecast.climate].toLowerCase()}`} style={styles.chip}>
+            <Text style={[typography.bodyMd, { color: color.text.primary, fontFamily: typography.button.fontFamily }]}>
+              {forecast.temperatureC}° · {CLIMATE_LABELS[forecast.climate]}
+            </Text>
+          </View>
+        )}
+        {weather.status === "prompt" && (
+          <Pressable testID="home-weather-enable" accessibilityRole="button" accessibilityHint="Pede a sua localização para mostrar a temperatura" onPress={() => void weather.enable()} style={styles.chip}>
+            <Text style={[typography.bodyMd, { color: color.brand.primary, fontFamily: typography.button.fontFamily }]}>Ativar clima</Text>
+          </Pressable>
+        )}
+      </View>
 
       <Pressable
         testID="home-story"
@@ -135,7 +163,9 @@ export default function Home() {
           <Text testID="home-today" style={[typography.bodySm, { color: color.text.secondary }]}>
             {ready.length === 0
               ? "Cadastre suas primeiras peças"
-              : `Com as suas ${ready.length} ${ready.length === 1 ? "peça" : "peças"}`}
+              : `Com as suas ${ready.length} ${ready.length === 1 ? "peça" : "peças"}${
+                  forecast ? ` · ${forecast.temperatureC}° ${CLIMATE_LABELS[forecast.climate].toLowerCase()}` : ""
+                }`}
           </Text>
         </View>
         <Button
@@ -197,6 +227,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, alignItems: "center", justifyContent: "center" },
   story: { backgroundColor: color.brand.primary, borderRadius: radius.cardLg, padding: 20, gap: 12 },
   track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: color.brand.primaryMid, overflow: "hidden" },
   fill: { height: 8, borderRadius: 4, backgroundColor: color.background.primary },

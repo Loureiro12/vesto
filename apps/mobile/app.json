@@ -51,6 +51,12 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 112
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Vestory usa a sua localização aproximada para mostrar a temperatura e sugerir looks para o clima do dia."
+        }
       ]
     ],
     "scheme": "vestory",

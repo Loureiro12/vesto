@@ -66,7 +66,9 @@ export default function Look() {
   }
   const data = generation.data;
   const { request } = data;
-  const context = `${OCCASION_LABELS[request.occasion]} · ${PERIOD_LABELS[request.period]} · ${CLIMATE_LABELS[request.climate]}`;
+  // Com clima automático o pedido leva a temperatura; sem ele, só a faixa.
+  const weather = request.temperatureC === undefined ? CLIMATE_LABELS[request.climate] : `${Math.round(request.temperatureC)}°`;
+  const context = `${OCCASION_LABELS[request.occasion]} · ${PERIOD_LABELS[request.period]} · ${weather}`;
   return data.looks.length === 0 ? <Missing data={data} context={context} /> : <Outfits data={data} context={context} initialLook={look} initialView={view === "tryon" ? "tryon" : "pieces"} autogen={autogen === "1"} />;
 }
 

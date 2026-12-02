@@ -3,6 +3,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
+import { updateOnboarding } from "./onboarding-store";
 import { supabase } from "./supabase";
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -56,6 +57,9 @@ export async function signInWithApple(): Promise<SocialResult> {
       nonce: hashedNonce,
     });
     if (!credential.identityToken) return failed("A Apple não devolveu a identificação. Tente de novo.");
+    // A Apple só informa o nome na primeira autorização, e só aqui no aparelho.
+    const givenName = credential.fullName?.givenName;
+    if (givenName) updateOnboarding({ name: [givenName, credential.fullName?.familyName].filter(Boolean).join(" ") });
     const { error } = await supabase.auth.signInWithIdToken({
       provider: "apple",
       token: credential.identityToken,

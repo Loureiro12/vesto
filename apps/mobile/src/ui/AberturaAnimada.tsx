@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { BRAND } from "./brand-paths";
@@ -37,6 +37,8 @@ export function AberturaAnimada({ start, onShown, onDone }: Props) {
   const opacity = useRef(new Animated.Value(1)).current;
   const done = useRef(onDone);
   done.current = onDone;
+  // Enquanto some, a abertura deixa os toques passarem para o app por baixo.
+  const [fading, setFading] = useState(false);
 
   useEffect(() => {
     if (!start) return;
@@ -46,7 +48,14 @@ export function AberturaAnimada({ start, onShown, onDone }: Props) {
       .catch(() => false)
       .then((reduceMotion) => {
         if (cancelled) return;
-        const fade = Animated.timing(opacity, { toValue: 0, duration: FADE, easing: Easing.out(Easing.quad), useNativeDriver: true });
+        const fadeOut = Animated.timing(opacity, { toValue: 0, duration: FADE, easing: Easing.out(Easing.quad), useNativeDriver: true });
+        const fade: Animated.CompositeAnimation = {
+          ...fadeOut,
+          start: (callback) => {
+            setFading(true);
+            fadeOut.start(callback);
+          },
+        };
         animation = reduceMotion
           ? // Com redução de movimento, pula direto para o desaparecimento.
             Animated.sequence([Animated.delay(HOLD_START), fade])
@@ -73,6 +82,8 @@ export function AberturaAnimada({ start, onShown, onDone }: Props) {
       accessible
       accessibilityRole="image"
       accessibilityLabel="Vestory"
+      accessibilityViewIsModal
+      pointerEvents={fading ? "none" : "auto"}
       onLayout={onShown}
       style={[StyleSheet.absoluteFill, styles.root, { opacity }]}
     >

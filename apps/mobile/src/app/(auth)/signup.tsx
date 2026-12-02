@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Linking, Text } from "react-native";
 import { EMAIL_PATTERN as EMAIL, authMessage } from "@/lib/auth";
 import { useFinishAuth } from "@/lib/finish-auth";
-import { completeAnswers, useOnboarding } from "@/lib/onboarding-store";
+import { NAME_MAX_LENGTH, normalizeName } from "@vesto/domain";
+import { completeAnswers, updateOnboarding, useOnboarding } from "@/lib/onboarding-store";
 import { supabase } from "@/lib/supabase";
 import { StepShell } from "@/features/onboarding";
 import { TextField } from "@/ui/forms";
@@ -21,12 +22,14 @@ const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
 export default function Signup() {
   const finish = useFinishAuth();
   const draft = useOnboarding();
+  const [name, setName] = useState(draft.name ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const nameError = touched && !normalizeName(name) ? "Digite como podemos te chamar." : null;
   const emailError = touched && !EMAIL.test(email.trim()) ? "Digite um e-mail válido." : null;
   const passwordError = touched && password.length < 8 ? "A senha precisa ter pelo menos 8 caracteres." : null;
 
@@ -34,7 +37,9 @@ export default function Signup() {
     setTouched(true);
     setError(null);
     const answers = completeAnswers(draft);
-    if (!EMAIL.test(email.trim()) || password.length < 8) return;
+    if (!normalizeName(name) || !EMAIL.test(email.trim()) || password.length < 8) return;
+    // Fica no aparelho até a conta existir, como as outras respostas.
+    updateOnboarding({ name: normalizeName(name)! });
     if (!answers) {
       setError("Falta concluir o teste de estilo. Volte e responda as etapas anteriores.");
       return;
@@ -76,6 +81,18 @@ export default function Signup() {
       }
     >
       <SocialButtons divider="below" onSignedIn={finish} />
+      <TextField
+        testID="signup-name"
+        label="Nome"
+        value={name}
+        onChangeText={setName}
+        placeholder="Como podemos te chamar?"
+        autoCapitalize="words"
+        autoComplete="given-name"
+        textContentType="givenName"
+        maxLength={NAME_MAX_LENGTH}
+        error={nameError}
+      />
       <TextField
         testID="signup-email"
         label="E-mail"

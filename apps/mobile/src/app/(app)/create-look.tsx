@@ -17,11 +17,13 @@ import {
   type Period,
 } from "@vesto/domain";
 import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItems, useTryonProfile } from "@/lib/api";
+import { useWeather } from "@/lib/weather";
 import { OfflineScreen } from "@/ui/offline";
 import { Button, Card, Centered, Chip, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
-// Tela 19 (Criar look). Sem localização no beta, o clima é sempre manual.
+// Tela 19 (Criar look). Com a localização permitida, o clima vem preenchido
+// pela temperatura do momento; a escolha manual continua valendo sempre.
 
 export default function CreateLook() {
   const items = useItems();
@@ -35,7 +37,13 @@ export default function CreateLook() {
   // null segue a preferência "Prévia automática" do perfil até o usuário mexer.
   const [previewChoice, setPreviewChoice] = useState<boolean | null>(null);
   const preview = previewChoice ?? tryon.data?.auto_preview ?? false;
-  const [climate, setClimate] = useState<Climate>("MILD");
+  const weather = useWeather();
+  const forecast = weather.status === "ready" ? weather.weather : null;
+  // null: segue o clima automático (ou "ameno" sem localização).
+  const [climateChoice, setClimateChoice] = useState<Climate | null>(null);
+  const climate = climateChoice ?? forecast?.climate ?? "MILD";
+  // A temperatura só acompanha o pedido enquanto o clima for o medido.
+  const temperatureC = forecast && climate === forecast.climate ? forecast.temperatureC : undefined;
   const [period, setPeriod] = useState<Period>("NIGHT");
   const [requiredItemId, setRequiredItemId] = useState<string | null>(params.requiredItemId ?? null);
   const [note, setNote] = useState("");
@@ -50,7 +58,7 @@ export default function CreateLook() {
   const submit = () => {
     if (!occasion) return;
     generate.mutate(
-      { occasion, mode, climate, period, requiredItemId: required?.id, note: note.trim() || undefined },
+      { occasion, mode, climate, temperatureC, period, requiredItemId: required?.id, note: note.trim() || undefined },
       {
         onSuccess: (response) => {
           const first = response.outfits[0];
@@ -77,7 +85,7 @@ export default function CreateLook() {
           <ActivityIndicator size="large" color={color.brand.primary} />
           <Text testID="generating" style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Montando seus looks</Text>
           <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>
-            {occasion ? OCCASION_LABELS[occasion] : ""} · {PERIOD_LABELS[period]} · {CLIMATE_LABELS[climate]}
+            {occasion ? OCCASION_LABELS[occasion] : ""} · {PERIOD_LABELS[period]} · {temperatureC === undefined ? CLIMATE_LABELS[climate] : `${temperatureC}°`}
             {"\n"}Só com as peças do seu guarda-roupa. Leva alguns segundos.
           </Text>
         </Centered>
@@ -123,8 +131,17 @@ export default function CreateLook() {
       <Text style={[typography.titleSection, styles.label]}>Como você quer se vestir?</Text>
       <Segmented value={mode} onChange={setMode} options={LOOK_MODES.map((value) => ({ value, label: LOOK_MODE_LABELS[value] }))} />
 
-      <Text style={[typography.titleSection, styles.label]}>Clima</Text>
-      <Segmented testID="climate" value={climate} onChange={setClimate} options={CLIMATES.map((value) => ({ value, label: CLIMATE_LABELS[value] }))} />
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: -4 }}>
+        <Text style={[typography.titleSection, styles.label, { marginBottom: 0 }]}>Clima</Text>
+        {forecast ? (
+          <Text testID="climate-now" style={[typography.bodySm, { color: color.text.secondary }]}>
+            {forecast.temperatureC}° agora
+          </Text>
+        ) : weather.status === "prompt" ? (
+          <Button variant="text" testID="climate-enable" label="Usar minha localização" onPress={() => void weather.enable()} style={{ minHeight: 32, paddingHorizontal: 0 }} />
+        ) : null}
+      </View>
+      <Segmented testID="climate" value={climate} onChange={setClimateChoice} options={CLIMATES.map((value) => ({ value, label: CLIMATE_LABELS[value] }))} />
 
       <Text style={[typography.titleSection, styles.label]}>Período</Text>
       <Segmented value={period} onChange={setPeriod} options={PERIODS.map((value) => ({ value, label: PERIOD_LABELS[value] }))} />

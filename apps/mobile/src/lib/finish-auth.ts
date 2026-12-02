@@ -1,9 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useCallback } from "react";
+import { normalizeName } from "@vesto/domain";
 import { landOnWardrobe } from "./landing";
 import { completeAnswers, getOnboarding } from "./onboarding-store";
 import { profileKey, saveProfile } from "./session";
+import { supabase } from "./supabase";
+
+/** Nome digitado no cadastro ou, no login social, o que o provedor informou. */
+async function resolveName(): Promise<string | null> {
+  const typed = normalizeName(getOnboarding().name);
+  if (typed) return typed;
+  const { data } = await supabase.auth.getUser();
+  const meta = (data.user?.user_metadata ?? {}) as Record<string, unknown>;
+  const candidate = [meta.given_name, meta.full_name, meta.name].find((v): v is string => typeof v === "string" && v.trim() !== "");
+  return normalizeName(candidate);
+}
 
 /**
  * O que acontece depois de qualquer login bem-sucedido (senha, código, Apple
@@ -14,13 +26,17 @@ export function useFinishAuth() {
   const client = useQueryClient();
   return useCallback(async () => {
     const answers = completeAnswers(getOnboarding());
-    if (answers) {
-      landOnWardrobe();
-      try {
-        await saveProfile(answers);
-      } catch {
-        // A tela inicial refaz a sincronização com as respostas locais.
+    const name = await resolveName().catch(() => null);
+    try {
+      if (answers) {
+        landOnWardrobe();
+        await saveProfile(answers, name);
+      } else if (name) {
+        // Conta que já tinha perfil, mas ainda sem nome: preenche sem sobrescrever.
+        await supabase.from("profiles").update({ first_name: name }).is("first_name", null);
       }
+    } catch {
+      // A tela inicial refaz a sincronização com as respostas locais.
     }
     await client.invalidateQueries({ queryKey: profileKey });
     router.dismissTo("/");
