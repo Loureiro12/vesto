@@ -122,6 +122,13 @@ Os botões só aparecem quando `EXPO_PUBLIC_AUTH_PROVIDERS` lista o provedor (`a
 
 Nenhum dos dois foi exercitado contra os provedores reais. A Apple exige "Entrar com a Apple" sempre que o app oferece outro login social, por isso os dois andam juntos no iOS.
 
+### Nome e clima
+
+- **Nome:** pedido na tela de criar conta e guardado em `profiles.first_name`. No login com Apple ou Google, vem do provedor (a Apple só informa o nome na primeira autorização). Pode ser editado no Perfil. A saudação do Início usa só o primeiro nome.
+- **Localização (opcional):** o app nunca pede a localização sozinho. O Início mostra "Ativar clima" e a tela de criar look mostra "Usar minha localização"; se o usuário negar, o convite some e o clima continua manual.
+- **Temperatura:** com a permissão, o app consulta o Open-Meteo direto do aparelho e mostra a temperatura no Início, em "Look de hoje" e em "Criar look", onde o clima já vem preenchido. A temperatura acompanha o pedido de look enquanto o usuário não trocar o clima à mão.
+- **Privacidade:** a posição é arredondada para uma casa decimal (cerca de 11 km) antes de sair do aparelho e não é guardada no app nem no banco. O Open-Meteo é gratuito para uso não comercial; o handoff já pedia para validar a licença comercial antes do lançamento.
+
 ## Testes
 
 ```bash
@@ -146,7 +153,7 @@ Das 36 telas do handoff, 35 estão no app. A 27 (Histórico) foi substituída pe
 | 03 a 07 Onboarding | Objetivo, rotina, estilo atual, teste visual (18 imagens, até 6 extras) e preferências, guardados no aparelho até a conta existir |
 | 08 DNA de estilo | Calculado no aparelho; reaberto pelo perfil, com "Refazer o teste" |
 | 00a, 00b Abertura | Splash nativa e abertura animada da marca |
-| 10 Início | Cartão "Sua história" (evolução, alinhamento e próximo passo), "Look de hoje" e "Seu diário" |
+| 10 Início | Saudação com o primeiro nome, chip de clima, cartão "Sua história" (evolução, alinhamento e próximo passo), "Look de hoje" e "Seu diário" |
 | 11 Sem conexão | Tela ao tentar cadastrar peça ou gerar look sem rede; faixa no guarda-roupa com dados em cache |
 | 12, 13 Guarda-roupa | Grade, filtros de todas as categorias, aviso de pendências, progresso até oito peças |
 | 14 Captura | Câmera e galeria do sistema, fotos de exemplo, cadastro manual |
@@ -178,6 +185,7 @@ Todas estão marcadas no código como heurística e precisam de validação.
 - **Referências de estilo:** não alteram o DNA; entram como preferência no prompt dos looks.
 - **Limites:** 20 prévias por mês, 20 categorias e 12 referências.
 - **Faixa de formalidade por ocasião:** em `packages/domain/src/taxonomy.ts`.
+- **Faixas de temperatura:** abaixo de 16 °C é frio, de 26 °C em diante é quente e o intervalo é ameno (`climateFromTemperature`).
 - **Próximo passo do Início:** sugere a peça disponível mais alinhada ao estilo desejado que ainda não entrou em nenhum look usado; nunca sugere compra (`nextStep` em `packages/domain/src/style-gap.ts`).
 
 ## O que ficou de fora ou diferente do handoff
@@ -186,11 +194,9 @@ Todas estão marcadas no código como heurística e precisam de validação.
 - **Termos de uso e Política de privacidade:** o texto aparece sem link até `EXPO_PUBLIC_TERMS_URL` e `EXPO_PUBLIC_PRIVACY_URL` serem definidas.
 - **Logos de Apple e Google:** a Apple usa o botão oficial do iOS; o do Google está só com texto e precisa do logo oficial antes de ir para a loja.
 - **Exclusão de conta com Apple:** a Apple pede que o app revogue o token do "Entrar com a Apple" ao excluir a conta; isso ainda não é feito.
-- **Clima:** escolha manual, sem localização nem Open-Meteo; o chip de clima do Início não aparece.
 - **Style Gap e DNA no backend:** são calculados no aparelho com o código de `packages/domain`, não recalculados no servidor.
 - **Pontuação do motor:** o backend filtra candidatas, mas não calcula a pontuação ponderada (ocasião 25%, cores 20%...).
 - **Compartilhar look, analytics (Firebase), notificações, exportação de dados e renomear ou excluir categoria:** não implementados.
-- **Nome do usuário:** o cadastro não pede nome, então a saudação do Início não o usa.
 - **Tela 14:** usa a câmera do sistema em vez do visor próprio com moldura.
 - **Provador:** acessórios não entram na prévia; prévia parada há mais de 3 minutos é tratada como falha no app.
 
