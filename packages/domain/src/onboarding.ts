@@ -199,3 +199,18 @@ export function reinforcedStyles(references: { style_affinities: Affinities }[])
     .sort((a, b) => mean(b) - mean(a))
     .slice(0, 2);
 }
+
+export const NAME_MAX_LENGTH = 40;
+
+/** Limpa o nome digitado: espaços nas pontas e no meio, tamanho máximo. */
+export function normalizeName(raw: string | null | undefined): string | null {
+  const name = (raw ?? "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX_LENGTH).trim();
+  return name.length > 0 ? name : null;
+}
+
+/** Primeiro nome para a saudação; acima de 16 caracteres, corta com reticências. */
+export function greetingName(name: string | null | undefined): string | null {
+  const first = normalizeName(name)?.split(" ")[0];
+  if (!first) return null;
+  return first.length > 16 ? `${first.slice(0, 15)}…` : first;
+}

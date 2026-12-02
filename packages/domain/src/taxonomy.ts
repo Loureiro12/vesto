@@ -219,6 +219,17 @@ export const CLIMATE_LABELS: Record<Climate, string> = {
   COLD: "Frio",
 };
 
+/**
+ * Faixas de temperatura para o clima automático, em °C. HEURÍSTICA DA POC: o
+ * handoff mostra 24° como "ameno" e não define os limites.
+ */
+export const CLIMATE_THRESHOLDS = { coldBelow: 16, hotFrom: 26 } as const;
+
+export function climateFromTemperature(celsius: number): Climate {
+  if (celsius < CLIMATE_THRESHOLDS.coldBelow) return "COLD";
+  return celsius >= CLIMATE_THRESHOLDS.hotFrom ? "HOT" : "MILD";
+}
+
 export const LAYERS = ["BASE", "MID", "OUTER"] as const;
 export type Layer = (typeof LAYERS)[number];
 export const LAYER_LABELS: Record<Layer, string> = {

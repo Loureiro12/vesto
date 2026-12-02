@@ -4,6 +4,9 @@ import {
   ItemAttributesSchema,
   RequiredItemError,
   categoryOf,
+  climateFromTemperature,
+  greetingName,
+  normalizeName,
   selectCandidates,
   validateOutfit,
   type Outfit,
@@ -150,5 +153,26 @@ describe("validateOutfit", () => {
   it("exige a peça obrigatória", () => {
     expect(codes(outfit(base), polo.id)).toEqual(["REQUIRED_ITEM_MISSING"]);
     expect(codes(outfit(base), shirt.id)).toEqual([]);
+  });
+});
+
+describe("nome e clima", () => {
+  it("limpa o nome e usa só o primeiro na saudação", () => {
+    expect(normalizeName("  Andre   Loureiro ")).toBe("Andre Loureiro");
+    expect(normalizeName("   ")).toBeNull();
+    expect(normalizeName(null)).toBeNull();
+    expect(normalizeName("x".repeat(60))).toHaveLength(40);
+    expect(greetingName("Andre Loureiro")).toBe("Andre");
+    expect(greetingName("Maximilianoaugusto Silva")).toBe("Maximilianoaugu…");
+    expect(greetingName("")).toBeNull();
+  });
+
+  it("converte a temperatura na faixa de clima", () => {
+    expect(climateFromTemperature(8)).toBe("COLD");
+    expect(climateFromTemperature(15.9)).toBe("COLD");
+    expect(climateFromTemperature(16)).toBe("MILD");
+    expect(climateFromTemperature(24)).toBe("MILD");
+    expect(climateFromTemperature(26)).toBe("HOT");
+    expect(climateFromTemperature(34)).toBe("HOT");
   });
 });
