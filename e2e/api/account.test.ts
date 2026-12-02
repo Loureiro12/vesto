@@ -60,6 +60,14 @@ describe("perfil de estilo", () => {
     expect(data).toEqual({ primary_current: "STREETWEAR", primary_desired: "OLD_MONEY" });
   });
 
+  it("guarda o nome do usuário, com limite de tamanho", async () => {
+    const profiles = () => user.supabase.from("profiles");
+    expect((await profiles().update({ first_name: "Andre Loureiro" }).eq("user_id", user.userId)).error).toBeNull();
+    expect((await profiles().select("first_name").single()).data).toEqual({ first_name: "Andre Loureiro" });
+    expect((await profiles().update({ first_name: "x".repeat(41) }).eq("user_id", user.userId)).error).not.toBeNull();
+    expect((await profiles().update({ first_name: "   " }).eq("user_id", user.userId)).error).not.toBeNull();
+  });
+
   it("o motor de looks passa a usar o DNA do usuário", async () => {
     const { status, body } = await user.generate<GenerateLooksResponse>(DINNER);
     expect(status, JSON.stringify(body)).toBe(200);

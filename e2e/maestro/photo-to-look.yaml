@@ -18,6 +18,11 @@ appId: host.exp.Exponent
     visible:
       id: "start-onboarding"
     timeout: 180000
+# A abertura animada precisa terminar antes do primeiro toque.
+- extendedWaitUntil:
+    notVisible:
+      id: "abertura"
+    timeout: 20000
 - assertVisible: "Seu estilo tem história."
 - tapOn:
     id: "start-onboarding"
@@ -82,8 +87,19 @@ appId: host.exp.Exponent
 
 # Tela 09: cria a conta e sincroniza as respostas.
 - tapOn:
+    id: "signup-name"
+- inputText: "Andre Teste"
+- extendedWaitUntil:
+    visible:
+      id: "signup-email"
+    timeout: 10000
+- tapOn:
     id: "signup-email"
 - inputText: ${output.email}
+- extendedWaitUntil:
+    visible:
+      id: "signup-password"
+    timeout: 10000
 - tapOn:
     id: "signup-password"
 - inputText: "senha-e2e-123"
@@ -272,8 +288,30 @@ appId: host.exp.Exponent
     id: "tab-home"
 - assertVisible:
     id: "home-greeting"
-- assertVisible: "Com as suas 6 peças"
+- assertVisible: "Com as suas 6 peças.*"
 - takeScreenshot: 10-inicio
+# A saudação usa só o primeiro nome do cadastro.
+- assertVisible:
+    id: "home-name"
+    text: "Andre"
+# Clima: a localização é opcional. Ao ativar, o chip mostra a temperatura.
+- tapOn:
+    id: "home-weather-enable"
+- extendedWaitUntil:
+    visible: "Permitir Durante o Uso do App"
+    timeout: 10000
+    optional: true
+- tapOn:
+    text: "Permitir Durante o Uso do App"
+    optional: true
+- tapOn:
+    text: "Allow While Using App"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "home-weather"
+    timeout: 45000
+- takeScreenshot: 10-inicio-clima
 # O look usado virou uma página do diário, e o cartão da história abre a evolução.
 - assertVisible:
     id: "home-diary-look"
@@ -288,6 +326,9 @@ appId: host.exp.Exponent
 # Tela 26: perfil com o DNA e o uso.
 - tapOn:
     id: "tab-profile"
+- assertVisible:
+    id: "profile-name"
+    text: "Andre Teste"
 - assertVisible:
     id: "profile-dna"
     text: "Old money"
@@ -412,7 +453,7 @@ appId: host.exp.Exponent
     visible:
       id: "home-greeting"
     timeout: 60000
-- assertVisible: "Com as suas 6 peças"
+- assertVisible: "Com as suas 6 peças.*"
 
 # Excluir conta e fotos: volta às boas-vindas e o login deixa de funcionar.
 - tapOn:
