@@ -41,7 +41,7 @@ export default function TryonManage() {
       {path ? (
         <>
           <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-            <Photo fit="contain" uri={urls[path]} label="Sua foto do provador" style={styles.thumb} />
+            <Photo loader fit="contain" uri={urls[path]} label="Sua foto do provador" style={styles.thumb} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text testID="tryon-photo-status" style={[typography.titleSection, { color: color.text.primary }]}>Foto enviada</Text>
               <Text style={[typography.bodySm, { color: color.text.secondary }]}>Privada. Usada só para gerar as suas prévias.</Text>

@@ -212,7 +212,7 @@ function Review({ id }: { id: string }) {
     >
       {hasPhoto && (
         <View>
-          <Photo fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={draft.name} style={styles.photo} />
+          <Photo loader fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={draft.name} style={styles.photo} />
           {item.cutout_path && (
             <View style={styles.cutoutTag}>
               <Tag label="Foto preparada" />

@@ -94,7 +94,7 @@ export default function ItemDetail() {
         </View>
       }
     >
-      <Photo fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={attributes.name} style={styles.photo} />
+      <Photo loader={Boolean(cutoutOf(item))} fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={attributes.name} style={styles.photo} />
       <View style={{ gap: 2 }}>
         <Text testID="item-name" style={[typography.headingMd, { color: color.text.primary }]}>
           {attributes.name}

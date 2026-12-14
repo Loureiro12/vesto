@@ -105,6 +105,7 @@ function Outfits({
   const tile = (piece: (typeof pieces)[number], big: boolean) => (
     <View key={piece.item_id} testID={`look-item-${piece.slot}`} style={[styles.piece, big && { flex: 1 }]}>
       <Photo
+        loader={Boolean(cutoutOf(piece.item))}
         uri={urls[cutoutOf(piece.item) ?? ""]}
         label={piece.item?.name ?? undefined}
         fit="contain"
@@ -396,7 +397,7 @@ function TryOn({ look, generationId, autogen }: { look: SavedLook; generationId:
         </View>
       ) : ready ? (
         <View>
-          <Photo fit="contain" uri={urls[ready.image_path!]} label={`Prévia de ${look.name} em você`} style={styles.tryonImage} />
+          <Photo loader fit="contain" uri={urls[ready.image_path!]} label={`Prévia de ${look.name} em você`} style={styles.tryonImage} />
           <View style={styles.aiBadge}>
             <Text testID="tryon-badge" style={[typography.tag, { color: color.dark.text }]}>Prévia gerada por IA</Text>
           </View>

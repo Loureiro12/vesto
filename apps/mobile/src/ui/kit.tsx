@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -245,7 +245,23 @@ export function Row({
 }
 
 /** Foto da peça, ou um bloco neutro enquanto não há imagem. */
-export function Photo({ uri, style, label, fit = "cover" }: { uri?: string; style?: StyleProp<ViewStyle>; label?: string; fit?: "cover" | "contain" }) {
+type PhotoProps = {
+  uri?: string;
+  style?: StyleProp<ViewStyle>;
+  label?: string;
+  fit?: "cover" | "contain";
+  /**
+   * Mostra um indicador enquanto a imagem não aparece: tanto na espera pelo
+   * endereço da foto quanto no download dela. Para imagens grandes; nas
+   * miniaturas de grade o bloco neutro já basta.
+   */
+  loader?: boolean;
+};
+
+export function Photo({ uri, style, label, fit = "cover", loader }: PhotoProps) {
+  // Qual endereço já terminou de carregar (ou falhou). Trocar de foto volta a mostrar o indicador.
+  const [settled, setSettled] = useState<string | null>(null);
+  const loading = loader && (!uri || settled !== uri);
   return (
     <View style={[styles.photo, style]}>
       {uri && (
@@ -254,8 +270,15 @@ export function Photo({ uri, style, label, fit = "cover" }: { uri?: string; styl
           accessibilityLabel={label}
           contentFit={fit}
           transition={150}
+          onLoad={() => setSettled(uri)}
+          onError={() => setSettled(uri)}
           style={StyleSheet.absoluteFill}
         />
+      )}
+      {loading && (
+        <View style={[StyleSheet.absoluteFill, styles.photoLoader]} accessibilityRole="progressbar" accessibilityLabel="Carregando a foto">
+          <ActivityIndicator color={color.brand.primary} />
+        </View>
       )}
     </View>
   );
@@ -355,6 +378,7 @@ const styles = StyleSheet.create({
   rowValue: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   tag: { backgroundColor: color.feedback.warningBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: color.border.input },
+  photoLoader: { alignItems: "center", justifyContent: "center" },
   photo: { backgroundColor: color.surface.placeholder, borderRadius: radius.tile, overflow: "hidden" },
   infoBox: { borderRadius: radius.control, padding: 14 },
   scrim: { flex: 1, backgroundColor: color.overlay.scrim },
