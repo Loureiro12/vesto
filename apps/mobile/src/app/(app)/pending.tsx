@@ -11,7 +11,7 @@ import { color, radius, typography } from "@/ui/theme";
 const COPY: Record<string, { title: string; detail: string }> = {
   UPLOADING: { title: "Enviando foto", detail: "Preparando e enviando a imagem" },
   QUEUED: { title: "Na fila", detail: "Aguardando a vez" },
-  PROCESSING: { title: "Processando", detail: "Identificando a peça" },
+  PROCESSING: { title: "Processando", detail: "Preparando a foto e identificando a peça" },
 };
 
 export default function Pending() {
@@ -102,5 +102,5 @@ const styles = StyleSheet.create({
   line: { minHeight: 80, flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface },
   review: { backgroundColor: color.feedback.warningBg, borderColor: color.feedback.warningBg },
   failed: { borderColor: color.feedback.error, alignItems: "flex-start" },
-  thumb: { width: 56, height: 56, borderRadius: 12 },
+  thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default },
 });

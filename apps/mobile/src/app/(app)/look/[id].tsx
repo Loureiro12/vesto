@@ -491,8 +491,8 @@ function Missing({ data, context }: { data: SavedGeneration; context: string }) 
 
 const styles = StyleSheet.create({
   piece: { backgroundColor: color.background.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.border.default, padding: 10, gap: 8 },
-  heroPhoto: { flex: 1, minHeight: 200, borderRadius: 12 },
-  smallPhoto: { height: 96, borderRadius: 12 },
+  heroPhoto: { flex: 1, minHeight: 200, borderRadius: 12, backgroundColor: color.background.surface },
+  smallPhoto: { height: 96, borderRadius: 12, backgroundColor: color.background.surface },
   tryonBox: { minHeight: 300, borderRadius: radius.cardLg, backgroundColor: color.surface.placeholder, alignItems: "center", justifyContent: "center" },
   tryonImage: { height: 396, borderRadius: radius.cardLg },
   aiBadge: { position: "absolute", top: 12, left: 12, backgroundColor: color.dark.background, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },

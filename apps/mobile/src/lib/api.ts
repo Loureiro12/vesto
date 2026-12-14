@@ -135,10 +135,27 @@ export function useDeleteItem() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (item: Pick<WardrobeItemRow, "id" | "original_path" | "cutout_path" | "thumbnail_path">) => {
-      const files = [item.original_path, item.cutout_path, item.thumbnail_path].filter((p): p is string => Boolean(p));
+      const files = [...new Set([item.original_path, item.cutout_path, item.thumbnail_path])].filter((p): p is string => Boolean(p));
       if (files.length > 0) await supabase.storage.from(WARDROBE_BUCKET).remove(files);
       const { error } = await supabase.from("wardrobe_items").delete().eq("id", item.id);
       if (error) throw new Error(error.message);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.items }),
+  });
+}
+
+/**
+ * "Usar a foto original": descarta a imagem preparada quando ela não ficou
+ * fiel à peça. A original nunca é apagada pela preparação.
+ */
+export function useRevertItemImage() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (item: Pick<WardrobeItemRow, "id" | "cutout_path" | "thumbnail_path">) => {
+      const { error } = await supabase.from("wardrobe_items").update({ cutout_path: null, thumbnail_path: null }).eq("id", item.id);
+      if (error) throw new Error(error.message);
+      const files = [...new Set([item.cutout_path, item.thumbnail_path])].filter((p): p is string => Boolean(p));
+      if (files.length > 0) await supabase.storage.from(WARDROBE_BUCKET).remove(files);
     },
     onSuccess: () => client.invalidateQueries({ queryKey: keys.items }),
   });

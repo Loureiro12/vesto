@@ -236,5 +236,5 @@ const styles = StyleSheet.create({
   todayButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.segment },
   diaryEmpty: { borderRadius: radius.card, borderWidth: 1, borderStyle: "dashed", borderColor: color.brand.secondary, padding: 16 },
   card: { flex: 1, backgroundColor: color.background.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.border.default, padding: 14, gap: 6 },
-  thumb: { flex: 1, height: 64, borderRadius: 8 },
+  thumb: { flex: 1, height: 64, borderRadius: 8, backgroundColor: color.background.surface },
 });

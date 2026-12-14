@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", backgroundColor: color.background.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.border.default, paddingRight: 6 },
   cardMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 10 },
   thumbs: { flexDirection: "row", gap: 3, backgroundColor: color.surface.track, borderRadius: 12, padding: 5 },
-  thumb: { width: 28, height: 44, borderRadius: 6 },
+  thumb: { width: 28, height: 44, borderRadius: 6, backgroundColor: color.background.surface },
   personHead: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: color.text.primary, marginBottom: 2 },
   personBody: { width: 14, height: 12, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1.5, borderColor: color.text.primary },
   action: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

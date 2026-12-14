@@ -30,7 +30,7 @@ import {
   type Pattern,
   type Subcategory,
 } from "@vesto/domain";
-import { useConfirmItem, useDeleteItem, useItems, useSignedUrls } from "@/lib/api";
+import { useConfirmItem, useDeleteItem, useItems, useRevertItemImage, useSignedUrls } from "@/lib/api";
 import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Row, Screen } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
@@ -90,6 +90,7 @@ function Review({ id }: { id: string }) {
   const items = useItems();
   const confirm = useConfirmItem();
   const deleteItem = useDeleteItem();
+  const revertImage = useRevertItemImage();
   const item = items.data?.find((i) => i.id === id);
   const urls = useSignedUrls([cutoutOf(item)]);
 
@@ -214,9 +215,24 @@ function Review({ id }: { id: string }) {
           <Photo fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={draft.name} style={styles.photo} />
           {item.cutout_path && (
             <View style={styles.cutoutTag}>
-              <Tag label="Fundo removido" />
+              <Tag label="Foto preparada" />
             </View>
           )}
+        </View>
+      )}
+      {hasPhoto && item.cutout_path && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: -6 }}>
+          <Text style={[typography.bodySm, { color: color.text.secondary, flex: 1 }]}>
+            Deixamos só a peça, em fundo limpo. Se ela não ficou igual à sua, volte para a foto original.
+          </Text>
+          <Button
+            variant="text"
+            testID="use-original-photo"
+            label="Usar a original"
+            loading={revertImage.isPending}
+            onPress={() => revertImage.mutate(item)}
+            style={{ paddingHorizontal: 0 }}
+          />
         </View>
       )}
       <Text style={[typography.bodyLg, { color: color.text.secondary }]}>

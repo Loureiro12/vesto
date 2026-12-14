@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   banner: { minHeight: 64, borderRadius: radius.control, backgroundColor: color.feedback.warningBg, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   tile: { width: "31%", flexGrow: 1, maxWidth: "32%", backgroundColor: color.background.surface, borderRadius: radius.tile, borderWidth: 1, borderColor: color.border.default, padding: 8, gap: 6 },
-  tilePhoto: { aspectRatio: 1, borderRadius: 10 },
+  tilePhoto: { aspectRatio: 1, borderRadius: 10, backgroundColor: color.background.surface },
   tileLabel: { color: color.text.primary, textAlign: "center", minHeight: 38, fontFamily: typography.tag.fontFamily, fontWeight: "500" },
   badge: { position: "absolute", top: 12, right: 12, backgroundColor: color.dark.background, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   emptyArt: { height: 190, borderRadius: radius.cardLg, borderWidth: 2, borderStyle: "dashed", borderColor: color.brand.secondary },
