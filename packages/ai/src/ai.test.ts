@@ -9,6 +9,7 @@ import {
   createProvider,
   normalizeClassification,
   FakeImageProvider,
+  PREPARE_GARMENT_PROMPT,
   buildTryOnPrompt,
   createImageProvider,
   toPhotoCheck,
@@ -235,6 +236,13 @@ describe("provador", () => {
     ]);
     expect(prompt).toContain('- Image 2: the top ("Camisa de linho")');
     expect(prompt).toContain('- Image 3: the shoes ("Loafer marrom")');
+  });
+
+  it("a preparação da foto pede fidelidade à peça e fundo branco", async () => {
+    expect(PREPARE_GARMENT_PROMPT).toContain("pure white background");
+    expect(PREPARE_GARMENT_PROMPT).toContain("Do not restyle, recolour or idealise");
+    const photo = { base64: "abc", mediaType: "image/jpeg" as const };
+    expect((await new FakeImageProvider().prepareGarment(photo)).imageBase64).toBe("abc");
   });
 
   it("não cai no fake quando falta a chave do gerador de imagens", async () => {

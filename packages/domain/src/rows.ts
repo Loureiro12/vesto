@@ -98,6 +98,11 @@ export function cutoutPath(userId: string, itemId: string): string {
   return `users/${userId}/wardrobe/${itemId}/cutout.webp`;
 }
 
+/** Foto preparada pelo gerador de imagens: só a peça, em fundo branco. */
+export function preparedPath(userId: string, itemId: string): string {
+  return `users/${userId}/wardrobe/${itemId}/prepared.jpg`;
+}
+
 export function thumbnailPath(userId: string, itemId: string): string {
   return `users/${userId}/wardrobe/${itemId}/thumbnail.webp`;
 }
