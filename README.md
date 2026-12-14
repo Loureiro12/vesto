@@ -92,9 +92,16 @@ A verificação da foto de corpo inteiro (tela 29) usa o Claude Haiku, com a mes
 
 A integração com o Gemini segue a documentação de novembro de 2026 e ainda não foi exercitada contra a API real. O fornecedor fica atrás da interface `ImageProvider` em `packages/ai/src/image.ts`, para ser trocado sem mexer no resto.
 
-### Remoção de fundo
+### Preparação da foto da peça
 
-Cada foto de peça passa pelo serviço em `apps/image-processing` (FastAPI + rembg), que devolve o recorte sem fundo (WebP transparente de até 1024 px) e a miniatura (320 px). A função `classify-item` chama o serviço em paralelo com a classificação e grava os dois arquivos ao lado da original. Se o recorte falhar ou não for confiável, a peça fica só com a foto original.
+Ao cadastrar uma peça, a função `classify-item` prepara a imagem que o app mostra no lugar da foto original. São duas etapas, e cada uma só roda se estiver configurada:
+
+1. **Imagem de catálogo (Gemini):** o gerador de imagens refaz a foto com só a peça, centralizada, com a luz corrigida e em fundo branco. Liga sozinha quando há `GEMINI_API_KEY`; `ITEM_IMAGE_PREP=off` desliga. É uma imagem gerada: o prompt pede fidelidade à peça, mas cor e detalhes podem mudar, por isso a tela de revisão tem "Usar a original".
+2. **Recorte (serviço em `apps/image-processing`, rembg):** tira o fundo e gera a miniatura, em WebP transparente. Liga com `CUTOUT_SERVICE_URL`.
+
+Com as duas, o recorte é feito sobre a imagem de catálogo. Só com a primeira, o app mostra a imagem de fundo branco. Sem nenhuma, ou se alguma falhar, a peça fica com a foto original; o cadastro nunca é interrompido por isso. A foto original é sempre mantida e é ela que vai para a classificação e para o provador.
+
+Cada peça cadastrada custa uma geração de imagem. A chamada ao Gemini ainda não foi exercitada contra a API real; nos testes locais ela foi verificada com um servidor que imita a API.
 
 ```bash
 pnpm images:build     # constrói a imagem Docker (baixa o modelo, cerca de 180 MB)
@@ -158,7 +165,7 @@ Das 36 telas do handoff, 35 estão no app. A 27 (Histórico) foi substituída pe
 | 12, 13 Guarda-roupa | Grade, filtros de todas as categorias, aviso de pendências, progresso até oito peças |
 | 14 Captura | Câmera e galeria do sistema, fotos de exemplo, cadastro manual |
 | 15 Pendências | Estados `UPLOADING` → `QUEUED` → `PROCESSING` → `REVIEW_REQUIRED` / `FAILED`, por polling |
-| 16 Revisão | Foto recortada com o selo "Fundo removido", todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória; também edita peça já confirmada |
+| 16 Revisão | Foto preparada (só a peça, fundo limpo) com a opção "Usar a original", todos os atributos editáveis, etiqueta "Inferido", confirmação obrigatória; também edita peça já confirmada |
 | 17 Detalhe da peça | Disponibilidade, atributos, usos e favoritos, estilos, excluir, "Criar look com esta peça" |
 | 18 Meus looks | Filtros Todos / Favoritos / Diário / Descartados combinados com as categorias; restaurar |
 | 19 Criar look | Ocasião, modo, clima manual, período, "Gerar prévia em mim", peça obrigatória, observação |
