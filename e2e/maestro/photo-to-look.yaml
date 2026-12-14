@@ -363,6 +363,19 @@ appId: host.exp.Exponent
     id: "item-LOAFER"
 - assertVisible:
     id: "item-name"
+# A foto foi preparada (só a peça, fundo limpo) e dá para voltar à original.
+- tapOn:
+    id: "item-edit"
+- assertVisible: "Foto preparada"
+- tapOn:
+    id: "use-original-photo"
+- extendedWaitUntil:
+    notVisible: "Foto preparada"
+    timeout: 20000
+- tapOn:
+    id: "nav-close"
+- assertVisible:
+    id: "item-name"
 - tapOn:
     id: "availability-DIRTY"
 - takeScreenshot: 17-detalhe-da-peca
