@@ -185,6 +185,7 @@ appId: host.exp.Exponent
 - assertVisible:
     id: "item-LINEN_SHIRT"
 - assertVisible: ".*Zz.*"
+- takeScreenshot: 12-guarda-roupa
 
 # Telas 19 e 20: gera o look para um jantar.
 - tapOn:

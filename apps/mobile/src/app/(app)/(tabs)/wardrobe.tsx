@@ -1,13 +1,18 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AVAILABILITY_LABELS, LIMITS, thumbnailOf, type Category } from "@vesto/domain";
+import { memo, useCallback, useMemo, useState } from "react";
+import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { AVAILABILITY_LABELS, LIMITS, thumbnailOf, type Category, type WardrobeItemRow } from "@vesto/domain";
 import { useItems, useSignedUrls } from "@/lib/api";
-import { Button, Centered, Chip, Photo, Screen } from "@/ui/kit";
+import { Button, Centered, Chip, Photo, Screen, Skeleton } from "@/ui/kit";
 import { OfflineBanner } from "@/ui/offline";
-import { color, radius, typography } from "@/ui/theme";
+import { color, radius, space, typography } from "@/ui/theme";
 
-// Telas 12 (Guarda-roupa) e 13 (Guarda-roupa vazio).
+// Telas 12 (Guarda-roupa) e 13 (Guarda-roupa vazio). A grade é uma FlatList
+// de três colunas: só desenha as peças que estão na tela, mostra blocos de
+// espera enquanto a lista carrega e um indicador em cada foto.
+
+const COLUMNS = 3;
+const GAP = 10;
 
 const FILTERS: { value: Category | "ALL"; label: string }[] = [
   { value: "ALL", label: "Todas" },
@@ -37,12 +42,38 @@ export default function Wardrobe() {
     else router.push("/capture");
   };
 
+  const { width } = useWindowDimensions();
+  const tileWidth = Math.floor((width - space.screenX * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await items.refetch();
+    setRefreshing(false);
+  }, [items]);
+  const renderItem = useCallback(
+    ({ item }: { item: WardrobeItemRow }) => <ItemTile item={item} url={urls[thumbnailOf(item) ?? ""]} width={tileWidth} />,
+    [urls, tileWidth],
+  );
+  const placeholders = useMemo(() => Array.from({ length: 9 }, (_, index) => index), []);
+
   if (items.isPending) {
+    // Blocos com a forma dos cartões, em vez de um indicador no meio da tela.
     return (
-      <Screen title="Guarda-roupa">
-        <Centered>
-          <ActivityIndicator color={color.brand.primary} />
-        </Centered>
+      <Screen title="Guarda-roupa" scroll={false}>
+        <Skeleton style={{ width: 150, height: 14, marginTop: -8 }} />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Skeleton style={{ width: 84, height: 44, borderRadius: 22 }} />
+          <Skeleton style={{ width: 130, height: 44, borderRadius: 22 }} />
+          <Skeleton style={{ width: 130, height: 44, borderRadius: 22 }} />
+        </View>
+        <View testID="wardrobe-loading" accessibilityRole="progressbar" accessibilityLabel="Carregando suas peças" style={styles.grid}>
+          {placeholders.map((index) => (
+            <View key={index} style={[styles.tile, { width: tileWidth }]}>
+              <Skeleton style={{ aspectRatio: 1 }} />
+              <Skeleton style={{ height: 12, marginHorizontal: 8, marginBottom: 14 }} />
+            </View>
+          ))}
+        </View>
       </Screen>
     );
   }
@@ -96,9 +127,24 @@ export default function Wardrobe() {
     );
   }
 
+  const header = (
+    <View style={{ gap: space.section, marginBottom: space.section }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -24, paddingHorizontal: 24 }}>
+        {FILTERS.map((f) => (
+          <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
+        ))}
+        <View style={{ width: 40 }} />
+      </ScrollView>
+      {offline && <OfflineBanner />}
+      {pendingBanner}
+      {ready.length < LIMITS.activationItems && <Progress count={ready.length} />}
+    </View>
+  );
+
   return (
     <Screen
       title="Guarda-roupa"
+      scroll={false}
       trailing={
         <Pressable testID="add-item" accessibilityRole="button" accessibilityLabel="Adicionar peça" onPress={add} style={styles.addButton}>
           <Text style={{ color: color.text.onPrimary, fontSize: 28, lineHeight: 30 }}>+</Text>
@@ -109,49 +155,63 @@ export default function Wardrobe() {
       <Text testID="item-count" style={[typography.bodySm, { color: color.text.secondary, marginTop: -8 }]}>
         {ready.length} de {LIMITS.items} peças no beta
       </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -24, paddingHorizontal: 24 }}>
-        {FILTERS.map((f) => (
-          <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
-        ))}
-        <View style={{ width: 40 }} />
-      </ScrollView>
-      {offline && <OfflineBanner />}
-      {pendingBanner}
-      {ready.length < LIMITS.activationItems && <Progress count={ready.length} />}
-      {shown.length === 0 ? (
-        <Text style={[typography.bodyLg, { color: color.text.secondary, paddingVertical: 24, textAlign: "center" }]}>
-          Nenhuma peça nesta categoria.
-        </Text>
-      ) : (
-        <View style={styles.grid}>
-          {shown.map((item) => {
-            const unavailable = item.availability !== "AVAILABLE";
-            return (
-              <Pressable
-                key={item.id}
-                testID={`item-${item.subcategory}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.name}${unavailable ? `, ${AVAILABILITY_LABELS[item.availability]}` : ""}`}
-                onPress={() => router.push(`/item/${item.id}`)}
-                style={styles.tile}
-              >
-                <Photo fit="contain" uri={urls[thumbnailOf(item) ?? ""]} style={[styles.tilePhoto, unavailable && { opacity: 0.45 }]} />
-                {unavailable && (
-                  <View style={styles.badge}>
-                    <Text style={[typography.tag, { color: color.dark.text, fontSize: 11 }]}>{AVAILABILITY_LABELS[item.availability]}</Text>
-                  </View>
-                )}
-                <Text numberOfLines={2} style={[typography.bodySm, styles.tileLabel]}>
-                  {item.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
+      <FlatList
+        testID="wardrobe-list"
+        data={shown}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        numColumns={COLUMNS}
+        columnWrapperStyle={{ gap: GAP }}
+        ItemSeparatorComponent={Separator}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <Text style={[typography.bodyLg, { color: color.text.secondary, paddingVertical: 24, textAlign: "center" }]}>
+            Nenhuma peça nesta categoria.
+          </Text>
+        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.brand.primary} />}
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={12}
+        windowSize={7}
+        // A lista vai de borda a borda (para os filtros rolarem até a beira da
+        // tela) e devolve as margens no conteúdo.
+        style={{ flex: 1, marginHorizontal: -space.screenX, marginBottom: -24 }}
+        contentContainerStyle={{ paddingHorizontal: space.screenX, paddingBottom: 24 }}
+      />
     </Screen>
   );
 }
+
+const Separator = () => <View style={{ height: GAP }} />;
+
+/** Um cartão da grade. Só é redesenhado quando a própria peça ou a foto mudam. */
+const ItemTile = memo(function ItemTile({ item, url, width }: { item: WardrobeItemRow; url?: string; width: number }) {
+  const unavailable = item.availability !== "AVAILABLE";
+  return (
+    <Pressable
+      testID={`item-${item.subcategory}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}${unavailable ? `, ${AVAILABILITY_LABELS[item.availability]}` : ""}`}
+      onPress={() => router.push(`/item/${item.id}`)}
+      style={({ pressed }) => [styles.tile, { width }, pressed && { opacity: 0.8 }]}
+    >
+      <Photo
+        loader={Boolean(thumbnailOf(item))}
+        fit="contain"
+        uri={url}
+        style={[styles.tilePhoto, unavailable && { opacity: 0.45 }]}
+      />
+      {unavailable && (
+        <View style={styles.badge}>
+          <Text style={[typography.tag, { color: color.dark.text, fontSize: 11 }]}>{AVAILABILITY_LABELS[item.availability]}</Text>
+        </View>
+      )}
+      <Text numberOfLines={2} style={[typography.bodySm, styles.tileLabel]}>
+        {item.name}
+      </Text>
+    </Pressable>
+  );
+});
 
 function Progress({ count }: { count: number }) {
   return (
@@ -172,8 +232,8 @@ function Progress({ count }: { count: number }) {
 const styles = StyleSheet.create({
   addButton: { width: 48, height: 48, borderRadius: radius.control, backgroundColor: color.brand.primary, alignItems: "center", justifyContent: "center" },
   banner: { minHeight: 64, borderRadius: radius.control, backgroundColor: color.feedback.warningBg, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: { width: "31%", flexGrow: 1, maxWidth: "32%", backgroundColor: color.background.surface, borderRadius: radius.tile, borderWidth: 1, borderColor: color.border.default, padding: 8, gap: 6 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
+  tile: { backgroundColor: color.background.surface, borderRadius: radius.tile, borderWidth: 1, borderColor: color.border.default, padding: 8, gap: 6 },
   tilePhoto: { aspectRatio: 1, borderRadius: 10, backgroundColor: color.background.surface },
   tileLabel: { color: color.text.primary, textAlign: "center", minHeight: 38, fontFamily: typography.tag.fontFamily, fontWeight: "500" },
   badge: { position: "absolute", top: 12, right: 12, backgroundColor: color.dark.background, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },

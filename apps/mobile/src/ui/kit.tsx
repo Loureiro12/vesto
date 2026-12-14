@@ -1,8 +1,10 @@
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -284,6 +286,35 @@ export function Photo({ uri, style, label, fit = "cover", loader }: PhotoProps) 
   );
 }
 
+/**
+ * Bloco de espera com a forma do conteúdo que vai chegar. Pulsa de leve; com
+ * "reduzir movimento" ligado no sistema, fica parado.
+ */
+export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
+  const opacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | undefined;
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduceMotion) => {
+        if (cancelled || reduceMotion) return;
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(opacity, { toValue: 0.45, duration: 700, useNativeDriver: true }),
+            Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
+          ]),
+        );
+        loop.start();
+      });
+    return () => {
+      cancelled = true;
+      loop?.stop();
+    };
+  }, [opacity]);
+  return <Animated.View style={[styles.skeleton, style, { opacity }]} />;
+}
+
 export function InfoBox({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "warning" | "error" }) {
   const background = tone === "warning" ? color.feedback.warningBg : tone === "error" ? "#F6E4E1" : color.surface.selected;
   const foreground = tone === "warning" ? color.feedback.warningText : tone === "error" ? color.feedback.error : color.text.tertiary;
@@ -378,6 +409,7 @@ const styles = StyleSheet.create({
   rowValue: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   tag: { backgroundColor: color.feedback.warningBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: color.border.input },
+  skeleton: { backgroundColor: color.surface.track, borderRadius: 10 },
   photoLoader: { alignItems: "center", justifyContent: "center" },
   photo: { backgroundColor: color.surface.placeholder, borderRadius: radius.tile, overflow: "hidden" },
   infoBox: { borderRadius: radius.control, padding: 14 },
