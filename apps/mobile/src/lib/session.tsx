@@ -101,6 +101,9 @@ function useHeld(): boolean {
   );
 }
 
+/** Tempo máximo que a abertura espera pela sessão antes de avisar que está sem conexão. */
+const SESSION_TIMEOUT_MS = 6000;
+
 type SessionState = {
   status: "loading" | "signedOut" | "needsOnboarding" | "ready" | "error";
   userId: string | null;
@@ -117,12 +120,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const onHold = useHeld();
 
+  // Com uma sessão guardada e o servidor fora do ar (ou o aparelho sem rede), o
+  // cliente fica tentando renovar o token por dezenas de segundos antes de
+  // responder. A abertura não espera por isso: passado o limite, o app mostra
+  // "sem conexão" com a opção de tentar de novo.
+  const [stalled, setStalled] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     void loadOnboarding();
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      setStalled(false);
+      setSession(next);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStalled(false);
+    const timer = setTimeout(() => !cancelled && setStalled(true), SESSION_TIMEOUT_MS);
+    supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) return;
+      clearTimeout(timer);
+      setStalled(false);
+      setSession(data.session);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [attempt]);
 
   const userId = session?.user.id ?? null;
   const profile = useQuery({
@@ -140,20 +168,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       userId,
       email: session?.user.email ?? null,
       profile: profile.data ?? null,
-      retry: () => void profile.refetch(),
+      retry: () => {
+        if (session === undefined) setAttempt((n) => n + 1);
+        else void profile.refetch();
+      },
       signOut: async () => {
-        await supabase.auth.signOut();
+        // Sem rede, o encerramento no servidor falha; a sessão deste aparelho
+        // é apagada de qualquer forma.
+        const { error } = await supabase.auth.signOut();
+        if (error) await supabase.auth.signOut({ scope: "local" });
+        setSession(null);
         await clearOnboarding();
         client.clear();
       },
     };
-    if (session === undefined) return { ...base, status: "loading" };
+    if (session === undefined) return { ...base, status: stalled ? "error" : "loading" };
     if (session === null || onHold) return { ...base, status: "signedOut" };
     if (profile.isPending) return { ...base, status: "loading" };
     // Sem rede e sem cache do perfil: não dá para decidir entre onboarding e app.
     if (profile.isError && !profile.data) return { ...base, status: "error" };
     return { ...base, status: profile.data?.onboarding_completed_at ? "ready" : "needsOnboarding" };
-  }, [session, userId, profile, client, onHold]);
+  }, [session, userId, profile, client, onHold, stalled]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
