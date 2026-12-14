@@ -1,12 +1,13 @@
 import { decodeBase64, encodeBase64 } from "@std/encoding/base64";
 import { z } from "zod";
-import { AiError, classifyItem, createBackgroundRemover, createProvider, type ImageMediaType } from "@vesto/ai";
+import { AiError, classifyItem, createBackgroundRemover, createImageProvider, createProvider, type ImageMediaType } from "@vesto/ai";
 import {
   ITEM_COLUMNS,
   LIMITS,
   WARDROBE_BUCKET,
   attributesToRow,
   cutoutPath,
+  preparedPath,
   thumbnailPath,
   type ClassifyItemResponse,
   type WardrobeItemRow,
@@ -14,23 +15,67 @@ import {
 import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve } from "../_shared/http.ts";
 
 // POST /functions/v1/classify-item { itemId }
-// Lê a foto original do Storage, pede a ficha ao Claude e, em paralelo, o
-// recorte sem fundo ao serviço de imagens. Leva a peça para REVIEW_REQUIRED
-// (ou FAILED, com o motivo). O app acompanha por polling.
+// Lê a foto original do Storage, pede a ficha ao Claude e, em paralelo,
+// prepara a imagem da peça (só a roupa, em fundo limpo). Leva a peça para
+// REVIEW_REQUIRED (ou FAILED, com o motivo). O app acompanha por polling.
 
 const BodySchema = z.object({ itemId: z.uuid() });
 
 const MEDIA_TYPES: ImageMediaType[] = ["image/jpeg", "image/png", "image/webp"];
 const GENERIC_FAILURE = "Não conseguimos processar a foto agora. Tente de novo.";
 
-async function removeBackground(bytes: ArrayBuffer, mediaType: ImageMediaType) {
-  try {
-    const remover = createBackgroundRemover(Deno.env.toObject());
-    return remover ? await remover.remove(bytes, mediaType) : null;
-  } catch (error) {
-    console.error(`classify-item: recorte indisponível: ${error instanceof Error ? error.message : error}`);
-    return null;
+type PreparedFile = { path: string; bytes: Uint8Array; contentType: string };
+type PreparedImage = { files: PreparedFile[]; patch: { cutout_path: string; thumbnail_path: string } };
+
+/**
+ * Prepara a imagem que o app mostra no lugar da foto original. Duas etapas,
+ * cada uma opcional conforme o que está configurado:
+ * 1. o gerador de imagens refaz a foto como imagem de catálogo: só a peça,
+ *    centralizada, luz corrigida, fundo branco;
+ * 2. o serviço de imagens (rembg) recorta o fundo e gera a miniatura.
+ * Nenhuma falha aqui derruba o cadastro: sem imagem preparada, a peça fica
+ * com a original.
+ */
+async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, mediaType: ImageMediaType): Promise<PreparedImage | null> {
+  const env = Deno.env.toObject();
+  let source: { bytes: ArrayBuffer | Uint8Array; mediaType: ImageMediaType } = { bytes, mediaType };
+  let prepared: PreparedFile | null = null;
+
+  if (env.ITEM_IMAGE_PREP !== "off") {
+    try {
+      const images = createImageProvider(env);
+      // O provedor fake devolve a própria foto: não há o que guardar.
+      if (images.name !== "fake") {
+        const output = await images.prepareGarment({ base64: encodeBase64(bytes), mediaType });
+        const data = decodeBase64(output.imageBase64);
+        prepared = { path: preparedPath(userId, itemId), bytes: data, contentType: output.mediaType };
+        source = { bytes: data, mediaType: output.mediaType };
+      }
+    } catch (error) {
+      console.error(`classify-item ${itemId}: preparação da imagem indisponível: ${error instanceof Error ? error.message : error}`);
+    }
   }
+
+  try {
+    const remover = createBackgroundRemover(env);
+    const data = source.bytes instanceof Uint8Array ? source.bytes.slice().buffer : source.bytes;
+    const cutout = remover ? await remover.remove(data, source.mediaType) : null;
+    if (cutout) {
+      const paths = { cutout_path: cutoutPath(userId, itemId), thumbnail_path: thumbnailPath(userId, itemId) };
+      return {
+        patch: paths,
+        files: [
+          { path: paths.cutout_path, bytes: decodeBase64(cutout.cutoutBase64), contentType: cutout.mediaType },
+          { path: paths.thumbnail_path, bytes: decodeBase64(cutout.thumbnailBase64), contentType: cutout.mediaType },
+        ],
+      };
+    }
+  } catch (error) {
+    console.error(`classify-item ${itemId}: recorte indisponível: ${error instanceof Error ? error.message : error}`);
+  }
+
+  // Sem recorte, a imagem preparada (fundo branco) serve de detalhe e de miniatura.
+  return prepared ? { files: [prepared], patch: { cutout_path: prepared.path, thumbnail_path: prepared.path } } : null;
 }
 
 serve(async (req) => {
@@ -79,25 +124,23 @@ serve(async (req) => {
     const bytes = await file.arrayBuffer();
     const provider = createProvider(Deno.env.toObject());
 
-    // O recorte nunca derruba o cadastro: se falhar, a peça fica com a original.
-    const cutoutTask = removeBackground(bytes, mediaType);
+    // A preparação da imagem roda em paralelo com a classificação.
+    const imageTask = prepareImage(userId, itemId, bytes, mediaType);
     const outcome = await classifyItem(provider, {
       imageBase64: encodeBase64(bytes),
       mediaType,
       filename: row.original_filename ?? undefined,
     });
-    const cutout = outcome.result.usable ? await cutoutTask : null;
+    const image = outcome.result.usable ? await imageTask : null;
     let cutoutPatch: Record<string, string | null> = { cutout_path: null, thumbnail_path: null };
-    if (cutout) {
+    if (image) {
       const storage = supabase.storage.from(WARDROBE_BUCKET);
-      const paths = { cutout_path: cutoutPath(userId, itemId), thumbnail_path: thumbnailPath(userId, itemId) };
-      const uploads = await Promise.all([
-        storage.upload(paths.cutout_path, decodeBase64(cutout.cutoutBase64), { contentType: cutout.mediaType, upsert: true }),
-        storage.upload(paths.thumbnail_path, decodeBase64(cutout.thumbnailBase64), { contentType: cutout.mediaType, upsert: true }),
-      ]);
+      const uploads = await Promise.all(
+        image.files.map((file) => storage.upload(file.path, file.bytes, { contentType: file.contentType, upsert: true })),
+      );
       const failed = uploads.find((u) => u.error);
-      if (failed) console.error(`classify-item ${itemId}: upload do recorte falhou: ${failed.error!.message}`);
-      else cutoutPatch = paths;
+      if (failed) console.error(`classify-item ${itemId}: upload da imagem preparada falhou: ${failed.error!.message}`);
+      else cutoutPatch = image.patch;
     }
 
     const trace = {
