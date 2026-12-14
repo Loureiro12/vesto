@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import {
   ITEM_COLUMNS,
   LIMITS,
@@ -84,22 +85,46 @@ export function useItems() {
 }
 
 /** URLs assinadas de curta duração para as fotos do bucket privado. */
+// Endereços assinados já obtidos, por caminho. Duram uma hora no servidor;
+// aqui valem 50 minutos. Guardar por caminho (e não por lista) faz a foto de
+// uma peça aparecer na hora quando outra tela já pediu o mesmo arquivo.
+const SIGNED_TTL_MS = 50 * 60 * 1000;
+const signedCache = new Map<string, { url: string; expires: number }>();
+
+function cachedUrl(path: string, version: string): string | undefined {
+  const entry = signedCache.get(`${version}|${path}`);
+  return entry && entry.expires > Date.now() ? entry.url : undefined;
+}
+
 export function useSignedUrls(paths: (string | null | undefined)[], version = "") {
   const wanted = [...new Set(paths.filter((p): p is string => Boolean(p)))].sort();
+  const missing = wanted.filter((path) => !cachedUrl(path, version));
   const query = useQuery({
     // `version` força uma URL nova quando o arquivo é trocado no mesmo caminho.
-    queryKey: [...keys.signed(wanted), version],
-    enabled: wanted.length > 0,
-    staleTime: 50 * 60 * 1000,
+    queryKey: [...keys.signed(missing), version],
+    enabled: missing.length > 0,
+    staleTime: SIGNED_TTL_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.storage.from(WARDROBE_BUCKET).createSignedUrls(wanted, 60 * 60);
+      const { data, error } = await supabase.storage.from(WARDROBE_BUCKET).createSignedUrls(missing, 60 * 60);
       if (error) throw new Error(error.message);
-      const urls: Record<string, string> = {};
-      for (const entry of data) if (entry.path && entry.signedUrl) urls[entry.path] = entry.signedUrl;
-      return urls;
+      const expires = Date.now() + SIGNED_TTL_MS;
+      for (const entry of data) {
+        if (entry.path && entry.signedUrl) signedCache.set(`${version}|${entry.path}`, { url: entry.signedUrl, expires });
+      }
+      return expires;
     },
   });
-  return query.data ?? {};
+  const key = wanted.join("|");
+  // Recalcula quando a lista muda ou quando uma busca termina.
+  return useMemo(() => {
+    const urls: Record<string, string> = {};
+    for (const path of wanted) {
+      const url = cachedUrl(path, version);
+      if (url) urls[path] = url;
+    }
+    return urls;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, version, query.dataUpdatedAt]);
 }
 
 export async function classify(itemId: string): Promise<void> {
@@ -110,13 +135,25 @@ export function useConfirmItem() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, attributes }: { id: string; attributes: ItemAttributes }) => {
+      const confirmedAt = new Date().toISOString();
       const { error } = await supabase
         .from("wardrobe_items")
-        .update({ ...attributesToRow(attributes), status: "READY", confirmed_at: new Date().toISOString() })
+        .update({ ...attributesToRow(attributes), status: "READY", confirmed_at: confirmedAt })
         .eq("id", id);
       if (error) throw new Error(error.message);
+      return confirmedAt;
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.items }),
+    onSuccess: (confirmedAt, { id, attributes }) => {
+      // A lista local já recebe o que foi gravado, para a tela avançar sem
+      // esperar o servidor devolver todas as peças de novo; a conferência com
+      // o servidor segue em segundo plano.
+      client.setQueryData<WardrobeItemRow[]>(keys.items, (rows) =>
+        rows?.map((row) =>
+          row.id === id ? { ...row, ...attributesToRow(attributes), status: "READY", confirmed_at: confirmedAt } : row,
+        ),
+      );
+      void client.invalidateQueries({ queryKey: keys.items });
+    },
   });
 }
 

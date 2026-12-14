@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { Image } from "expo-image";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   CATEGORIES,
@@ -29,6 +30,7 @@ import {
   type Material,
   type Pattern,
   type Subcategory,
+  type WardrobeItemRow,
 } from "@vesto/domain";
 import { useConfirmItem, useDeleteItem, useItems, useRevertItemImage, useSignedUrls } from "@/lib/api";
 import { Tag } from "@/ui/forms";
@@ -63,6 +65,43 @@ function defaultLayer(subcategory: Subcategory): Layer {
   return categoryOf(subcategory) === "OUTERWEAR" ? "OUTER" : "BASE";
 }
 
+// Listas dos seletores, montadas uma vez só.
+const SUBCATEGORY_OPTIONS = CATEGORIES.flatMap((category) =>
+  subcategoriesOf(category).map((value) => ({ value, label: subcategoryLabel(value), section: CATEGORY_LABELS[category] })),
+);
+const PATTERN_OPTIONS = PATTERNS.map((value) => ({ value, label: PATTERN_LABELS[value] }));
+const FORMALITY_OPTIONS = FORMALITY_LEVELS.map((value) => ({ value, label: FORMALITY_LABELS[value] }));
+const CLIMATE_OPTIONS = CLIMATES.map((value) => ({ value, label: CLIMATE_LABELS[value] }));
+const MATERIAL_OPTIONS = MATERIALS.map((value) => ({ value, label: MATERIAL_LABELS[value] }));
+const FIT_OPTIONS = FITS.map((value) => ({ value, label: FIT_LABELS[value] }));
+
+/** Peça que falhou ou foi criada à mão chega sem atributos: campos vazios. */
+const initialDraft = (item: WardrobeItemRow): Draft =>
+  rowToAttributes(item) ?? { colorsSecondary: [], materialInferred: false, fitInferred: false, styleAffinities: {} };
+
+/**
+ * Campo do nome com estado próprio: digitar não redesenha o resto da tela. O
+ * valor atual fica numa referência que o "Confirmar e salvar" lê.
+ */
+const NameField = memo(function NameField({ initial, onChange }: { initial: string; onChange: (name: string) => void }) {
+  const [name, setName] = useState(initial);
+  return (
+    <TextInput
+      testID="item-name"
+      accessibilityLabel="Nome da peça"
+      value={name}
+      onChangeText={(text) => {
+        setName(text);
+        onChange(text);
+      }}
+      placeholder="Ex.: Camisa de linho"
+      placeholderTextColor={color.text.secondary}
+      maxLength={60}
+      style={[typography.bodyLg, styles.nameInput]}
+    />
+  );
+});
+
 type Draft = Partial<ItemAttributes>;
 type Field = "subcategory" | "color" | "pattern" | "formality" | "climates" | "material" | "fit";
 
@@ -92,16 +131,30 @@ function Review({ id }: { id: string }) {
   const deleteItem = useDeleteItem();
   const revertImage = useRevertItemImage();
   const item = items.data?.find((i) => i.id === id);
-  const urls = useSignedUrls([cutoutOf(item)]);
+  // Próxima peça da fila: o endereço e a imagem dela já ficam prontos, para a
+  // troca de tela depois de salvar não mostrar a foto em branco.
+  const upcoming = (items.data ?? []).find((i) => i.status === "REVIEW_REQUIRED" && i.id !== id);
+  const urls = useSignedUrls([cutoutOf(item), cutoutOf(upcoming)]);
+  const upcomingUrl = urls[cutoutOf(upcoming) ?? ""];
+  useEffect(() => {
+    if (upcomingUrl) void Image.prefetch(upcomingUrl);
+  }, [upcomingUrl]);
 
-  const [draft, setDraft] = useState<Draft | null>(null);
+  // Com as peças já em memória o rascunho nasce pronto, sem passar pela tela de espera.
+  const [draft, setDraft] = useState<Draft | null>(() => (item ? initialDraft(item) : null));
   const [open, setOpen] = useState<Field | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const nameRef = useRef(draft?.name ?? "");
+  const onNameChange = useCallback((name: string) => {
+    nameRef.current = name;
+    setError(null);
+  }, []);
 
   useEffect(() => {
     if (!item || draft) return;
-    // Peça que falhou ou foi criada à mão chega sem atributos: campos vazios.
-    setDraft(rowToAttributes(item) ?? { colorsSecondary: [], materialInferred: false, fitInferred: false, styleAffinities: {} });
+    const initial = initialDraft(item);
+    nameRef.current = initial.name ?? "";
+    setDraft(initial);
   }, [item, draft]);
 
   if (items.isPending || !draft) {
@@ -155,7 +208,7 @@ function Review({ id }: { id: string }) {
   const save = () => {
     const candidate = {
       ...draft,
-      name: draft.name?.trim(),
+      name: nameRef.current.trim(),
       category: draft.subcategory ? categoryOf(draft.subcategory) : undefined,
       layer: draft.layer ?? (draft.subcategory ? defaultLayer(draft.subcategory) : undefined),
     };
@@ -198,11 +251,12 @@ function Review({ id }: { id: string }) {
       footer={
         <>
           {error && <InfoBox tone="error">{error}</InfoBox>}
-          <Button testID="confirm-item" label="Confirmar e salvar" onPress={save} loading={confirm.isPending} />
+          <Button testID="confirm-item" label="Confirmar e salvar" onPress={save} loading={confirm.isPending} disabled={deleteItem.isPending} />
           {hasPhoto && item.status !== "READY" && (
             <Button
               variant="text"
               label="Refazer a foto"
+              loading={deleteItem.isPending}
               disabled={confirm.isPending}
               onPress={() => deleteItem.mutate(item, { onSuccess: () => router.replace("/capture") })}
             />
@@ -212,7 +266,7 @@ function Review({ id }: { id: string }) {
     >
       {hasPhoto && (
         <View>
-          <Photo loader fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={draft.name} style={styles.photo} />
+          <Photo loader fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={item.name ?? undefined} style={styles.photo} />
           {item.cutout_path && (
             <View style={styles.cutoutTag}>
               <Tag label="Foto preparada" />
@@ -243,16 +297,7 @@ function Review({ id }: { id: string }) {
       <Card>
         <View style={[styles.nameRow]}>
           <Text style={[typography.bodyLg, { color: color.text.secondary }]}>Nome</Text>
-          <TextInput
-            testID="item-name"
-            accessibilityLabel="Nome da peça"
-            value={draft.name ?? ""}
-            onChangeText={(name) => patch({ name })}
-            placeholder="Ex.: Camisa de linho"
-            placeholderTextColor={color.text.secondary}
-            maxLength={60}
-            style={[typography.bodyLg, styles.nameInput]}
-          />
+          <NameField initial={draft.name ?? ""} onChange={onNameChange} />
         </View>
         <Row testID="field-subcategory" label="Tipo" value={draft.subcategory ? subcategoryLabel(draft.subcategory) : empty} onPress={() => setOpen("subcategory")} />
         <Row label="Cor" value={draft.colorPrimary?.name ?? empty} swatch={draft.colorPrimary?.hex} onPress={() => setOpen("color")} />
@@ -271,9 +316,7 @@ function Review({ id }: { id: string }) {
         visible={open === "subcategory"}
         title="Tipo"
         selected={draft.subcategory ? [draft.subcategory] : []}
-        options={CATEGORIES.flatMap((category) =>
-          subcategoriesOf(category).map((value) => ({ value, label: subcategoryLabel(value), section: CATEGORY_LABELS[category] })),
-        )}
+        options={SUBCATEGORY_OPTIONS}
         onSelect={(subcategory: Subcategory) => {
           // Trocar o tipo muda a camada padrão; o resto da ficha continua valendo.
           patch({ subcategory, category: categoryOf(subcategory), layer: defaultLayer(subcategory) });
@@ -296,7 +339,7 @@ function Review({ id }: { id: string }) {
         visible={open === "pattern"}
         title="Estampa"
         selected={draft.pattern ? [draft.pattern] : []}
-        options={PATTERNS.map((value) => ({ value, label: PATTERN_LABELS[value] }))}
+        options={PATTERN_OPTIONS}
         onSelect={(pattern: Pattern) => {
           patch({ pattern });
           setOpen(null);
@@ -308,7 +351,7 @@ function Review({ id }: { id: string }) {
         visible={open === "formality"}
         title="Formalidade (do mais casual ao mais formal)"
         selected={formalitySelected}
-        options={FORMALITY_LEVELS.map((value) => ({ value, label: FORMALITY_LABELS[value] }))}
+        options={FORMALITY_OPTIONS}
         onSelect={toggleFormality}
         onClose={() => setOpen(null)}
       />
@@ -317,7 +360,7 @@ function Review({ id }: { id: string }) {
         visible={open === "climates"}
         title="Clima"
         selected={draft.climates ?? []}
-        options={CLIMATES.map((value) => ({ value, label: CLIMATE_LABELS[value] }))}
+        options={CLIMATE_OPTIONS}
         onSelect={toggleClimate}
         onClose={() => setOpen(null)}
       />
@@ -325,7 +368,7 @@ function Review({ id }: { id: string }) {
         visible={open === "material"}
         title="Material"
         selected={draft.material ? [draft.material] : []}
-        options={MATERIALS.map((value) => ({ value, label: MATERIAL_LABELS[value] }))}
+        options={MATERIAL_OPTIONS}
         onSelect={(material: Material) => {
           // Escolha do usuário deixa de ser palpite da IA.
           patch({ material, materialInferred: material === "UNKNOWN" });
@@ -337,7 +380,7 @@ function Review({ id }: { id: string }) {
         visible={open === "fit"}
         title="Modelagem"
         selected={draft.fit ? [draft.fit] : []}
-        options={FITS.map((value) => ({ value, label: FIT_LABELS[value] }))}
+        options={FIT_OPTIONS}
         onSelect={(fit: Fit) => {
           patch({ fit, fitInferred: fit === "UNKNOWN" });
           setOpen(null);

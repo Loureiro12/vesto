@@ -167,6 +167,10 @@ appId: host.exp.Exponent
     element:
       text: ".*Inferido.*"
     direction: DOWN
+# Corrige o nome da primeira peça antes de confirmar: o que foi digitado é o que fica salvo.
+- tapOn:
+    id: "item-name"
+- inputText: "Zz"
 - repeat:
     times: 6
     commands:
@@ -180,6 +184,7 @@ appId: host.exp.Exponent
     timeout: 30000
 - assertVisible:
     id: "item-LINEN_SHIRT"
+- assertVisible: ".*Zz.*"
 
 # Telas 19 e 20: gera o look para um jantar.
 - tapOn:
