@@ -141,11 +141,13 @@ appId: host.exp.Exponent
 - tapOn:
     id: "add-first-item"
 - assertVisible: "Nova peça"
+- takeScreenshot: 14-captura
 - tapOn:
     id: "use-samples"
 
 # Tela 15: as peças passam por envio, fila e processamento.
 - assertVisible: "Pendências"
+- takeScreenshot: 15-pendencias-barra
 - extendedWaitUntil:
     visible: "Não conseguimos processar"
     timeout: 120000

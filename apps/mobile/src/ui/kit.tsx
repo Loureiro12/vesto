@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -96,6 +97,8 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, foo
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: background, paddingTop: insets.top + 12 }}
     >
+      {/* Em tela escura (captura de peça), relógio e ícones do sistema ficam claros. */}
+      {dark && <StatusBar style="light" />}
       {(title || leading || trailing) && (
         <View style={styles.header}>
           {leading && (
