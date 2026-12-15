@@ -30,7 +30,7 @@ Nomes internos não mudaram: o escopo dos pacotes (`@vesto/*`), o `slug` do Expo
 
 ```
 apps/mobile            App React Native (Expo SDK 58, Expo Router)
-apps/site              Site de divulgação (página estática, sem build)
+apps/site              Site de divulgação (página estática)
 packages/domain        Taxonomia, contratos (zod), filtro de candidatas, regras de composição
 packages/ai            Prompts, esquemas de saída, provedores (Claude e fake) e validação dos looks
 packages/design-tokens Tokens do handoff prontos para o React Native
@@ -151,13 +151,15 @@ Para publicar: `supabase db push` (tabelas `wishlist_items` e `store_searches`) 
 
 ### Site de divulgação
 
-`apps/site` é a página que apresenta o app e leva para as lojas: HTML, CSS e dois scripts pequenos, sem framework e sem build. Para ver:
+`apps/site` é a página que apresenta o app e leva para as lojas: HTML, CSS e três scripts pequenos, sem framework. Para ver:
 
 ```bash
 pnpm --filter @vesto/site dev   # http://127.0.0.1:4321
 ```
 
-Para publicar, basta servir a pasta `apps/site` em qualquer hospedagem de arquivos estáticos (Vercel, Netlify, Cloudflare Pages, GitHub Pages), sem comando de build.
+**Publicar na Vercel:** importe o repositório e defina **Root Directory** como `apps/site`; o resto vem de `apps/site/vercel.json`. O build (`build.mjs`, sem dependências) copia o site para `public/`, completa o endereço canônico e a imagem de compartilhamento com o domínio do projeto e, em produção, para se ainda houver `{{CAMPO}}` sem preencher. Em prévias, só avisa.
+
+O `vercel.json` também define a política de segurança de conteúdo (CSP): ao usar um serviço externo novo no site, inclua o endereço dele ali, ou o navegador bloqueia.
 
 O layout veio do design e está em estilos inline no `index.html`; `css/estilo.css` guarda os estilos globais e as animações. Em relação ao design, a implementação acrescenta: prints em WebP com PNG de reserva, carregamento adiado das imagens abaixo da primeira tela, o efeito de revelar ao rolar também no Safari e no Firefox (`js/revela.js`), foco visível no teclado e rolagem suave até as âncoras.
 
@@ -165,7 +167,7 @@ A seção "Recursos" tem um índice com as seis funções e um bloco para cada u
 
 **Lista de espera:** o formulário (`js/lista.js`) chama a função `join_waitlist` do Supabase com a chave pública. A tabela `waitlist` não é legível pela API; veja os e-mails no painel. Precisa da migration `20261217000000_waitlist.sql` na nuvem (`supabase db push`). Em `localhost`, o formulário usa o Supabase local.
 
-**Páginas de texto:** `privacidade.html`, `termos.html` e `contato.html`. O topo e o rodapé são cópias dos da página inicial: ao mudar um, mude nos quatro arquivos. A política descreve o que o código faz; ao coletar um dado novo ou trocar de fornecedor, atualize o texto e a data.
+**Páginas de texto:** `privacidade.html`, `termos.html` e `contato.html`. O topo e o rodapé são cópias dos da página inicial, também em `404.html`: ao mudar um, mude nos cinco arquivos. A política descreve o que o código faz; ao coletar um dado novo ou trocar de fornecedor, atualize o texto e a data.
 
 Antes de publicar ainda falta:
 

@@ -15,3 +15,6 @@ e2e/.maestro-output/
 
 # Builds do EAS
 *.ipa
+
+# Saída do build do site
+apps/site/public/

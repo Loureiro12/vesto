@@ -12,3 +12,9 @@ for t in dna criar-look desejo desejo-lojas guarda-roupa look provador-look-em-v
   cwebp -quiet -q 82 "../assets/telas/$t.png" -o "../assets/telas/$t.webp"
   echo "$t"
 done
+
+# Imagem que aparece ao compartilhar o link (1200×630).
+"$CHROME" --headless=new --hide-scrollbars --user-data-dir="$PERFIL" --allow-file-access-from-files \
+  --window-size=1200,630 --virtual-time-budget=5000 \
+  --screenshot="$PWD/../assets/img/compartilhar.png" "file://$PWD/compartilhar.html" 2>/dev/null
+echo "compartilhar"
