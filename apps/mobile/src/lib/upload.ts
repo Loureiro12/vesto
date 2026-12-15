@@ -1,7 +1,7 @@
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { WARDROBE_BUCKET, originalPath } from "@vesto/domain";
-import { classify, itemLimitMessage, keys } from "./api";
+import { ApiError, classify, itemLimitMessage, keys } from "./api";
 import { queryClient } from "./query";
 import { ensureSession, supabase } from "./supabase";
 
@@ -24,6 +24,12 @@ async function markFailed(itemId: string, reason: string): Promise<void> {
   await supabase.from("wardrobe_items").update({ status: "FAILED", failure_reason: reason }).eq("id", itemId);
 }
 
+/** Recusas com motivo próprio (limite do mês) aparecem como são, e não como falha genérica. */
+function failureMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === "CLASSIFICATION_LIMIT_REACHED") return error.message;
+  return "Não conseguimos processar a foto agora. Tente de novo.";
+}
+
 async function process(itemId: string, userId: string, photo: PickedPhoto): Promise<void> {
   try {
     const path = originalPath(userId, itemId);
@@ -43,12 +49,12 @@ async function process(itemId: string, userId: string, photo: PickedPhoto): Prom
   }
   try {
     await classify(itemId);
-  } catch {
+  } catch (error) {
     // A função grava FAILED quando a falha acontece nela. Se a chamada nem
-    // chegou lá, a peça ficaria presa em QUEUED.
+    // chegou lá, ou foi recusada antes de começar, a peça ficaria presa em QUEUED.
     const { data } = await supabase.from("wardrobe_items").select("status").eq("id", itemId).maybeSingle();
     if (data?.status === "QUEUED" || data?.status === "PROCESSING") {
-      await markFailed(itemId, "Não conseguimos processar a foto agora. Tente de novo.");
+      await markFailed(itemId, failureMessage(error));
     }
   }
 }

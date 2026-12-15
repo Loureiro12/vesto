@@ -360,7 +360,12 @@ export const LIMITS = {
    * wardrobe_items_limit, como explica a migration que o removeu.
    */
   items: null as number | null,
-  classificationsPerMonth: 60,
+  /**
+   * Máximo de fotos classificadas por usuário no mês (tentar de novo também
+   * conta). null = sem limite (suspenso por enquanto; o beta previa 60). Cada
+   * classificação custa uma chamada ao Claude e uma ao gerador de imagens.
+   */
+  classificationsPerMonth: null as number | null,
   generationsPerMonth: 30,
   activationItems: 8,
   maxAccessoriesPerLook: 3,

@@ -96,13 +96,16 @@ serve(async (req) => {
   }
   if (!row.original_path) throw new HttpError(422, "ITEM_WITHOUT_PHOTO", "A peça não tem foto enviada.");
 
-  const { count, error: countError } = await supabase
-    .from("wardrobe_items")
-    .select("id", { count: "exact", head: true })
-    .gte("classified_at", monthStart());
-  if (countError) throw countError;
-  if ((count ?? 0) >= LIMITS.classificationsPerMonth) {
-    return errorResponse(429, "CLASSIFICATION_LIMIT_REACHED", "Você atingiu o limite de classificações deste mês.");
+  const monthlyLimit: number | null = LIMITS.classificationsPerMonth;
+  if (monthlyLimit !== null) {
+    const { count, error: countError } = await supabase
+      .from("wardrobe_items")
+      .select("id", { count: "exact", head: true })
+      .gte("classified_at", monthStart());
+    if (countError) throw countError;
+    if ((count ?? 0) >= monthlyLimit) {
+      return errorResponse(429, "CLASSIFICATION_LIMIT_REACHED", "Você atingiu o limite de classificações deste mês.");
+    }
   }
 
   const setStatus = async (patch: Record<string, unknown>) => {

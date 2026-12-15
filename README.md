@@ -198,7 +198,7 @@ Das 36 telas do handoff, 35 estão no app. A 27 (Histórico) foi substituída pe
 | 28, 29, 31, 32 Provador | Foto com autorização, verificação, prévia, prévia automática, medidas e "Apagar foto e todas as prévias" |
 | 33, 34 Referências de estilo | Até 12 imagens; a IA lê só as roupas e o app mostra o que elas têm em comum |
 
-Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage; limites de 20 categorias e 12 referências (triggers; o limite de 50 peças está suspenso por enquanto); 60 classificações, 30 gerações e 20 prévias por mês; composição do look; peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome limite. "Excluir conta e fotos" apaga o Storage e o usuário, e as tabelas saem em cascata.
+Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage; limites de 20 categorias e 12 referências (triggers; o limite de 50 peças está suspenso por enquanto); 30 gerações e 20 prévias por mês (o limite de 60 classificações por mês também está suspenso por enquanto); composição do look; peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome limite. "Excluir conta e fotos" apaga o Storage e o usuário, e as tabelas saem em cascata.
 
 O motor de looks usa o perfil do usuário: estilos atual e desejado do DNA, cores evitadas, restrições, dress code (em ocasiões de trabalho), características das referências e motivos de descartes dos últimos 60 dias.
 
