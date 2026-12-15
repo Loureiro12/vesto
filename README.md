@@ -163,10 +163,12 @@ O layout veio do design e está em estilos inline no `index.html`; `css/estilo.c
 
 A seção "Recursos" tem um índice com as seis funções e um bloco para cada uma; ao lançar ou mudar uma função, atualize o índice, o bloco e a faixa que corre no topo. As telas são ilustrações, não capturas: a maioria sai de `fonte-telas/telas.html` com `bash apps/site/fonte-telas/gerar.sh` (Chrome e `cwebp`), e essa pasta não vai para a Vercel (`.vercelignore`).
 
+**Lista de espera:** o formulário (`js/lista.js`) chama a função `join_waitlist` do Supabase com a chave pública. A tabela `waitlist` não é legível pela API; veja os e-mails no painel. Precisa da migration `20261217000000_waitlist.sql` na nuvem (`supabase db push`). Em `localhost`, o formulário usa o Supabase local.
+
 Antes de publicar ainda falta:
 
-- **Links das lojas:** os 4 botões marcados com `data-loja="pendente"` apontam para `#baixar`. Trocar pelos links reais e pelos selos oficiais da Apple e do Google.
-- **Android:** a página diz que o app existe para Android; hoje só há build de iOS.
+- **Lojas:** aparecem como "Em breve", sem link. No lançamento, trocar as listas `.em-breve` pelos selos oficiais com os links reais.
+- **Android:** a página promete o app para os dois sistemas; hoje só há build de iOS.
 - **Perguntas frequentes:** as respostas de "O Vestory é gratuito?" e "O que acontece com a minha foto?" descrevem o que o app faz hoje e precisam de validação (a segunda, jurídica).
 - **Rodapé:** Privacidade, Termos de uso e Contato apontam para `#topo`. A política de privacidade é exigida pelas lojas.
 - **Compartilhamento:** `og:image` (1200×630), `og:url`, link canônico e o Smart App Banner do iOS, marcados com `TODO` no `<head>`.
