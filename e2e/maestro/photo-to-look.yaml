@@ -180,7 +180,7 @@ appId: host.exp.Exponent
 
 # Tela 12: as seis peças estão no guarda-roupa.
 - extendedWaitUntil:
-    visible: "6 de 50 peças no beta"
+    visible: "6 peças"
     timeout: 30000
 - assertVisible:
     id: "item-LINEN_SHIRT"
@@ -340,7 +340,9 @@ appId: host.exp.Exponent
 - assertVisible:
     id: "profile-dna"
     text: "Old money"
-- assertVisible: "6 de 50"
+- assertVisible:
+    id: "profile-items"
+    text: "6"
 - assertVisible: "1 de 30"
 - assertVisible: "1 de 20"
 - takeScreenshot: 26-perfil

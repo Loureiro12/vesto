@@ -210,7 +210,7 @@ export async function createManualItem(): Promise<string> {
 }
 
 export function itemLimitMessage(message: string): string {
-  return message.includes("ITEM_LIMIT_REACHED") ? `O beta permite até ${LIMITS.items} peças.` : message;
+  return message.includes("ITEM_LIMIT_REACHED") ? "Você chegou ao limite de peças." : message;
 }
 
 /** Gerações bem-sucedidas no mês corrente (o limite é aplicado no backend). */

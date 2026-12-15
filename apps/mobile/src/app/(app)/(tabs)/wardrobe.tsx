@@ -35,10 +35,10 @@ export default function Wardrobe() {
   const inFlight = pending.filter((i) => i.status !== "REVIEW_REQUIRED" && i.status !== "FAILED").length;
   const shown = ready.filter((i) => filter === "ALL" || i.category === filter);
   const urls = useSignedUrls(ready.map(thumbnailOf));
-  const atLimit = all.length >= LIMITS.items;
+  const atLimit = LIMITS.items !== null && all.length >= LIMITS.items;
 
   const add = () => {
-    if (atLimit) Alert.alert("Limite de peças", `O beta permite até ${LIMITS.items} peças. Exclua uma para cadastrar outra.`);
+    if (atLimit) Alert.alert("Limite de peças", `Você chegou ao limite de ${LIMITS.items} peças. Exclua uma para cadastrar outra.`);
     else router.push("/capture");
   };
 
@@ -153,7 +153,9 @@ export default function Wardrobe() {
       footer={<Button testID="create-look" label="Criar look" onPress={() => router.push("/create-look")} />}
     >
       <Text testID="item-count" style={[typography.bodySm, { color: color.text.secondary, marginTop: -8 }]}>
-        {ready.length} de {LIMITS.items} peças no beta
+        {LIMITS.items === null
+          ? `${ready.length} ${ready.length === 1 ? "peça" : "peças"}`
+          : `${ready.length} de ${LIMITS.items} peças no beta`}
       </Text>
       <FlatList
         testID="wardrobe-list"

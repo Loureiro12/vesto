@@ -354,7 +354,12 @@ export const REQUIRED_SLOTS = ["TOP", "BOTTOM", "FOOTWEAR"] as const;
 export type RequiredSlot = (typeof REQUIRED_SLOTS)[number];
 
 export const LIMITS = {
-  items: 50,
+  /**
+   * Máximo de peças por usuário. null = sem limite (suspenso por enquanto; o
+   * beta previa 50). Para voltar, ponha o número aqui e recrie o gatilho
+   * wardrobe_items_limit, como explica a migration que o removeu.
+   */
+  items: null as number | null,
   classificationsPerMonth: 60,
   generationsPerMonth: 30,
   activationItems: 8,

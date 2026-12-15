@@ -21,7 +21,8 @@ export default function Capture() {
   const [error, setError] = useState<{ message: string; settings?: boolean } | null>(null);
   const [offline, setOffline] = useState(false);
   const count = items.data?.length ?? 0;
-  const remaining = Math.max(0, LIMITS.items - count);
+  // Sem limite de peças, sempre há espaço.
+  const remaining = LIMITS.items === null ? Infinity : Math.max(0, LIMITS.items - count);
 
   const run = async (kind: Exclude<Busy, null>, action: () => Promise<void>) => {
     setError(null);
@@ -88,7 +89,7 @@ export default function Capture() {
       onLeading={() => router.back()}
       trailing={
         <Text style={[typography.bodySm, { color: color.dark.textMuted }]}>
-          {count} de {LIMITS.items}
+          {LIMITS.items === null ? `${count} ${count === 1 ? "peça" : "peças"}` : `${count} de ${LIMITS.items}`}
         </Text>
       }
       scroll={false}
@@ -112,7 +113,7 @@ export default function Capture() {
         </View>
       </View>
       {remaining === 0 && (
-        <Text style={[typography.bodyMd, styles.message]}>O beta permite até {LIMITS.items} peças. Exclua uma para cadastrar outra.</Text>
+        <Text style={[typography.bodyMd, styles.message]}>Você chegou ao limite de {LIMITS.items} peças. Exclua uma para cadastrar outra.</Text>
       )}
       {error && (
         <View accessibilityRole="alert" style={{ gap: 4 }}>

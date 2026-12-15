@@ -90,7 +90,17 @@ export default function Profile() {
 
       <Card style={{ paddingVertical: 16, gap: 14 }}>
         <Text style={[typography.titleSection, { color: color.text.primary }]}>Uso no beta</Text>
-        <Usage label="Peças" used={itemCount} limit={LIMITS.items} />
+        {LIMITS.items === null ? (
+          // Sem limite de peças, só a contagem.
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <Text style={[typography.bodyMd, { color: color.text.primary }]}>Peças</Text>
+            <Text testID="profile-items" style={[typography.bodyMd, { color: color.text.primary, fontFamily: typography.titleSection.fontFamily }]}>
+              {itemCount}
+            </Text>
+          </View>
+        ) : (
+          <Usage label="Peças" used={itemCount} limit={LIMITS.items} />
+        )}
         <Usage label="Gerações neste mês" used={generations.data?.used ?? 0} limit={LIMITS.generationsPerMonth} />
         <Usage label="Prévias neste mês" used={previews.data?.used ?? 0} limit={LIMITS.previewsPerMonth} />
       </Card>
