@@ -85,6 +85,12 @@ appId: host.exp.Exponent
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 5-desejo
+- swipe:
+    start: "50%,70%"
+    end: "50%,35%"
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: 5b-parecer
 - tapOn:
     id: "nav-back"
 - tapOn:
@@ -108,6 +114,12 @@ appId: host.exp.Exponent
     id: "look-view-pieces"
 - waitForAnimationToEnd
 - takeScreenshot: 3-look
+- swipe:
+    start: "50%,75%"
+    end: "50%,35%"
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: 3b-look
 - tapOn:
     id: "nav-back"
 - tapOn:

@@ -51,7 +51,9 @@ node lojas/arte/gerar.mjs                                            # molduras 
 ```
 Entre um comando e outro, copie as capturas de `~/.maestro/tests/<data>/telas-lojas/takeScreenshot` para `lojas/capturas/ios` e `lojas/capturas/android`. No Android, rode antes `adb shell pm clear host.exp.exponent`.
 
-As roupas das capturas são desenhos da conta de demonstração. Com fotos reais de peças suas, as imagens vendem melhor.
+Os cartões sobre as fotos são recortes das capturas, com as posições em `arte/gerar.mjs`: se uma tela do app mudar, confira os recortes. Em `1-vista-melhor` e no banner, os cartões das peças são montados com as mesmas fotos da conta de demonstração.
+
+As fotos são do Unsplash, com licença de uso comercial: [roupas](../e2e/demo/fotos/CREDITOS.md) e [fundos](arte/fotos/CREDITOS.md).
 
 ## Depois da aprovação
 
