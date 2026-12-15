@@ -115,7 +115,11 @@ export function useSignedUrls(paths: (string | null | undefined)[], version = ""
     },
   });
   const key = wanted.join("|");
-  // Recalcula quando a lista muda ou quando uma busca termina.
+  const missingKey = missing.join("|");
+  // Recalcula quando a lista muda ou quando chegam (ou vencem) endereços. Depende
+  // do que ainda falta, e não do horário da busca: assim que os endereços chegam,
+  // `missing` esvazia, a consulta troca de chave e o horário dela volta a zero,
+  // o que deixava a lista sem atualizar e as fotos carregando para sempre.
   return useMemo(() => {
     const urls: Record<string, string> = {};
     for (const path of wanted) {
@@ -124,7 +128,7 @@ export function useSignedUrls(paths: (string | null | undefined)[], version = ""
     }
     return urls;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version, query.dataUpdatedAt]);
+  }, [key, version, missingKey, query.dataUpdatedAt]);
 }
 
 export async function classify(itemId: string): Promise<void> {
