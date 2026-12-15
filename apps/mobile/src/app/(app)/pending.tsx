@@ -1,8 +1,8 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { thumbnailOf, type WardrobeItemRow } from "@vesto/domain";
-import { useDeleteItem, useItems, useSignedUrls } from "@/lib/api";
+import { ApiError, useDeleteItem, useItems, useRetryItem, useSignedUrls } from "@/lib/api";
 import { Button, Photo, Screen } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -27,8 +27,28 @@ export default function Pending() {
     else if (hadPending.current && items.isSuccess) router.replace("/wardrobe");
   }, [pending.length, items.isSuccess]);
 
+  const retryItem = useRetryItem();
+  const busy = deleteItem.isPending || retryItem.isPending;
+
+  // Refaz o processamento com a foto já enviada. Se a nova tentativa falhar no
+  // servidor, o cartão volta a mostrar o motivo; aqui só avisamos o que o
+  // cartão não mostra (sem rede, limite do mês).
+  const retry = (item: WardrobeItemRow) =>
+    retryItem.mutate(item, {
+      onError: (error) => {
+        if (error instanceof ApiError) Alert.alert("Não deu para tentar de novo", error.message);
+      },
+    });
+
+  // Só quando a foto nem chegou a ser enviada: não há o que reprocessar.
   const retake = (item: WardrobeItemRow) =>
     deleteItem.mutate(item, { onSuccess: () => router.replace("/capture") });
+
+  const discard = (item: WardrobeItemRow) =>
+    Alert.alert("Excluir esta foto?", "A peça não será cadastrada.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Excluir", style: "destructive", onPress: () => deleteItem.mutate(item) },
+    ]);
 
   return (
     <Screen
@@ -69,15 +89,35 @@ export default function Pending() {
         }
         if (item.status === "FAILED") {
           return (
-            <View key={item.id} testID="pending-failed" style={[styles.line, styles.failed]}>
-              {thumb}
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[typography.titleSection, { color: color.feedback.error }]}>Não conseguimos processar</Text>
-                <Text style={[typography.bodySm, { color: color.text.secondary }]}>{item.failure_reason}</Text>
-                <View style={{ flexDirection: "row", gap: 20 }}>
-                  <Button variant="text" label="Tentar de novo" onPress={() => retake(item)} />
-                  <Button variant="text" label="Preencher à mão" onPress={() => router.push(`/review/${item.id}`)} />
+            <View key={item.id} testID="pending-failed" style={styles.failed}>
+              <View style={styles.failedHeader}>
+                {thumb}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[typography.titleSection, { color: color.feedback.error }]}>Não conseguimos processar</Text>
+                  {item.failure_reason ? (
+                    <Text style={[typography.bodySm, { color: color.text.secondary }]}>{item.failure_reason}</Text>
+                  ) : null}
                 </View>
+                <Pressable
+                  testID="pending-discard"
+                  accessibilityRole="button"
+                  accessibilityLabel="Excluir esta foto"
+                  disabled={busy}
+                  hitSlop={8}
+                  onPress={() => discard(item)}
+                  style={({ pressed }) => [styles.discard, (pressed || busy) && { opacity: 0.45 }]}
+                >
+                  <Text style={styles.discardMark}>×</Text>
+                </Pressable>
+              </View>
+              {/* As ações ficam na largura toda do cartão, abaixo do texto, e quebram de linha se não couberem. */}
+              <View style={styles.failedActions}>
+                {item.original_path ? (
+                  <Button variant="text" testID="pending-retry" label="Tentar de novo" style={styles.action} disabled={busy} onPress={() => retry(item)} />
+                ) : (
+                  <Button variant="text" testID="pending-retake" label="Enviar outra foto" style={styles.action} disabled={busy} onPress={() => retake(item)} />
+                )}
+                <Button variant="text" label="Preencher à mão" style={styles.action} disabled={busy} onPress={() => router.push(`/review/${item.id}`)} />
               </View>
             </View>
           );
@@ -101,6 +141,11 @@ export default function Pending() {
 const styles = StyleSheet.create({
   line: { minHeight: 80, flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface },
   review: { backgroundColor: color.feedback.warningBg, borderColor: color.feedback.warningBg },
-  failed: { borderColor: color.feedback.error, alignItems: "flex-start" },
+  failed: { gap: 4, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: color.feedback.error, backgroundColor: color.background.surface },
+  failedHeader: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
+  failedActions: { flexDirection: "row", flexWrap: "wrap", columnGap: 24, rowGap: 0 },
+  discard: { width: 32, height: 32, marginTop: -4, marginRight: -4, alignItems: "center", justifyContent: "center" },
+  discardMark: { fontSize: 24, lineHeight: 26, color: color.text.secondary },
+  action: { paddingHorizontal: 0 },
   thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default },
 });

@@ -186,6 +186,38 @@ export function useDeleteItem() {
 }
 
 /**
+ * "Tentar de novo" de uma peça que falhou: refaz a chamada de processamento
+ * com a foto que já foi enviada, sem pedir outra. Só serve para peças que têm
+ * `original_path`; se o envio da foto é que falhou, não há o que reprocessar.
+ */
+export function useRetryItem() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (item: Pick<WardrobeItemRow, "id">) => {
+      // Mostra "Processando" na hora; a função grava o estado real em seguida.
+      client.setQueryData<WardrobeItemRow[]>(keys.items, (rows) =>
+        rows?.map((row) => (row.id === item.id ? { ...row, status: "PROCESSING", failure_reason: null } : row)),
+      );
+      try {
+        await classify(item.id);
+      } catch (error) {
+        // A função grava FAILED quando a falha acontece nela. Se a chamada nem
+        // chegou lá (sem rede), a peça não pode ficar presa em andamento.
+        const { data } = await supabase.from("wardrobe_items").select("status").eq("id", item.id).maybeSingle();
+        if (data?.status === "QUEUED" || data?.status === "PROCESSING") {
+          await supabase
+            .from("wardrobe_items")
+            .update({ status: "FAILED", failure_reason: "Não conseguimos processar a foto agora. Tente de novo." })
+            .eq("id", item.id);
+        }
+        throw error;
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.items }),
+  });
+}
+
+/**
  * "Usar a foto original": descarta a imagem preparada quando ela não ficou
  * fiel à peça. A original nunca é apagada pela preparação.
  */
