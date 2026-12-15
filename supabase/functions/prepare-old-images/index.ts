@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createImageProvider } from "@vesto/ai";
 import { listPending, prepareOne } from "../_shared/backfill-images.ts";
@@ -28,28 +28,26 @@ const BodySchema = z.object({
 /** Para de pegar peça nova perto do limite de tempo da função. */
 const TIME_BUDGET_MS = 100_000;
 
-function sameKey(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  if (x.length !== y.length) return false;
-  let diff = 0;
-  for (let i = 0; i < x.length; i += 1) diff |= x[i]! ^ y[i]!;
-  return diff === 0;
-}
-
-/** Só quem apresenta a chave service_role do projeto passa. */
-function requireServiceRole(req: Request): void {
-  const expected = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const presented = [req.headers.get("Authorization")?.replace(/^Bearer\s+/i, ""), req.headers.get("apikey")].filter(
-    (key): key is string => Boolean(key),
-  );
-  if (!expected || !presented.some((key) => sameKey(key, expected))) {
-    throw new HttpError(403, "FORBIDDEN", "Esta função só aceita a chave service_role do projeto.");
-  }
+/**
+ * Só passa quem apresenta uma chave de administração do projeto. Em vez de
+ * comparar com a variável de ambiente (que nem sempre guarda a mesma chave que
+ * o painel mostra), a função usa a chave apresentada numa consulta que só a
+ * administração pode fazer: se o Auth aceitar, a chave é válida.
+ */
+async function requireAdmin(req: Request): Promise<SupabaseClient> {
+  const presented = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || req.headers.get("apikey");
+  const forbidden = new HttpError(403, "FORBIDDEN", "Esta função só aceita a chave service_role do projeto.");
+  if (!presented) throw forbidden;
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, presented, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1 });
+  if (error) throw forbidden;
+  return admin;
 }
 
 serve(async (req) => {
-  requireServiceRole(req);
+  const admin = await requireAdmin(req);
   // Corpo vazio vale como {}: a chamada mais simples só consulta.
   const raw = (await req.text()).trim();
   let parsed: unknown = {};
@@ -67,9 +65,6 @@ serve(async (req) => {
   }
   const { apply, limit, before, userId, skip } = body.data;
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
   const filter = { before, userId };
   const pending = await listPending(admin, filter, { from: skip, to: skip + limit - 1 });
 
