@@ -179,6 +179,15 @@ describe("da revisão ao look", () => {
     expect(dirty.body.error.code).toBe("REQUIRED_ITEM_UNAVAILABLE");
   });
 
+  it("aceita ocasião escrita e tipo de look, e grava os dois no pedido", async () => {
+    const asked = { occasion: "OTHER" as const, occasionText: "vou para a igreja, mas quero um look mais street", style: "STREETWEAR" as const };
+    const { status, body } = await user.generate<GenerateLooksResponse>({ ...DINNER, ...asked });
+    expect(status, JSON.stringify(body)).toBe(200);
+    expect(body.outfits.length).toBeGreaterThanOrEqual(1);
+    const { data } = await user.supabase.from("look_generations").select("request").eq("id", body.generationId).single();
+    expect(data!.request).toMatchObject(asked);
+  });
+
   it("valida o corpo da requisição", async () => {
     const { status, body } = await user.generate<ApiError>({ occasion: "BALADA", climate: "MILD", period: "NIGHT" });
     expect(status).toBe(400);

@@ -279,6 +279,44 @@ appId: host.exp.Exponent
     id: "nav-back"
 - assertVisible: "6 peças"
 
+# Tela 19: ocasião escrita pelo usuário e tipo de look.
+- tapOn:
+    id: "create-look"
+- tapOn:
+    id: "occasion-OTHER"
+- assertVisible:
+    id: "generate-looks"
+    enabled: false
+- tapOn:
+    id: "occasion-text"
+- inputText: "vou para a igreja, mas quero um look mais street"
+- takeScreenshot: 44a-ocasiao-escrita
+- assertVisible:
+    id: "generate-looks"
+    enabled: true
+- pressKey: Enter
+- scrollUntilVisible:
+    element:
+      id: "style-STREETWEAR"
+    centerElement: true
+- tapOn:
+    id: "style-STREETWEAR"
+- assertVisible:
+    id: "style-description"
+- takeScreenshot: 44-tipo-de-look
+- tapOn:
+    id: "generate-looks"
+- extendedWaitUntil:
+    visible:
+      id: "look-name"
+    timeout: 120000
+- scrollUntilVisible:
+    element:
+      text: "Seu pedido: .*igreja.*Streetwear"
+- takeScreenshot: 45-look-ocasiao-escrita
+- tapOn:
+    id: "nav-back"
+
 # Telas 19 e 20: gera o look para um jantar.
 - tapOn:
     id: "create-look"
@@ -435,7 +473,7 @@ appId: host.exp.Exponent
 - assertVisible:
     id: "profile-items"
     text: "6"
-- assertVisible: "1 de 30"
+- assertVisible: "2 de 30"
 - assertVisible: "1 de 20"
 - takeScreenshot: 26-perfil
 

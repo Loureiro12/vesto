@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { CLIMATE_LABELS, LIMITS, OCCASION_LABELS, STYLE_LABELS, greetingName, nextStep, thumbnailOf, type NextStep } from "@vesto/domain";
+import { CLIMATE_LABELS, LIMITS, occasionTitle, STYLE_LABELS, greetingName, nextStep, thumbnailOf, type NextStep } from "@vesto/domain";
 import { useItems, useLooks, useSignedUrls } from "@/lib/api";
 import { consumeLanding } from "@/lib/landing";
 import { useSession } from "@/lib/session";
@@ -237,7 +237,7 @@ export default function Home() {
               </Text>
               <Text numberOfLines={2} style={[typography.bodySm, { color: color.text.secondary }]}>
                 {wornLabel(look.worn_at!)}
-                {look.look_generations ? ` · ${OCCASION_LABELS[look.look_generations.request.occasion]}` : ""}
+                {look.look_generations ? ` · ${occasionTitle(look.look_generations.request)}` : ""}
               </Text>
             </Pressable>
           ))}

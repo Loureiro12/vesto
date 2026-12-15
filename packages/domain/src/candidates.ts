@@ -1,8 +1,7 @@
-import type { GenerateLooksRequest, MissingCategory, WardrobeItem } from "./contracts.ts";
+import { formalityRange, type GenerateLooksRequest, type MissingCategory, type WardrobeItem } from "./contracts.ts";
 import {
   CATEGORY_LABELS,
   CLIMATE_LABELS,
-  OCCASION_FORMALITY,
   OCCASION_LABELS,
   REQUIRED_SLOTS,
   type RequiredSlot,
@@ -31,7 +30,7 @@ function exclusionReason(item: WardrobeItem, request: GenerateLooksRequest): Exc
   if (item.availability !== "AVAILABLE") return "UNAVAILABLE";
   // Conjuntos têm componentes vinculados e ainda não têm regra de composição.
   if (item.category === "FULL_BODY") return "FULL_BODY";
-  const [min, max] = OCCASION_FORMALITY[request.occasion];
+  const [min, max] = formalityRange(request);
   if (item.formalityMax < min || item.formalityMin > max) return "OCCASION";
   // Acessórios não dependem de clima.
   if (item.category !== "ACCESSORY" && !item.climates.includes(request.climate)) return "CLIMATE";

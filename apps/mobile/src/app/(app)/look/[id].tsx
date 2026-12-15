@@ -6,7 +6,8 @@ import {
   CLIMATE_LABELS,
   DISMISS_REASONS,
   DISMISS_REASON_LABELS,
-  OCCASION_LABELS,
+  STYLE_LABELS,
+  occasionTitle,
   OUTFIT_TYPES,
   OUTFIT_TYPE_LABELS,
   cutoutOf,
@@ -68,7 +69,7 @@ export default function Look() {
   const { request } = data;
   // Com clima automático o pedido leva a temperatura; sem ele, só a faixa.
   const weather = request.temperatureC === undefined ? CLIMATE_LABELS[request.climate] : `${Math.round(request.temperatureC)}°`;
-  const context = `${OCCASION_LABELS[request.occasion]} · ${PERIOD_LABELS[request.period]} · ${weather}`;
+  const context = `${occasionTitle(request, 18)} · ${PERIOD_LABELS[request.period]} · ${weather}`;
   return data.looks.length === 0 ? <Missing data={data} context={context} /> : <Outfits data={data} context={context} initialLook={look} initialView={view === "tryon" ? "tryon" : "pieces"} autogen={autogen === "1"} />;
 }
 
@@ -196,6 +197,11 @@ function Outfits({
           <Text style={[typography.bodySm, { color: color.text.secondary }]}>Salvo em Looks</Text>
         </View>
       </View>
+      {(data.request.occasionText || data.request.style) && (
+        <Text testID="look-request" style={[typography.bodySm, { color: color.text.secondary }]}>
+          Seu pedido: {[data.request.occasionText && `“${data.request.occasionText}”`, data.request.style && STYLE_LABELS[data.request.style]].filter(Boolean).join(" · ")}
+        </Text>
+      )}
       <Text testID="look-explanation" style={[typography.bodyLg, { color: color.text.tertiary }]}>
         {look.explanation}
       </Text>

@@ -213,7 +213,7 @@ Das 36 telas do handoff, 35 estão no app. A 27 (Histórico) foi substituída pe
 
 Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage; limites de 20 categorias e 12 referências (triggers; o limite de 50 peças está suspenso por enquanto); 30 gerações e 20 prévias por mês (o limite de 60 classificações por mês também está suspenso por enquanto); composição do look; peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome limite. "Excluir conta e fotos" apaga o Storage e o usuário, e as tabelas saem em cascata.
 
-O motor de looks usa o perfil do usuário: estilos atual e desejado do DNA, cores evitadas, restrições, dress code (em ocasiões de trabalho), características das referências e motivos de descartes dos últimos 60 dias.
+O motor de looks usa o perfil do usuário: estilos atual e desejado do DNA, cores evitadas, restrições, dress code (em ocasiões de trabalho), características das referências e motivos de descartes dos últimos 60 dias. No pedido, o usuário também pode escolher o tipo de look (`style`), que substitui o modo naquela geração, e escrever a ocasião com as próprias palavras (`occasion: "OTHER"` com `occasionText`).
 
 ## Decisões tomadas onde o handoff deixava em aberto
 
@@ -226,7 +226,7 @@ Todas estão marcadas no código como heurística e precisam de validação.
 - **Referências de estilo:** não alteram o DNA gravado nem a tela de Evolução. Na geração de looks entram com peso próprio: separadas em "estilo que quer ter" e "estilo que já usa" (cada modo de look segue um grupo), com as características mais repetidas, os estilos que reforçam e o que o usuário marcou que gosta nelas. Também puxam a direção de estilo do pedido, 10% por referência até 40%.
 - **Limites:** 20 prévias por mês, 20 categorias, 12 referências, 30 peças na lista de desejos e 15 buscas em lojas por mês.
 - **Lista de desejos:** a regra de "combina" (`pairsWith`: ocasião e clima em comum, no máximo uma peça estampada, no máximo uma cor fora dos neutros) e a nota geral (metade estilo, metade versatilidade, com ajustes por repetição, lacuna e cor evitada) estão em `packages/domain/src/wishlist.ts`.
-- **Faixa de formalidade por ocasião:** em `packages/domain/src/taxonomy.ts`.
+- **Faixa de formalidade por ocasião:** em `packages/domain/src/taxonomy.ts`. O tipo de look alarga a faixa em um nível (`STYLE_FORMALITY_SLACK`): para baixo nos casuais, para cima nos sociais. Ocasião escrita pelo usuário não filtra por formalidade; quem julga é o Claude.
 - **Faixas de temperatura:** abaixo de 16 °C é frio, de 26 °C em diante é quente e o intervalo é ameno (`climateFromTemperature`).
 - **Próximo passo do Início:** sugere a peça disponível mais alinhada ao estilo desejado que ainda não entrou em nenhum look usado; nunca sugere compra (`nextStep` em `packages/domain/src/style-gap.ts`).
 

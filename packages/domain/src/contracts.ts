@@ -10,11 +10,14 @@ import {
   LOOK_MODES,
   MATERIALS,
   OCCASIONS,
+  OCCASION_FORMALITY,
+  OCCASION_LABELS,
   OUTFIT_TYPES,
   PATTERNS,
   PERIODS,
   SLOTS,
   STYLES,
+  STYLE_FORMALITY_SLACK,
   SUBCATEGORIES,
   categoryOf,
 } from "./taxonomy.ts";
@@ -90,6 +93,10 @@ export const DEFAULT_STYLE_PROFILE: StyleProfile = {
 
 export const GenerateLooksRequestSchema = z.object({
   occasion: z.enum(OCCASIONS),
+  /** Ocasião escrita pelo usuário, com occasion OTHER: "vou para a igreja, mas quero algo mais street". */
+  occasionText: z.string().trim().max(LIMITS.occasionTextMaxLength).optional(),
+  /** Tipo de look pedido desta vez. Sem ele, a direção vem do perfil e do modo. */
+  style: z.enum(STYLES).optional(),
   mode: z.enum(LOOK_MODES).default("TRANSITION"),
   climate: z.enum(CLIMATES),
   temperatureC: z.number().min(-30).max(55).optional(),
@@ -100,6 +107,20 @@ export const GenerateLooksRequestSchema = z.object({
 });
 export type GenerateLooksRequest = z.infer<typeof GenerateLooksRequestSchema>;
 export type GenerateLooksInput = z.input<typeof GenerateLooksRequestSchema>;
+
+/** Faixa de formalidade do pedido: a da ocasião, alargada pelo tipo de look. */
+export function formalityRange(request: Pick<GenerateLooksRequest, "occasion" | "style">): [min: number, max: number] {
+  const [min, max] = OCCASION_FORMALITY[request.occasion];
+  const [down, up] = request.style ? STYLE_FORMALITY_SLACK[request.style] : [0, 0];
+  return [Math.max(1, min - down), Math.min(5, max + up)];
+}
+
+/** Nome da ocasião para exibir: o texto do usuário, encurtado, ou o rótulo. */
+export function occasionTitle(request: Pick<GenerateLooksRequest, "occasion" | "occasionText">, maxLength = 28): string {
+  const text = request.occasionText?.trim();
+  if (!text) return OCCASION_LABELS[request.occasion];
+  return text.length <= maxLength ? text : `${text.slice(0, maxLength - 1).trimEnd()}…`;
+}
 
 export const OutfitItemSchema = z.object({
   itemId: z.string(),

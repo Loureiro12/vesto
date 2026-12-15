@@ -11,15 +11,21 @@ import {
   OCCASION_LABELS,
   PERIODS,
   PERIOD_LABELS,
+  STYLES,
+  STYLE_DESCRIPTIONS,
+  STYLE_LABELS,
+  occasionTitle,
   type Climate,
   type LookMode,
   type Occasion,
   type Period,
+  type Style,
 } from "@vesto/domain";
 import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItems, useTryonProfile } from "@/lib/api";
 import { useWeather } from "@/lib/weather";
 import { OfflineScreen } from "@/ui/offline";
 import { Button, Card, Centered, Chip, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
+import { TextField } from "@/ui/forms";
 import { TourHint } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -32,6 +38,12 @@ export default function CreateLook() {
   const generate = useGenerateLooks();
 
   const [occasion, setOccasion] = useState<Occasion | null>(null);
+  // Só vale com "Outra"; fica guardado se o usuário passar por outro chip.
+  const [occasionText, setOccasionText] = useState("");
+  const customOccasion = occasion === "OTHER" ? occasionText.trim() : "";
+  const ready = occasion !== null && (occasion !== "OTHER" || customOccasion.length > 0);
+  // null: segue o estilo do perfil, com o modo escolhido.
+  const [style, setStyle] = useState<Style | null>(null);
   const params = useLocalSearchParams<{ mode?: string; requiredItemId?: string }>();
   const tryon = useTryonProfile();
   const [mode, setMode] = useState<LookMode>(LOOK_MODES.find((m) => m === params.mode) ?? "TRANSITION");
@@ -57,9 +69,19 @@ export default function CreateLook() {
   const remaining = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : null;
 
   const submit = () => {
-    if (!occasion) return;
+    if (!occasion || !ready) return;
     generate.mutate(
-      { occasion, mode, climate, temperatureC, period, requiredItemId: required?.id, note: note.trim() || undefined },
+      {
+        occasion,
+        occasionText: customOccasion || undefined,
+        style: style ?? undefined,
+        mode,
+        climate,
+        temperatureC,
+        period,
+        requiredItemId: required?.id,
+        note: note.trim() || undefined,
+      },
       {
         onSuccess: (response) => {
           const first = response.outfits[0];
@@ -86,7 +108,7 @@ export default function CreateLook() {
           <ActivityIndicator size="large" color={color.brand.primary} />
           <Text testID="generating" style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Montando seus looks</Text>
           <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>
-            {occasion ? OCCASION_LABELS[occasion] : ""} · {PERIOD_LABELS[period]} · {temperatureC === undefined ? CLIMATE_LABELS[climate] : `${temperatureC}°`}
+            {occasion ? occasionTitle({ occasion, occasionText: customOccasion }, 60) : ""}{style ? ` · ${STYLE_LABELS[style]}` : ""} · {PERIOD_LABELS[period]} · {temperatureC === undefined ? CLIMATE_LABELS[climate] : `${temperatureC}°`}
             {"\n"}Só com as peças do seu guarda-roupa. Leva alguns segundos.
           </Text>
         </Centered>
@@ -110,7 +132,7 @@ export default function CreateLook() {
             testID="generate-looks"
             label={generate.isError ? "Tentar de novo" : "Gerar looks"}
             onPress={submit}
-            disabled={!occasion || remaining === 0}
+            disabled={!ready || remaining === 0}
           />
           <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
             {remaining === null
@@ -121,7 +143,7 @@ export default function CreateLook() {
       }
     >
       <TourHint>
-        Escolha a ocasião e confira clima e período. O app devolve até três looks com as suas peças; o modo define se ele fica no seu estilo atual ou puxa para o desejado.
+        Escolha a ocasião, ou toque em “Outra” e escreva a sua, e confira clima e período. O app devolve até três looks com as suas peças, no seu estilo ou no tipo de look que você escolher.
       </TourHint>
       <Text style={[typography.titleSection, styles.label]}>Qual é a ocasião?</Text>
       <View style={styles.grid}>
@@ -132,8 +154,35 @@ export default function CreateLook() {
         ))}
       </View>
 
-      <Text style={[typography.titleSection, styles.label]}>Como você quer se vestir?</Text>
-      <Segmented value={mode} onChange={setMode} options={LOOK_MODES.map((value) => ({ value, label: LOOK_MODE_LABELS[value] }))} />
+      {occasion === "OTHER" && (
+        <TextField
+          testID="occasion-text"
+          label="Conte a ocasião"
+          value={occasionText}
+          onChangeText={setOccasionText}
+          placeholder="Ex.: vou para a igreja, mas quero algo mais street"
+          maxLength={LIMITS.occasionTextMaxLength}
+          autoFocus={occasionText === ""}
+          multiline
+          submitBehavior="blurAndSubmit"
+          returnKeyType="done"
+        />
+      )}
+
+      <Text style={[typography.titleSection, styles.label]}>Que tipo de look você quer?</Text>
+      <View style={styles.styles}>
+        <Chip testID="style-PROFILE" label="Meu estilo" selected={style === null} onPress={() => setStyle(null)} />
+        {STYLES.map((value) => (
+          <Chip key={value} testID={`style-${value}`} label={STYLE_LABELS[value]} selected={style === value} onPress={() => setStyle(value)} />
+        ))}
+      </View>
+      {style ? (
+        <Text testID="style-description" style={[typography.bodySm, { color: color.text.secondary }]}>
+          {STYLE_DESCRIPTIONS[style]}
+        </Text>
+      ) : (
+        <Segmented testID="mode" value={mode} onChange={setMode} options={LOOK_MODES.map((value) => ({ value, label: LOOK_MODE_LABELS[value] }))} />
+      )}
 
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: -4 }}>
         <Text style={[typography.titleSection, styles.label, { marginBottom: 0 }]}>Clima</Text>
@@ -197,6 +246,7 @@ const styles = StyleSheet.create({
   label: { color: color.text.primary, fontSize: 15, marginBottom: -4 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4, rowGap: 8 },
   cell: { width: "33.33%", paddingHorizontal: 4 },
+  styles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   switchRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
   input: { minHeight: 52, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface, paddingHorizontal: 14, color: color.text.primary },
 });

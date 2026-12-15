@@ -322,6 +322,23 @@ export const OCCASION_FORMALITY: Record<Occasion, readonly [number, number]> = {
   OTHER: [1, 5],
 };
 
+/**
+ * Quanto o tipo de look escolhido alarga a faixa da ocasião, em níveis para
+ * baixo e para cima. Sem isto, "casamento com pegada street" nunca receberia um
+ * tênis: a peça sairia antes de chegar ao stylist. HEURÍSTICA DA POC.
+ */
+export const STYLE_FORMALITY_SLACK: Record<Style, readonly [down: number, up: number]> = {
+  CASUAL: [1, 0],
+  SMART_CASUAL: [0, 0],
+  STREETWEAR: [1, 0],
+  MINIMALIST: [0, 0],
+  OLD_MONEY: [0, 1],
+  CLASSIC_FORMAL: [0, 1],
+  SPORTY: [1, 0],
+  CONTEMPORARY: [0, 0],
+  WORKWEAR: [1, 0],
+};
+
 export const LOOK_MODES = ["CURRENT", "TRANSITION", "IDEAL"] as const;
 export type LookMode = (typeof LOOK_MODES)[number];
 export const LOOK_MODE_LABELS: Record<LookMode, string> = {
@@ -371,6 +388,7 @@ export const LIMITS = {
   maxAccessoriesPerLook: 3,
   maxOutfitsPerGeneration: 3,
   noteMaxLength: 280,
+  occasionTextMaxLength: 160,
   /** HEURÍSTICA DA POC: o handoff deixa o limite de prévias do provador a definir. */
   previewsPerMonth: 20,
 } as const;

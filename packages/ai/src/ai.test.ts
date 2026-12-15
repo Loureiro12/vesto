@@ -188,6 +188,23 @@ describe("prompt de looks", () => {
   });
 });
 
+describe("tipo de look e ocasião escrita no prompt", () => {
+  it("o tipo pedido entra no lugar do modo e o texto da ocasião vai isolado", () => {
+    const occasionText = "vou para a igreja, mas quero um look mais street";
+    const text = buildLooksUserMessage({ request: request({ occasion: "OTHER", occasionText, style: "STREETWEAR" }), candidates: [] });
+    expect(text).toContain("- Tipo de look pedido: STREETWEAR (Streetwear)");
+    expect(text).not.toContain("- Modo:");
+    expect(text).toContain(`<ocasiao_do_usuario>\n${occasionText}\n</ocasiao_do_usuario>`);
+  });
+
+  it("sem tipo pedido, vale o modo", () => {
+    const text = buildLooksUserMessage({ request: request(), candidates: [] });
+    expect(text).toContain("- Modo: TRANSITION");
+    expect(text).not.toContain("Tipo de look pedido");
+    expect(text).not.toContain("ocasiao_do_usuario");
+  });
+});
+
 describe("preferências no prompt de looks", () => {
   it("leva cores evitadas, restrições, referências e descartes", async () => {
     const items = await wardrobe(["camisa-linho.jpg", "chino.jpg"]);

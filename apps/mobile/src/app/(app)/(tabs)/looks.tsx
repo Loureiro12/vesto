@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { OCCASION_LABELS, thumbnailOf } from "@vesto/domain";
+import { occasionTitle, thumbnailOf } from "@vesto/domain";
 import { useCategories, useItems, useLooks, useRestoreLook, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
 import { Tag } from "@/ui/forms";
 import { Button, Centered, Chip, Photo, Screen, Segmented } from "@/ui/kit";
@@ -109,7 +109,7 @@ export default function Looks() {
           </Text>
           {shown.map((look) => {
             const pieces = [...look.look_items].sort((a, b) => a.position - b.position).slice(0, 3);
-            const occasion = look.look_generations ? OCCASION_LABELS[look.look_generations.request.occasion] : "Look";
+            const occasion = look.look_generations ? occasionTitle(look.look_generations.request) : "Look";
             return (
               <View key={look.id} style={styles.card}>
                 <Pressable

@@ -11,8 +11,10 @@ import {
   RequiredItemError,
   categoryOf,
   climateFromTemperature,
+  formalityRange,
   greetingName,
   normalizeName,
+  occasionTitle,
   selectCandidates,
   validateOutfit,
   type Outfit,
@@ -102,6 +104,23 @@ describe("selectCandidates", () => {
       request({ occasion: "WEDDING", requiredItemId: sneaker.id }),
     );
     expect(sel.candidates.map((c) => c.id)).toContain(sneaker.id);
+  });
+
+  it("o tipo de look alarga a faixa da ocasião em um nível", () => {
+    const ids = (over: object) => selectCandidates([shirt, chino, loafer, sneaker], request(over)).candidates.map((c) => c.id);
+    expect(ids({ occasion: "MEETING" })).not.toContain(sneaker.id);
+    expect(ids({ occasion: "MEETING", style: "STREETWEAR" })).toContain(sneaker.id);
+    expect(formalityRange({ occasion: "EVERYDAY", style: "STREETWEAR" })).toEqual([1, 3]);
+    expect(formalityRange({ occasion: "WEDDING", style: "CLASSIC_FORMAL" })).toEqual([4, 5]);
+  });
+
+  it("mostra a ocasião escrita pelo usuário, encurtada", () => {
+    expect(occasionTitle(request({ occasion: "OTHER" }))).toBe("Outra");
+    expect(occasionTitle(request({ occasion: "OTHER", occasionText: " Igreja " }))).toBe("Igreja");
+    const long = occasionTitle(request({ occasion: "OTHER", occasionText: "vou para a igreja, mas quero um look mais street" }));
+    expect(long.length).toBeLessThanOrEqual(28);
+    expect(long.endsWith("…")).toBe(true);
+    expect(GenerateLooksRequestSchema.safeParse({ ...request(), occasionText: "a".repeat(161) }).success).toBe(false);
   });
 
   it("recusa peça obrigatória indisponível ou inexistente", () => {
