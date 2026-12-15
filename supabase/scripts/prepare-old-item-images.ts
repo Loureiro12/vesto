@@ -1,3 +1,7 @@
+// Versão de linha de comando da função prepare-old-images, para quem prefere
+// rodar da própria máquina (precisa das chaves no ambiente; a função usa as que
+// já estão nos secrets do projeto).
+//
 // Prepara a imagem das peças cadastradas antes de a preparação existir: refaz
 // a foto como imagem de catálogo (só a peça, fundo limpo) e, se o serviço de
 // recorte estiver configurado, remove o fundo e gera a miniatura. É o mesmo
@@ -25,14 +29,10 @@
 //   CUTOUT_SERVICE_TOKEN        opcional
 // Cada peça preparada custa uma chamada ao gerador de imagens.
 
-import { decodeBase64, encodeBase64 } from "@std/encoding/base64";
 import { createClient } from "@supabase/supabase-js";
-import { createBackgroundRemover, createImageProvider, type ImageMediaType } from "@vesto/ai";
-import { WARDROBE_BUCKET, cutoutPath, preparedPath, thumbnailPath } from "@vesto/domain";
+import { createImageProvider } from "@vesto/ai";
+import { listPending, prepareOne, type BackfillRow } from "../functions/_shared/backfill-images.ts";
 
-type Row = { id: string; user_id: string; name: string | null; status: string; original_path: string };
-
-const MEDIA_TYPES: ImageMediaType[] = ["image/jpeg", "image/png", "image/webp"];
 const PAGE = 200;
 
 function option(name: string): string | undefined {
@@ -65,80 +65,18 @@ if (Number.isNaN(limit) || limit <= 0) {
 const supabase = createClient(required("SUPABASE_URL"), required("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const storage = supabase.storage.from(WARDROBE_BUCKET);
 
-/** Peças com foto e sem imagem preparada, das mais antigas para as mais novas. */
-async function loadPending(): Promise<Row[]> {
-  const rows: Row[] = [];
+async function loadPending(): Promise<BackfillRow[]> {
+  const rows: BackfillRow[] = [];
   for (let from = 0; rows.length < limit; from += PAGE) {
-    let query = supabase
-      .from("wardrobe_items")
-      .select("id,user_id,name,status,original_path")
-      .in("status", ["READY", "REVIEW_REQUIRED"])
-      .not("original_path", "is", null)
-      .is("cutout_path", null)
-      .order("created_at")
-      .range(from, from + PAGE - 1);
-    if (onlyUser) query = query.eq("user_id", onlyUser);
-    if (before) query = query.lt("created_at", new Date(before).toISOString());
-    const { data, error } = await query.returns<Row[]>();
-    if (error) throw new Error(`Não foi possível listar as peças: ${error.message}`);
-    rows.push(...data);
-    if (data.length < PAGE) break;
+    const page = await listPending(supabase, { before, userId: onlyUser }, { from, to: from + PAGE - 1 });
+    rows.push(...page.rows);
+    if (page.rows.length < PAGE) break;
   }
   return rows.slice(0, limit);
 }
 
-async function prepare(row: Row): Promise<string> {
-  const { data: file, error: downloadError } = await storage.download(row.original_path);
-  if (downloadError || !file) throw new Error(`foto original não encontrada (${downloadError?.message ?? "sem arquivo"})`);
-  const mediaType = MEDIA_TYPES.find((t) => t === file.type) ?? "image/jpeg";
-  const original = await file.arrayBuffer();
-
-  const env = Deno.env.toObject();
-  const output = await createImageProvider(env).prepareGarment({ base64: encodeBase64(original), mediaType });
-  const prepared = decodeBase64(output.imageBase64);
-
-  // Com o serviço de recorte, a peça fica com recorte e miniatura; sem ele (ou se
-  // ele falhar), a imagem preparada serve para os dois, como nas fotos novas.
-  let files = [{ path: preparedPath(row.user_id, row.id), bytes: prepared, contentType: output.mediaType as string }];
-  let patch = { cutout_path: files[0]!.path, thumbnail_path: files[0]!.path };
-  let how = "imagem preparada";
-  const remover = createBackgroundRemover(env);
-  if (remover) {
-    try {
-      const cutout = await remover.remove(prepared.slice().buffer, output.mediaType);
-      if (!cutout) throw new Error("o serviço não devolveu um recorte aproveitável");
-      patch = { cutout_path: cutoutPath(row.user_id, row.id), thumbnail_path: thumbnailPath(row.user_id, row.id) };
-      files = [
-        { path: patch.cutout_path, bytes: decodeBase64(cutout.cutoutBase64), contentType: cutout.mediaType },
-        { path: patch.thumbnail_path, bytes: decodeBase64(cutout.thumbnailBase64), contentType: cutout.mediaType },
-      ];
-      how = "imagem preparada e recortada";
-    } catch (error) {
-      how = `imagem preparada (recorte falhou: ${error instanceof Error ? error.message : error})`;
-    }
-  }
-
-  for (const f of files) {
-    const { error } = await storage.upload(f.path, f.bytes, { contentType: f.contentType, upsert: true });
-    if (error) throw new Error(`upload de ${f.path} falhou: ${error.message}`);
-  }
-  // Só aponta a peça para os arquivos novos se ela continuar sem imagem preparada:
-  // o usuário pode tê-la editado, reprocessado ou excluído enquanto o script rodava.
-  const { data: updated, error } = await supabase
-    .from("wardrobe_items")
-    .update(patch)
-    .eq("id", row.id)
-    .is("cutout_path", null)
-    .select("id");
-  if (error) throw new Error(`não foi possível atualizar a peça: ${error.message}`);
-  if (!updated || updated.length === 0) {
-    await storage.remove(files.map((f) => f.path));
-    return "ignorada: a peça mudou durante a execução";
-  }
-  return how;
-}
+const prepare = (row: BackfillRow) => prepareOne(supabase, Deno.env.toObject(), row);
 
 const pending = await loadPending();
 console.log(
