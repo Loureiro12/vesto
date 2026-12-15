@@ -85,17 +85,24 @@ appId: host.exp.Exponent
 - tapOn:
     id: "dna-create-account"
 
-# Tela 09: cria a conta e sincroniza as respostas.
+# Tela 09: abre só com o e-mail; nome e senha aparecem depois de informá-lo.
+- assertNotVisible:
+    id: "signup-password"
 - tapOn:
-    id: "signup-name"
-- inputText: "Andre Teste"
-- extendedWaitUntil:
-    visible:
-      id: "signup-email"
-    timeout: 10000
+    id: "signup-continue"
+- assertVisible: "Digite um e-mail válido."
 - tapOn:
     id: "signup-email"
 - inputText: ${output.email}
+- tapOn:
+    id: "signup-continue"
+- extendedWaitUntil:
+    visible:
+      id: "signup-name"
+    timeout: 10000
+- tapOn:
+    id: "signup-name"
+- inputText: "Andre Teste"
 - extendedWaitUntil:
     visible:
       id: "signup-password"

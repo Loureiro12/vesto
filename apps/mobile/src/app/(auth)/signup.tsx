@@ -12,9 +12,11 @@ import { Button, InfoBox } from "@/ui/kit";
 import { SocialButtons } from "@/ui/social";
 import { color, typography } from "@/ui/theme";
 
-// Tela 09 (Criar conta, etapa 8). Cria a conta, confirma o e-mail por código e
-// sincroniza as respostas que estavam só no aparelho. Se a sincronização
-// falhar, as respostas continuam guardadas e a tela inicial tenta de novo.
+// Tela 09 (Criar conta, etapa 8). Abre só com o e-mail e os logins sociais; os
+// campos de nome e senha aparecem depois que o e-mail é informado. Cria a
+// conta, confirma o e-mail por código e sincroniza as respostas que estavam só
+// no aparelho. Se a sincronização falhar, as respostas continuam guardadas e a
+// tela inicial tenta de novo.
 
 const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL;
 const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
@@ -25,13 +27,22 @@ export default function Signup() {
   const [name, setName] = useState(draft.name ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // "email": só o e-mail e os logins sociais. "details": nome e senha.
+  const [stage, setStage] = useState<"email" | "details">("email");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const nameError = touched && !normalizeName(name) ? "Digite como podemos te chamar." : null;
-  const emailError = touched && !EMAIL.test(email.trim()) ? "Digite um e-mail válido." : null;
+  const emailError = (touched || emailTouched) && !EMAIL.test(email.trim()) ? "Digite um e-mail válido." : null;
   const passwordError = touched && password.length < 8 ? "A senha precisa ter pelo menos 8 caracteres." : null;
+
+  const proceed = () => {
+    setEmailTouched(true);
+    setError(null);
+    if (EMAIL.test(email.trim())) setStage("details");
+  };
 
   const submit = async () => {
     setTouched(true);
@@ -75,24 +86,16 @@ export default function Signup() {
       footer={
         <>
           {error && <InfoBox tone="error">{error}</InfoBox>}
-          <Button testID="signup-submit" label="Criar conta" onPress={submit} loading={busy} />
+          {stage === "email" ? (
+            <Button testID="signup-continue" label="Continuar com e-mail" onPress={proceed} />
+          ) : (
+            <Button testID="signup-submit" label="Criar conta" onPress={submit} loading={busy} />
+          )}
           <Button variant="text" label="Já tenho conta" onPress={() => router.push("/login")} disabled={busy} />
         </>
       }
     >
-      <SocialButtons divider="below" onSignedIn={finish} />
-      <TextField
-        testID="signup-name"
-        label="Nome"
-        value={name}
-        onChangeText={setName}
-        placeholder="Como podemos te chamar?"
-        autoCapitalize="words"
-        autoComplete="given-name"
-        textContentType="givenName"
-        maxLength={NAME_MAX_LENGTH}
-        error={nameError}
-      />
+      {stage === "email" && <SocialButtons divider="below" onSignedIn={finish} />}
       <TextField
         testID="signup-email"
         label="E-mail"
@@ -103,21 +106,40 @@ export default function Signup() {
         autoComplete="email"
         keyboardType="email-address"
         textContentType="username"
+        returnKeyType={stage === "email" ? "next" : "default"}
+        onSubmitEditing={stage === "email" ? proceed : undefined}
         error={emailError}
       />
-      <TextField
-        testID="signup-password"
-        label="Senha"
-        value={password}
-        onChangeText={setPassword}
-        placeholder="Mínimo de 8 caracteres"
-        secureTextEntry
-        autoComplete="new-password"
-        // No simulador, a sugestão de senha forte do iOS cobre o campo e impede
-        // a digitação (não há chaves do iCloud). Em desenvolvimento ela fica desligada.
-        textContentType={__DEV__ ? "oneTimeCode" : "newPassword"}
-        error={passwordError}
-      />
+      {stage === "details" && (
+        <>
+          <TextField
+            testID="signup-name"
+            label="Nome"
+            value={name}
+            onChangeText={setName}
+            placeholder="Como podemos te chamar?"
+            autoCapitalize="words"
+            autoComplete="given-name"
+            textContentType="givenName"
+            maxLength={NAME_MAX_LENGTH}
+            autoFocus
+            error={nameError}
+          />
+          <TextField
+            testID="signup-password"
+            label="Senha"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Mínimo de 8 caracteres"
+            secureTextEntry
+            autoComplete="new-password"
+            // No simulador, a sugestão de senha forte do iOS cobre o campo e impede
+            // a digitação (não há chaves do iCloud). Em desenvolvimento ela fica desligada.
+            textContentType={__DEV__ ? "oneTimeCode" : "newPassword"}
+            error={passwordError}
+          />
+        </>
+      )}
       <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
         Ao criar a conta você aceita os{" "}
         <Text
