@@ -165,7 +165,7 @@ O layout veio do design e está em estilos inline no `index.html`; `css/estilo.c
 
 A seção "Recursos" tem um índice com as seis funções e um bloco para cada uma; ao lançar ou mudar uma função, atualize o índice, o bloco e a faixa que corre no topo. As telas são ilustrações, não capturas: a maioria sai de `fonte-telas/telas.html` com `bash apps/site/fonte-telas/gerar.sh` (Chrome e `cwebp`), e essa pasta não vai para a Vercel (`.vercelignore`).
 
-**Lista de espera:** o formulário (`js/lista.js`) chama a função `join_waitlist` do Supabase com a chave pública. A tabela `waitlist` não é legível pela API; veja os e-mails no painel. Precisa da migration `20261217000000_waitlist.sql` na nuvem (`supabase db push`). Em `localhost`, o formulário usa o Supabase local.
+**Lista de espera:** o formulário (`js/lista.js`) chama a função `join_waitlist` do Supabase com a chave pública. A tabela `waitlist` não é legível pela API; veja os nomes e e-mails no painel. Precisa das migrations `20261217000000_waitlist.sql` e `20261218000000_waitlist_name.sql` na nuvem (`supabase db push`). Em `localhost`, o formulário usa o Supabase local.
 
 **Páginas de texto:** `privacidade.html`, `termos.html` e `contato.html`. O topo e o rodapé são cópias dos da página inicial, também em `404.html`: ao mudar um, mude nos cinco arquivos. A política descreve o que o código faz; ao coletar um dado novo ou trocar de fornecedor, atualize o texto e a data.
 

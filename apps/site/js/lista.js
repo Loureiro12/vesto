@@ -1,4 +1,4 @@
-// Lista de espera: envia o e-mail para a função join_waitlist do Supabase.
+// Lista de espera: envia nome e e-mail para a função join_waitlist do Supabase.
 // A chave abaixo é a pública do projeto (a mesma que vai no app); ela só permite
 // incluir um e-mail, não ler a lista. Em localhost, usa o Supabase local.
 (function () {
@@ -8,6 +8,7 @@
 
   var form = document.getElementById('form-lista');
   if (!form) return;
+  var campoNome = form.elements.nome;
   var campo = form.elements.email;
   var botao = form.querySelector('button');
   var aviso = document.getElementById('lista-aviso');
@@ -17,24 +18,30 @@
     aviso.classList.toggle('erro', Boolean(erro));
   }
 
+  function recusar(alvo, texto) {
+    alvo.setAttribute('aria-invalid', 'true');
+    avisar(texto, true);
+    alvo.focus();
+  }
+
   form.addEventListener('submit', function (evento) {
     evento.preventDefault();
     // Campo invisível para pessoas: só robô preenche.
     if (form.elements.site.value) return;
+    campoNome.removeAttribute('aria-invalid');
+    campo.removeAttribute('aria-invalid');
+    var nome = campoNome.value.trim();
+    if (!nome) return recusar(campoNome, 'Escreva o seu nome.');
     var email = campo.value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(email)) {
-      campo.setAttribute('aria-invalid', 'true');
-      avisar('Confira o e-mail: parece que falta alguma coisa.', true);
-      campo.focus();
-      return;
+      return recusar(campo, 'Confira o e-mail: parece que falta alguma coisa.');
     }
-    campo.removeAttribute('aria-invalid');
     botao.disabled = true;
     avisar('Enviando…');
     fetch(URL_API + '/rest/v1/rpc/join_waitlist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: CHAVE },
-      body: JSON.stringify({ p_email: email, p_platform: form.elements.aparelho.value })
+      body: JSON.stringify({ p_email: email, p_platform: form.elements.aparelho.value, p_name: nome })
     }).then(function (resposta) {
       if (!resposta.ok) throw new Error(String(resposta.status));
       form.querySelector('.lista-campos').hidden = true;

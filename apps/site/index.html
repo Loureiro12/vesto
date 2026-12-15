@@ -277,6 +277,8 @@
 </div>
 <form id="form-lista" novalidate>
 <div class="lista-campos">
+<label for="lista-nome">Seu nome</label>
+<input id="lista-nome" name="nome" type="text" autocomplete="name" autocapitalize="words" maxlength="80" required aria-describedby="lista-aviso">
 <label for="lista-email">Seu e-mail</label>
 <input id="lista-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="voce@exemplo.com" maxlength="254" required aria-describedby="lista-aviso">
 <fieldset>
@@ -286,7 +288,7 @@
 </fieldset>
 <div class="isca" aria-hidden="true"><label>Não preencha<input name="site" tabindex="-1" autocomplete="off"></label></div>
 <button type="submit">Entrar na lista</button>
-<p class="lista-nota">Usamos o seu e-mail só para avisar do lançamento. Veja a <a href="privacidade.html">Política de privacidade</a>.</p>
+<p class="lista-nota">Usamos o seu nome e e-mail só para avisar do lançamento. Veja a <a href="privacidade.html">Política de privacidade</a>.</p>
 </div>
 <p id="lista-aviso" role="status"></p>
 </form>
