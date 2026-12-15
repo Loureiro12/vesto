@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "rea
 import { thumbnailOf, type WardrobeItemRow } from "@vesto/domain";
 import { ApiError, useDeleteItem, useItems, useRetryItem, useSignedUrls } from "@/lib/api";
 import { Button, Photo, Screen } from "@/ui/kit";
-import { color, radius, typography } from "@/ui/theme";
+import { color, radius, size, typography } from "@/ui/theme";
 
 // Tela 15 (Pendências e falha): uma linha por peça fora de READY, na ordem de envio.
 
@@ -13,6 +13,22 @@ const COPY: Record<string, { title: string; detail: string }> = {
   QUEUED: { title: "Na fila", detail: "Aguardando a vez" },
   PROCESSING: { title: "Processando", detail: "Preparando a foto e identificando a peça" },
 };
+
+/** Ação de texto do cartão de falha: menor que o botão padrão, para as três caberem numa linha. */
+function CardAction({ label, onPress, disabled, danger, testID }: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean; testID?: string }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, (pressed || disabled) && { opacity: 0.45 }]}
+    >
+      <Text style={[styles.actionLabel, { color: danger ? color.feedback.error : color.brand.primary }]}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export default function Pending() {
   const items = useItems();
@@ -45,9 +61,9 @@ export default function Pending() {
     deleteItem.mutate(item, { onSuccess: () => router.replace("/capture") });
 
   const discard = (item: WardrobeItemRow) =>
-    Alert.alert("Excluir esta foto?", "A peça não será cadastrada.", [
+    Alert.alert("Descartar esta foto?", "A peça não será cadastrada.", [
       { text: "Cancelar", style: "cancel" },
-      { text: "Excluir", style: "destructive", onPress: () => deleteItem.mutate(item) },
+      { text: "Descartar", style: "destructive", onPress: () => deleteItem.mutate(item) },
     ]);
 
   return (
@@ -98,26 +114,16 @@ export default function Pending() {
                     <Text style={[typography.bodySm, { color: color.text.secondary }]}>{item.failure_reason}</Text>
                   ) : null}
                 </View>
-                <Pressable
-                  testID="pending-discard"
-                  accessibilityRole="button"
-                  accessibilityLabel="Excluir esta foto"
-                  disabled={busy}
-                  hitSlop={8}
-                  onPress={() => discard(item)}
-                  style={({ pressed }) => [styles.discard, (pressed || busy) && { opacity: 0.45 }]}
-                >
-                  <Text style={styles.discardMark}>×</Text>
-                </Pressable>
               </View>
               {/* As ações ficam na largura toda do cartão, abaixo do texto, e quebram de linha se não couberem. */}
               <View style={styles.failedActions}>
                 {item.original_path ? (
-                  <Button variant="text" testID="pending-retry" label="Tentar de novo" style={styles.action} disabled={busy} onPress={() => retry(item)} />
+                  <CardAction testID="pending-retry" label="Tentar de novo" disabled={busy} onPress={() => retry(item)} />
                 ) : (
-                  <Button variant="text" testID="pending-retake" label="Enviar outra foto" style={styles.action} disabled={busy} onPress={() => retake(item)} />
+                  <CardAction testID="pending-retake" label="Enviar outra foto" disabled={busy} onPress={() => retake(item)} />
                 )}
-                <Button variant="text" label="Preencher à mão" style={styles.action} disabled={busy} onPress={() => router.push(`/review/${item.id}`)} />
+                <CardAction label="Preencher à mão" disabled={busy} onPress={() => router.push(`/review/${item.id}`)} />
+                <CardAction testID="pending-discard" label="Descartar" danger disabled={busy} onPress={() => discard(item)} />
               </View>
             </View>
           );
@@ -143,9 +149,8 @@ const styles = StyleSheet.create({
   review: { backgroundColor: color.feedback.warningBg, borderColor: color.feedback.warningBg },
   failed: { gap: 4, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: color.feedback.error, backgroundColor: color.background.surface },
   failedHeader: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
-  failedActions: { flexDirection: "row", flexWrap: "wrap", columnGap: 24, rowGap: 0 },
-  discard: { width: 32, height: 32, marginTop: -4, marginRight: -4, alignItems: "center", justifyContent: "center" },
-  discardMark: { fontSize: 24, lineHeight: 26, color: color.text.secondary },
-  action: { paddingHorizontal: 0 },
+  failedActions: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 0 },
+  action: { minHeight: size.touchMin, justifyContent: "center" },
+  actionLabel: { ...typography.button, fontSize: 14 },
   thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default },
 });
