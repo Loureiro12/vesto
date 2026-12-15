@@ -88,7 +88,10 @@ footer a:focus-visible,#como-funciona a:focus-visible{outline-color:#D6C8B2}
 #form-lista fieldset input:checked+span{border-color:#34483A;background:#34483A;color:#F5F3ED}
 #lista-nome:focus-visible,#lista-email:focus-visible,#form-lista fieldset input:focus-visible+span{outline:3px solid #34483A;outline-offset:3px}
 #form-lista button{min-height:56px;border:0;border-radius:16px;background:#202420;color:#F5F3ED;font:600 17px Inter,system-ui,sans-serif;cursor:pointer;transition:background .2s}
-#form-lista button:hover{background:#34483A}#form-lista button:disabled{opacity:.6;cursor:default}
+#form-lista button:hover{background:#34483A}#form-lista button:disabled{background:#34483A;cursor:default}
+#form-lista button{display:flex;align-items:center;justify-content:center;gap:12px}
+#form-lista button.carregando::before{content:"";width:18px;height:18px;box-sizing:border-box;border:2.5px solid rgba(245,243,237,.35);border-top-color:#F5F3ED;border-radius:50%;animation:girar .8s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
 .lista-nota{margin:0;font-size:14px;line-height:1.5;color:#626B62}
 #lista-aviso{margin:0;font-size:16px;line-height:1.5;font-weight:600;color:#34483A}#lista-aviso:not(:empty){margin-top:12px}.lista-campos[hidden]+#lista-aviso{margin-top:0;font-size:19px}
 #lista-aviso.erro{color:#A3302B}

@@ -18,6 +18,14 @@
     aviso.classList.toggle('erro', Boolean(erro));
   }
 
+  // Enquanto envia, o botão mostra o giro e não aceita outro toque.
+  var textoBotao = botao.textContent;
+  function carregar(sim) {
+    botao.disabled = sim;
+    botao.classList.toggle('carregando', sim);
+    botao.textContent = sim ? 'Enviando…' : textoBotao;
+  }
+
   function recusar(alvo, texto) {
     alvo.setAttribute('aria-invalid', 'true');
     avisar(texto, true);
@@ -36,10 +44,11 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(email)) {
       return recusar(campo, 'Confira o e-mail: parece que falta alguma coisa.');
     }
-    botao.disabled = true;
-    avisar('Enviando…');
+    carregar(true);
+    avisar('');
     fetch(URL_API + '/rest/v1/rpc/join_waitlist', {
       method: 'POST',
+      signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
       headers: { 'Content-Type': 'application/json', apikey: CHAVE },
       body: JSON.stringify({ p_email: email, p_platform: form.elements.aparelho.value, p_name: nome })
     }).then(function (resposta) {
@@ -48,6 +57,6 @@
       avisar('Pronto, você está na lista. Avisamos por e-mail quando o Vestory chegar.');
     }).catch(function () {
       avisar('Não deu para enviar agora. Tente de novo em instantes.', true);
-    }).finally(function () { botao.disabled = false; });
+    }).finally(function () { carregar(false); });
   });
 })();
