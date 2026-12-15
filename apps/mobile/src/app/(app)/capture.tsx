@@ -1,7 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from "react-native";
 import { LIMITS } from "@vesto/domain";
 import { createManualItem, useItems } from "@/lib/api";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
@@ -20,6 +20,9 @@ export default function Capture() {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<{ message: string; settings?: boolean } | null>(null);
   const [offline, setOffline] = useState(false);
+  // Quantas fotos estão sendo enviadas. Enquanto houver, a tela inteira vira
+  // espera: quem volta da câmera não revê os botões antes de ir às pendências.
+  const [sending, setSending] = useState(0);
   const count = items.data?.length ?? 0;
   // Sem limite de peças, sempre há espaço.
   const remaining = LIMITS.items === null ? Infinity : Math.max(0, LIMITS.items - count);
@@ -40,8 +43,15 @@ export default function Capture() {
 
   const send = async (photos: PickedPhoto[]) => {
     if (photos.length === 0) return;
-    await addPhotos(photos);
-    router.replace("/pending");
+    setSending(photos.length);
+    try {
+      await addPhotos(photos);
+      // Sem voltar o estado: a espera fica na tela até a troca de rota terminar.
+      router.replace("/pending");
+    } catch (e) {
+      setSending(0);
+      throw e;
+    }
   };
 
   const fromAssets = (assets: ImagePicker.ImagePickerAsset[]): PickedPhoto[] =>
@@ -79,6 +89,21 @@ export default function Capture() {
     });
 
   if (offline) return <OfflineScreen action="cadastrar peças" onRetry={() => setOffline(false)} />;
+
+  if (sending > 0) {
+    const title = sending === 1 ? "Enviando sua foto" : `Enviando ${sending} fotos`;
+    return (
+      <Screen dark scroll={false}>
+        <View testID="capture-sending" accessibilityRole="progressbar" accessibilityLabel={title} style={styles.sending}>
+          <ActivityIndicator size="large" color={color.dark.text} />
+          <Text style={[typography.titleSection, { color: color.dark.text, textAlign: "center" }]}>{title}</Text>
+          <Text style={[typography.bodyMd, { color: color.dark.textMuted, textAlign: "center" }]}>
+            Em instantes você acompanha o processamento.
+          </Text>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -126,6 +151,7 @@ export default function Capture() {
 }
 
 const styles = StyleSheet.create({
+  sending: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 24 },
   viewfinder: { flex: 1, backgroundColor: color.dark.surface, borderRadius: radius.sheet, alignItems: "center", justifyContent: "center", padding: 16 },
   guide: { width: "70%", aspectRatio: 260 / 320, borderRadius: radius.control, borderWidth: 2, borderStyle: "dashed", borderColor: color.dark.textMuted },
   hint: { position: "absolute", left: 16, right: 16, bottom: 16, backgroundColor: color.dark.background, borderRadius: radius.segment, padding: 12 },
