@@ -6,3 +6,4 @@ export * from "./rows.ts";
 export * from "./onboarding.ts";
 export * from "./dna.ts";
 export * from "./style-gap.ts";
+export * from "./wishlist.ts";

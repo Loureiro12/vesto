@@ -13,6 +13,10 @@ import {
   buildTryOnPrompt,
   createImageProvider,
   toPhotoCheck,
+  assessWish,
+  buildWishVerdictMessage,
+  pickStoreOffers,
+  readWish,
   type AiLooks,
   type AiProvider,
   type ProposeLooksInput,
@@ -47,6 +51,9 @@ function scripted(responses: AiLooks[]): AiProvider & { calls: ProposeLooksInput
     classifyItem: fake.classifyItem.bind(fake),
     checkPersonPhoto: fake.checkPersonPhoto.bind(fake),
     analyzeReference: fake.analyzeReference.bind(fake),
+    describeWish: fake.describeWish.bind(fake),
+    assessWish: fake.assessWish.bind(fake),
+    findStores: fake.findStores.bind(fake),
     async proposeLooks(input) {
       calls.push(input);
       const output = responses[calls.length - 1];
@@ -265,5 +272,97 @@ describe("provador", () => {
     const person = { base64: "abc", mediaType: "image/jpeg" as const };
     const out = await provider.generateTryOn({ person, garments: [{ ...person, slot: "TOP", name: "Polo" }] });
     expect(out.imageBase64).toBe("abc");
+  });
+});
+
+describe("lista de desejos", () => {
+  const context = { current: { CASUAL: 0.8 }, desired: { SMART_CASUAL: 0.9 }, avoidedColors: [] };
+  const base = { context, profile: null, preferences: { avoidedColors: [], restrictions: [] } };
+
+  async function wish(description: string) {
+    const reading = await readWish(fake, { description });
+    if (!reading.result.usable) throw new Error(`fixture inválida: ${description}`);
+    return reading.result.attributes;
+  }
+
+  it("lê a peça pela descrição e devolve o texto de busca", async () => {
+    const reading = await readWish(fake, { description: "Camisa de linho off-white" });
+    expect(reading.result).toMatchObject({ usable: true, attributes: { subcategory: "LINEN_SHIRT", category: "TOP" } });
+    expect(reading.searchQuery).toBe("camisa de linho masculina");
+    expect((await readWish(fake, { description: "não é roupa" })).result.usable).toBe(false);
+  });
+
+  it("monta combinações com a peça desejada e as peças do guarda-roupa", async () => {
+    const items = await wardrobe(["polo.jpg", "chino.jpg", "jeans.jpg", "tenis.jpg"]);
+    const result = await assessWish(fake, { ...base, wish: await wish("loafer marrom"), items });
+    expect(result.fit.pairCount).toBeGreaterThan(0);
+    expect(result.analysis.outfits.length).toBeGreaterThan(0);
+    for (const outfit of result.analysis.outfits) {
+      expect(outfit.items.some((i) => i.itemId === "wish" && i.slot === "FOOTWEAR")).toBe(true);
+      expect(outfit.items.filter((i) => i.itemId !== "wish").every((i) => items.some((item) => item.id === i.itemId))).toBe(true);
+    }
+  });
+
+  it("descarta combinação que cita peça fora da lista ou sem a peça desejada", async () => {
+    const items = await wardrobe(["polo.jpg", "chino.jpg", "tenis.jpg"]);
+    const provider: AiProvider = {
+      ...scripted([]),
+      async assessWish() {
+        return {
+          model: "scripted",
+          usage: { inputTokens: 1, outputTokens: 1 },
+          output: {
+            verdict: "BUY",
+            headline: "Boa",
+            summary: "Resumo.",
+            reasons: ["a"],
+            cautions: [],
+            outfits: [
+              { name: "Inventada", items: [{ ref: "p1", slot: "TOP" }, { ref: "p2", slot: "BOTTOM" }, { ref: "p99", slot: "FOOTWEAR" }], explanation: "x" },
+              { name: "Sem o desejo", items: [{ ref: "p1", slot: "TOP" }, { ref: "p2", slot: "BOTTOM" }, { ref: "p3", slot: "FOOTWEAR" }], explanation: "x" },
+              { name: "Certa", items: [{ ref: "p1", slot: "TOP" }, { ref: "p2", slot: "BOTTOM" }, { ref: "nova", slot: "FOOTWEAR" }], explanation: "x" },
+            ],
+          },
+        };
+      },
+    };
+    const result = await assessWish(provider, { ...base, wish: await wish("loafer marrom"), items });
+    expect(result.analysis.outfits.map((o) => o.name)).toEqual(["Certa"]);
+  });
+
+  it("leva as medidas calculadas para o prompt do parecer", async () => {
+    const items = await wardrobe(["polo.jpg", "chino.jpg", "tenis.jpg"]);
+    const attributes = await wish("loafer marrom");
+    const result = await assessWish(fake, { ...base, wish: attributes, items });
+    const message = buildWishVerdictMessage({
+      wish: attributes,
+      fit: result.fit,
+      candidates: items.map((item, index) => ({ ...item, ref: `p${index + 1}` })),
+      profile: null,
+      preferences: { avoidedColors: ["Rosa"], restrictions: [] },
+      similarNames: [],
+    });
+    expect(message).toContain("- nova | FOOTWEAR");
+    expect(message).toContain(`combinam com ela: ${result.fit.pairCount} de ${result.fit.pairTotal}`);
+    expect(message).toContain("Cores que evita: Rosa");
+  });
+
+  it("só aceita ofertas cujo endereço veio da busca", () => {
+    const hits = [
+      { url: "https://www.loja.com.br/p/camisa-linho/", title: "Camisa de Linho | Loja" },
+      { url: "https://outra.com.br/camisa", title: "Camisa" },
+    ];
+    const text = `Aqui está: {"offers":[
+      {"store":"Loja","title":"Camisa de Linho","url":"https://loja.com.br/p/camisa-linho","price":"R$ 199,90"},
+      {"store":"Inventada","title":"Não existe","url":"https://inventada.com.br/p/1","price":null},
+      {"store":"","title":"","url":"https://outra.com.br/camisa#fotos"}
+    ],"note":"Achei parecidas."}`;
+    const result = pickStoreOffers(text, hits);
+    expect(result.offers).toEqual([
+      { store: "Loja", title: "Camisa de Linho", url: "https://www.loja.com.br/p/camisa-linho/", price: "R$ 199,90" },
+      { store: "outra.com.br", title: "Camisa", url: "https://outra.com.br/camisa", price: null },
+    ]);
+    expect(result.note).toBe("Achei parecidas.");
+    expect(pickStoreOffers("sem json", hits)).toEqual({ offers: [], note: null });
   });
 });

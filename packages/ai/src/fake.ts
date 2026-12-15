@@ -1,6 +1,17 @@
 import { STYLES, type Style, type Subcategory } from "@vesto/domain";
-import type { AiCallMeta, AiProvider, Candidate, ClassifyInput, ProposeLooksInput } from "./provider.ts";
-import type { AiClassification, AiLooks, AiPhotoCheck, AiReference } from "./schemas.ts";
+import { WISH_REF, storeNameFromUrl } from "@vesto/domain";
+import type {
+  AiCallMeta,
+  AiProvider,
+  AssessWishInput,
+  Candidate,
+  ClassifyInput,
+  DescribeWishInput,
+  FindStoresInput,
+  ProposeLooksInput,
+  StoreSearchOutput,
+} from "./provider.ts";
+import type { AiClassification, AiLooks, AiPhotoCheck, AiReference, AiWishItem, AiWishVerdict } from "./schemas.ts";
 
 // Provedor determinístico para testes e para rodar o app sem chave da
 // Anthropic. Ele NÃO olha a imagem: decide pela palavra-chave no nome do
@@ -136,5 +147,71 @@ export class FakeProvider implements AiProvider {
       });
     }
     return { ...META, output: { outfits, limitations: [] } };
+  }
+
+  // Decide pela descrição, pelo texto da página ou pelo nome do arquivo, nessa
+  // ordem. "Camisa de linho" casa com o preset "camisa-linho": basta conter
+  // todas as palavras da chave.
+  async describeWish(input: DescribeWishInput): Promise<AiCallMeta & { output: AiWishItem }> {
+    const name = slug([input.description, input.pageText, input.image?.filename].filter(Boolean).join(" "));
+    const unusable = (reason: AiClassification["rejectionReason"], detail: string) => ({
+      ...META,
+      output: { ...fromPreset(FALLBACK, { usable: false, rejectionReason: reason, rejectionDetail: detail }), searchQuery: "" },
+    });
+    if (name.includes("varias-pecas")) return unusable("MULTIPLE_ITEMS", "Há mais de uma peça.");
+    if (name.includes("nao-e-roupa") || name.replace(/-/g, "").length < 3) return unusable("NOT_CLOTHING", "Não é uma peça.");
+    const preset = PRESETS.find(([keyword]) => keyword.split("-").every((part) => name.includes(part)))?.[1] ?? FALLBACK;
+    return { ...META, output: { ...fromPreset(preset), searchQuery: `${preset.name.toLowerCase()} masculina` } };
+  }
+
+  async assessWish(input: AssessWishInput): Promise<AiCallMeta & { output: AiWishVerdict }> {
+    const { wish, fit, candidates } = input;
+    const verdict = fit.avoidedColor || fit.score < 45 ? "SKIP" : fit.score >= 70 ? "BUY" : "CONSIDER";
+    const of = (category: Candidate["category"]) => candidates.filter((c) => c.category === category);
+    const outfits: AiWishVerdict["outfits"] = [];
+    for (const index of [0, 1, 2]) {
+      const pick = (category: "TOP" | "BOTTOM" | "FOOTWEAR") => {
+        if (wish.category === category) return { ref: WISH_REF, slot: category };
+        const options = of(category);
+        const chosen = options[index % Math.max(1, options.length)];
+        return chosen ? { ref: chosen.ref, slot: category } : null;
+      };
+      const items = [pick("TOP"), pick("BOTTOM"), pick("FOOTWEAR")];
+      if (items.some((i) => i === null)) break;
+      const full = items as AiWishVerdict["outfits"][number]["items"];
+      if (wish.category === "OUTERWEAR" || wish.category === "ACCESSORY") full.push({ ref: WISH_REF, slot: wish.category });
+      outfits.push({ name: `Combinação ${index + 1}`, items: full, explanation: "Combinação de exemplo do provedor fake." });
+    }
+    return {
+      ...META,
+      output: {
+        verdict,
+        headline: verdict === "BUY" ? "Combina com o que você tem" : verdict === "CONSIDER" ? "Faz sentido em parte" : "Foge do seu guarda-roupa",
+        summary: `${wish.name} combina com ${fit.pairCount} de ${fit.pairTotal} peças suas. (Texto do provedor fake.)`,
+        reasons: [`Abre ${fit.outfitCount} looks novos.`],
+        cautions: fit.similar.length > 0 ? [`Você já tem ${fit.similar[0]!.name}.`] : [],
+        outfits,
+      },
+    };
+  }
+
+  async findStores(input: FindStoresInput): Promise<AiCallMeta & { output: StoreSearchOutput }> {
+    if (slug(input.query).includes("sem-resultado")) {
+      return { ...META, output: { offers: [], note: "Não achamos esta peça à venda agora." } };
+    }
+    const q = encodeURIComponent(input.query);
+    const urls = [`https://www.loja-exemplo.com.br/busca?q=${q}`, `https://www.outra-loja.com.br/produtos?busca=${q}`];
+    return {
+      ...META,
+      output: {
+        offers: urls.map((url, index) => ({
+          store: storeNameFromUrl(url),
+          title: `${input.query} (resultado de exemplo ${index + 1})`,
+          url,
+          price: index === 0 ? "R$ 199,90" : null,
+        })),
+        note: "Resultados de exemplo do provedor fake.",
+      },
+    };
   }
 }

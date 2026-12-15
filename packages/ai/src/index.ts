@@ -5,6 +5,8 @@ import { AiError, type AiProvider } from "./provider.ts";
 export * from "./provider.ts";
 export * from "./schemas.ts";
 export * from "./pipeline.ts";
+export * from "./wish.ts";
+export * from "./stores.ts";
 export * from "./prompts.ts";
 export * from "./image.ts";
 export * from "./cutout.ts";

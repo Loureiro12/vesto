@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { pickStoreOffers, type SearchHit } from "./stores.ts";
 import {
   CLASSIFY_SYSTEM,
   CLASSIFY_USER,
@@ -9,20 +10,34 @@ import {
   PHOTO_CHECK_USER,
   REFERENCE_SYSTEM,
   REFERENCE_USER,
+  STORE_SEARCH_SYSTEM,
+  WISH_ITEM_SYSTEM,
+  WISH_VERDICT_SYSTEM,
   buildLooksUserMessage,
+  buildStoreSearchMessage,
+  buildWishItemText,
+  buildWishVerdictMessage,
 } from "./prompts.ts";
 import {
   AiError,
   type AiCallMeta,
   type AiProvider,
+  type AssessWishInput,
   type ClassifyInput,
+  type DescribeWishInput,
+  type FindStoresInput,
   type ProposeLooksInput,
+  type StoreSearchOutput,
 } from "./provider.ts";
 import {
   AiClassificationSchema,
   AiLooksSchema,
   AiPhotoCheckSchema,
   AiReferenceSchema,
+  AiWishItemSchema,
+  AiWishVerdictSchema,
+  type AiWishItem,
+  type AiWishVerdict,
   type AiClassification,
   type AiLooks,
   type AiPhotoCheck,
@@ -212,6 +227,121 @@ export class AnthropicProvider implements AiProvider {
         model: message.model,
         usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
       };
+    } catch (error) {
+      throw toAiError(error);
+    }
+  }
+
+  async describeWish(input: DescribeWishInput): Promise<AiCallMeta & { output: AiWishItem }> {
+    try {
+      const message = await this.client.messages.parse({
+        model: this.classifyModel,
+        max_tokens: 4000,
+        system: WISH_ITEM_SYSTEM,
+        output_config: { effort: "low", format: zodOutputFormat(AiWishItemSchema) },
+        messages: [
+          {
+            role: "user",
+            content: [
+              ...(input.image
+                ? [
+                    {
+                      type: "image" as const,
+                      source: { type: "base64" as const, media_type: input.image.mediaType, data: input.image.imageBase64 },
+                    },
+                  ]
+                : []),
+              { type: "text" as const, text: buildWishItemText(input) },
+            ],
+          },
+        ],
+      });
+      assertFinished(message);
+      if (!message.parsed_output) {
+        throw new AiError("AI_INVALID_OUTPUT", "A leitura da peça desejada não veio no formato esperado.");
+      }
+      return {
+        output: message.parsed_output,
+        model: message.model,
+        usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+      };
+    } catch (error) {
+      throw toAiError(error);
+    }
+  }
+
+  async assessWish(input: AssessWishInput): Promise<AiCallMeta & { output: AiWishVerdict }> {
+    try {
+      const message = await this.client.beta.messages.parse({
+        model: this.looksModel,
+        max_tokens: 6000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: WISH_VERDICT_SYSTEM,
+        output_config: { effort: this.looksEffort, format: betaZodOutputFormat(AiWishVerdictSchema) },
+        messages: [{ role: "user", content: buildWishVerdictMessage(input) }],
+      });
+      assertFinished(message);
+      if (!message.parsed_output) {
+        throw new AiError("AI_INVALID_OUTPUT", "O parecer não veio no formato esperado.");
+      }
+      return {
+        output: message.parsed_output,
+        model: message.model,
+        usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+      };
+    } catch (error) {
+      throw toAiError(error);
+    }
+  }
+
+  /**
+   * Busca na web feita pela própria API (ferramenta de servidor). O modelo
+   * responde com JSON em texto, e só passam adiante os endereços que vieram
+   * nos resultados da busca: endereço escrito de memória é descartado.
+   */
+  async findStores(input: FindStoresInput): Promise<AiCallMeta & { output: StoreSearchOutput }> {
+    try {
+      const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildStoreSearchMessage(input) }];
+      const usage = { inputTokens: 0, outputTokens: 0 };
+      const hits: SearchHit[] = [];
+      let text = "";
+      let model: string | null = null;
+      // A busca roda num laço do lado do servidor; se ele pausar, a mesma
+      // conversa é reenviada para continuar de onde parou.
+      for (let round = 0; round < 4; round += 1) {
+        const message = await this.client.messages.create({
+          model: this.looksModel,
+          max_tokens: 4000,
+          system: STORE_SEARCH_SYSTEM,
+          output_config: { effort: "low" },
+          tools: [
+            {
+              type: "web_search_20260318",
+              name: "web_search",
+              max_uses: 3,
+              // Chamada direta: os resultados voltam na resposta, e é contra eles que os links são conferidos.
+              allowed_callers: ["direct"],
+              user_location: { type: "approximate", country: "BR" },
+            },
+          ],
+          messages,
+        });
+        assertFinished(message);
+        model = message.model;
+        usage.inputTokens += message.usage.input_tokens;
+        usage.outputTokens += message.usage.output_tokens;
+        for (const block of message.content) {
+          if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
+            hits.push(...block.content.map((result) => ({ url: result.url, title: result.title })));
+          }
+          if (block.type === "text") text += block.text;
+        }
+        if (message.stop_reason !== "pause_turn") break;
+        messages.push({ role: "assistant", content: message.content });
+        text = "";
+      }
+      return { output: pickStoreOffers(text, hits), model, usage };
     } catch (error) {
       throw toAiError(error);
     }

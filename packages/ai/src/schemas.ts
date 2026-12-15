@@ -12,6 +12,7 @@ import {
   SLOTS,
   STYLES,
   SUBCATEGORIES,
+  WISH_VERDICTS,
   categoryOf,
   type ItemAttributes,
   type PhotoCheck,
@@ -169,3 +170,50 @@ export function normalizeClassification(ai: AiClassification): NormalizedClassif
   });
   return { usable: true, attributes };
 }
+
+/**
+ * Leitura de uma peça desejada (foto de loja, print ou descrição). Mesma ficha
+ * do cadastro, mais o texto de busca para achar a peça em lojas.
+ */
+export const AiWishItemSchema = AiClassificationSchema.extend({
+  usable: z.boolean().describe("false quando não dá para identificar exatamente uma peça de roupa, calçado ou acessório"),
+  searchQuery: z
+    .string()
+    .describe("Texto curto para buscar a peça em lojas brasileiras, como o usuário digitaria: 'camisa de linho off-white masculina'"),
+});
+export type AiWishItem = z.infer<typeof AiWishItemSchema>;
+
+export const AiWishVerdictSchema = z.object({
+  verdict: z.enum(WISH_VERDICTS),
+  headline: z.string().describe("Uma frase curta com o parecer, falando com o usuário: 'Combina com quase tudo que você tem'"),
+  summary: z.string().describe("2 a 3 frases explicando o parecer, citando o estilo dele e peças do guarda-roupa pelo nome"),
+  reasons: z.array(z.string()).describe("2 a 4 pontos a favor, cada um com uma frase curta"),
+  cautions: z.array(z.string()).describe("0 a 3 pontos de atenção, cada um com uma frase curta; vazio se não houver"),
+  outfits: z.array(
+    z.object({
+      name: z.string().describe("Nome curto da combinação, até 4 palavras"),
+      items: z.array(
+        z.object({
+          ref: z.string().describe("Referência exatamente como veio na lista: 'nova' para a peça desejada, 'p3' para uma peça dele"),
+          slot: z.enum(SLOTS),
+        }),
+      ),
+      explanation: z.string().describe("1 a 2 frases sobre por que a combinação funciona"),
+    }),
+  ),
+});
+export type AiWishVerdict = z.infer<typeof AiWishVerdictSchema>;
+
+/** Saída da busca em lojas. Vem como JSON em texto, porque a busca na web não combina com structured output. */
+export const AiStoreSearchSchema = z.object({
+  offers: z.array(
+    z.object({
+      store: z.string(),
+      title: z.string(),
+      url: z.string(),
+      price: z.string().nullable().optional(),
+    }),
+  ),
+  note: z.string().nullable().optional(),
+});
+export type AiStoreSearch = z.infer<typeof AiStoreSearchSchema>;

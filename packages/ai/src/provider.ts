@@ -1,5 +1,5 @@
-import type { GenerateLooksRequest, LookContext, WardrobeItem } from "@vesto/domain";
-import type { AiClassification, AiLooks, AiPhotoCheck, AiReference } from "./schemas.ts";
+import type { GenerateLooksRequest, ItemAttributes, LookContext, StoreOffer, StyleProfile, WardrobeItem, WishFit } from "@vesto/domain";
+import type { AiClassification, AiLooks, AiPhotoCheck, AiReference, AiWishItem, AiWishVerdict } from "./schemas.ts";
 
 export type TokenUsage = { inputTokens: number; outputTokens: number };
 
@@ -34,6 +34,37 @@ export type ProposeLooksInput = {
   feedback?: string[];
 };
 
+/** Peça desejada: pelo menos a imagem ou a descrição precisa vir. */
+export type DescribeWishInput = {
+  image?: ClassifyInput;
+  /** Texto livre do usuário descrevendo a peça. */
+  description?: string;
+  /** Título e descrição lidos da página da loja, quando o desejo veio de um link. */
+  pageText?: string;
+};
+
+export type AssessWishInput = {
+  wish: ItemAttributes;
+  /** Medidas calculadas por código; o parecer não pode contradizê-las. */
+  fit: WishFit;
+  /** Peças do guarda-roupa que podem dividir um look com o desejo. */
+  candidates: Candidate[];
+  profile: StyleProfile | null;
+  preferences: { avoidedColors: string[]; restrictions: string[] };
+  /** Nomes das peças parecidas que ele já tem. */
+  similarNames: string[];
+};
+
+export type FindStoresInput = {
+  query: string;
+  /** Resumo da peça em uma linha, para o modelo conferir os resultados. */
+  summary: string;
+  /** Link que o próprio usuário informou; entra como primeira oferta. */
+  productUrl?: string;
+};
+
+export type StoreSearchOutput = { offers: StoreOffer[]; note: string | null };
+
 export interface AiProvider {
   readonly name: "anthropic" | "fake";
   classifyItem(input: ClassifyInput): Promise<AiCallMeta & { output: AiClassification }>;
@@ -42,6 +73,12 @@ export interface AiProvider {
   checkPersonPhoto(input: ClassifyInput): Promise<AiCallMeta & { output: AiPhotoCheck }>;
   /** Lê as roupas de uma imagem de referência (tela 34). */
   analyzeReference(input: ClassifyInput): Promise<AiCallMeta & { output: AiReference }>;
+  /** Lê uma peça que o usuário pensa em comprar, por imagem ou descrição. */
+  describeWish(input: DescribeWishInput): Promise<AiCallMeta & { output: AiWishItem }>;
+  /** Parecer sobre a compra e combinações com o guarda-roupa. */
+  assessWish(input: AssessWishInput): Promise<AiCallMeta & { output: AiWishVerdict }>;
+  /** Procura a peça em lojas, com busca na web. Só devolve endereços que a busca trouxe. */
+  findStores(input: FindStoresInput): Promise<AiCallMeta & { output: StoreSearchOutput }>;
 }
 
 export type AiErrorCode =

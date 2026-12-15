@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   blendWithReferences,
+  computeWishFit,
+  normalizeProductUrl,
+  pairsWith,
+  wishCandidates,
   summarizeReferences,
   GenerateLooksRequestSchema,
   ItemAttributesSchema,
@@ -212,5 +216,65 @@ describe("referências de estilo no pedido de look", () => {
     expect(one).toEqual({ CASUAL: 0.9, OLD_MONEY: 0.1 });
     const many = blendWithReferences(base, Array.from({ length: 9 }, () => ({ style_affinities: { OLD_MONEY: 1 } })));
     expect(many).toEqual({ CASUAL: 0.6, OLD_MONEY: 0.4 });
+  });
+});
+
+describe("lista de desejos", () => {
+  const navy = { name: "Azul-marinho", family: "NAVY", hex: "#1F2A44" } as const;
+  const red = { name: "Vermelho", family: "RED", hex: "#B93A3A" } as const;
+  const green = { name: "Verde", family: "GREEN", hex: "#5B6341" } as const;
+  const context = { current: { CASUAL: 0.8 }, desired: { SMART_CASUAL: 1 }, avoidedColors: [] as string[] };
+  const { id: _id, availability: _a, ...wish } = item({
+    category: "TOP",
+    subcategory: "LINEN_SHIRT",
+    colorPrimary: navy,
+    styleAffinities: { SMART_CASUAL: 0.8, CASUAL: 0.4 },
+  });
+
+  it("pairsWith exige ocasião e clima em comum e evita cores e estampas brigando", () => {
+    const chino = item({ category: "BOTTOM", subcategory: "CHINO" });
+    expect(pairsWith(wish, chino)).toBe(true);
+    expect(pairsWith(wish, item({ category: "TOP", subcategory: "POLO" }))).toBe(false);
+    expect(pairsWith(wish, item({ category: "BOTTOM", subcategory: "TAILORED_TROUSERS", formalityMin: 4, formalityMax: 5 }))).toBe(false);
+    expect(pairsWith(wish, item({ category: "BOTTOM", subcategory: "JEANS", climates: ["COLD"] }))).toBe(false);
+    expect(pairsWith({ ...wish, colorPrimary: red }, item({ category: "BOTTOM", subcategory: "CHINO", colorPrimary: green }))).toBe(false);
+    expect(pairsWith({ ...wish, pattern: "STRIPED" }, item({ category: "BOTTOM", subcategory: "CHINO", pattern: "PLAID" }))).toBe(false);
+  });
+
+  it("conta pares, looks novos, peças parecidas e lacunas", () => {
+    const items = [
+      item({ category: "BOTTOM", subcategory: "CHINO" }),
+      item({ category: "BOTTOM", subcategory: "JEANS", climates: ["COLD"] }),
+      item({ category: "FOOTWEAR", subcategory: "LOAFER" }),
+      item({ category: "FOOTWEAR", subcategory: "CASUAL_SNEAKER" }),
+      item({ category: "TOP", subcategory: "LINEN_SHIRT", colorPrimary: navy, name: "Camisa marinho" }),
+      item({ category: "BOTTOM", subcategory: "CHINO", availability: "LAUNDRY" }),
+    ];
+    const fit = computeWishFit(wish, items, context);
+    expect(fit.pairCount).toBe(3);
+    expect(fit.pairTotal).toBe(4);
+    expect(fit.outfitCount).toBe(2);
+    expect(fit.similar.map((s) => s.name)).toEqual(["Camisa marinho"]);
+    expect(fit.fillsGap).toBe(true);
+    expect(fit.styleFit).toBe(80);
+    expect(fit.wardrobeCount).toBe(6);
+    expect(wishCandidates(wish, items)).toHaveLength(3);
+  });
+
+  it("cor evitada derruba a nota, e sem DNA o encaixe fica sem dado", () => {
+    const items = [item({ category: "BOTTOM", subcategory: "CHINO" }), item({ category: "FOOTWEAR", subcategory: "LOAFER" })];
+    const plain = computeWishFit(wish, items, context);
+    const avoided = computeWishFit(wish, items, { ...context, avoidedColors: ["NAVY"] });
+    expect(avoided.avoidedColor).toBe(true);
+    expect(avoided.score).toBe(plain.score - 20);
+    expect(computeWishFit(wish, [], { current: null, desired: null, avoidedColors: [] })).toMatchObject({ styleFit: null, score: 58, outfitCount: 0 });
+  });
+
+  it("normalizeProductUrl só aceita endereço público http(s)", () => {
+    expect(normalizeProductUrl("loja.com.br/p/1")).toBe("https://loja.com.br/p/1");
+    expect(normalizeProductUrl(" https://www.loja.com.br/p?x=1 ")).toBe("https://www.loja.com.br/p?x=1");
+    for (const bad of ["", "ftp://loja.com.br", "http://localhost:3000", "http://192.168.0.1/x", "http://[::1]/", "https://user:pw@loja.com.br", "https://servidor.internal/x", "javascript:alert(1)"]) {
+      expect(normalizeProductUrl(bad), bad).toBeNull();
+    }
   });
 });
