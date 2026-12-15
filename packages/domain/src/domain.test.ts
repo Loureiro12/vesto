@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  blendWithReferences,
+  summarizeReferences,
   GenerateLooksRequestSchema,
   ItemAttributesSchema,
   RequiredItemError,
@@ -174,5 +176,41 @@ describe("nome e clima", () => {
     expect(climateFromTemperature(24)).toBe("MILD");
     expect(climateFromTemperature(26)).toBe("HOT");
     expect(climateFromTemperature(34)).toBe("HOT");
+  });
+});
+
+describe("referências de estilo no pedido de look", () => {
+  const reference = (intent: "CURRENT" | "DESIRED", traits: string[], affinities: Record<string, number>, liked: string[] = []) => ({
+    intent,
+    traits,
+    style_affinities: affinities,
+    liked,
+  });
+
+  it("separa desejado de atual, conta o que se repete e junta o que ele gosta", () => {
+    const summary = summarizeReferences([
+      reference("DESIRED", ["Tons neutros", "Calça de alfaiataria"], { OLD_MONEY: 0.9 }, ["COLORS", "COMBINATION"]),
+      reference("DESIRED", ["tons neutros", "Mocassim"], { OLD_MONEY: 0.7, MINIMALIST: 0.6 }, ["COLORS"]),
+      reference("CURRENT", ["Jeans escuro"], { CASUAL: 0.8 }, ["INVALIDO"]),
+    ]);
+    expect(summary.total).toBe(3);
+    expect(summary.groups.map((g) => g.intent)).toEqual(["DESIRED", "CURRENT"]);
+    expect(summary.groups[0]).toMatchObject({ count: 2, styles: ["OLD_MONEY"] });
+    expect(summary.groups[0]!.traits[0]).toBe("Tons neutros (em 2 de 2)");
+    expect(summary.groups[1]!.traits).toEqual(["Jeans escuro"]);
+    expect(summary.liked).toEqual(["as cores (2)", "a combinação (1)"]);
+  });
+
+  it("sem referências devolve o resumo vazio", () => {
+    expect(summarizeReferences([])).toEqual({ total: 0, groups: [], liked: [] });
+  });
+
+  it("cada referência puxa 10% do DNA, até 40%", () => {
+    const base = { CASUAL: 1 };
+    expect(blendWithReferences(base, [])).toBe(base);
+    const one = blendWithReferences(base, [{ style_affinities: { OLD_MONEY: 1 } }]);
+    expect(one).toEqual({ CASUAL: 0.9, OLD_MONEY: 0.1 });
+    const many = blendWithReferences(base, Array.from({ length: 9 }, () => ({ style_affinities: { OLD_MONEY: 1 } })));
+    expect(many).toEqual({ CASUAL: 0.6, OLD_MONEY: 0.4 });
   });
 });

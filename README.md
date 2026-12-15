@@ -210,7 +210,7 @@ Todas estão marcadas no código como heurística e precisam de validação.
 - **DNA de estilo:** teste visual 70%, estilo declarado 20% e objetivo 10%, como no handoff. O estilo declarado entra só na afinidade atual e o objetivo só na desejada. O mapeamento objetivo → estilos e o critério de "inconclusivo" são meus (`packages/domain/src/onboarding.ts` e `dna.ts`).
 - **Fórmula do Style Gap:** cada peça vale o seu melhor encaixe em um dos estilos desejados, em vez da soma ponderada, que nunca chega perto de 100 para quem deseja mais de um estilo (`packages/domain/src/style-gap.ts`).
 - **Cobertura "Boa":** 4 partes de cima, 3 de baixo, 3 calçados e 2 casacos disponíveis.
-- **Referências de estilo:** não alteram o DNA; entram como preferência no prompt dos looks.
+- **Referências de estilo:** não alteram o DNA gravado nem a tela de Evolução. Na geração de looks entram com peso próprio: separadas em "estilo que quer ter" e "estilo que já usa" (cada modo de look segue um grupo), com as características mais repetidas, os estilos que reforçam e o que o usuário marcou que gosta nelas. Também puxam a direção de estilo do pedido, 10% por referência até 40%.
 - **Limites:** 20 prévias por mês, 20 categorias e 12 referências.
 - **Faixa de formalidade por ocasião:** em `packages/domain/src/taxonomy.ts`.
 - **Faixas de temperatura:** abaixo de 16 °C é frio, de 26 °C em diante é quente e o intervalo é ameno (`climateFromTemperature`).

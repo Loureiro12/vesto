@@ -18,6 +18,7 @@ import {
   SUBCATEGORIES,
   categoryOf,
 } from "./taxonomy.ts";
+import { EMPTY_REFERENCE_INSIGHTS, type ReferenceInsights } from "./onboarding.ts";
 
 const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "hexadecimal no formato #RRGGBB");
 
@@ -208,7 +209,8 @@ export type LookContext = {
   avoidedColors: string[];
   restrictions: string[];
   dressCode: string | null;
-  referenceTraits: string[];
+  /** Resumo das referências de estilo salvas pelo usuário. */
+  references: ReferenceInsights;
   dismissalFeedback: string[];
 };
 
@@ -216,7 +218,7 @@ export const EMPTY_LOOK_CONTEXT: LookContext = {
   avoidedColors: [],
   restrictions: [],
   dressCode: null,
-  referenceTraits: [],
+  references: EMPTY_REFERENCE_INSIGHTS,
   dismissalFeedback: [],
 };
 

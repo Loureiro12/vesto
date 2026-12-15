@@ -191,10 +191,21 @@ describe("preferências no prompt de looks", () => {
         avoidedColors: ["Preto", "Rosa"],
         restrictions: ["Não uso sapato social"],
         dressCode: null,
-        referenceTraits: ["Tons neutros"],
+        references: {
+          total: 3,
+          groups: [
+            { intent: "DESIRED", count: 2, traits: ["Tons neutros (em 2 de 2)", "Calça de alfaiataria"], styles: ["OLD_MONEY"] },
+            { intent: "CURRENT", count: 1, traits: ["Jeans escuro"], styles: [] },
+          ],
+          liked: ["as cores (2)", "a combinação (1)"],
+        },
         dismissalFeedback: ["Formal demais em looks para Restaurante (2 vezes)"],
       },
     });
+    expect(text).toContain("Referências de estilo salvas por ele (3)");
+    expect(text).toContain("- Do estilo que ele quer ter (2): Tons neutros (em 2 de 2), Calça de alfaiataria | estilos que reforçam: OLD_MONEY");
+    expect(text).toContain("- Do estilo que ele já usa (1): Jeans escuro");
+    expect(text).toContain("- O que ele marcou que gosta nelas: as cores (2), a combinação (1)");
     expect(text).toContain("Preferências do usuário");
     expect(text).toContain("- Cores que evita: Preto, Rosa");
     expect(text).toContain("  - Formal demais em looks para Restaurante (2 vezes)");
@@ -206,9 +217,10 @@ describe("preferências no prompt de looks", () => {
     const text = buildLooksUserMessage({
       request: request(),
       candidates: items.map((item, i) => ({ ...item, ref: `p${i + 1}` })),
-      context: { avoidedColors: [], restrictions: [], dressCode: null, referenceTraits: [], dismissalFeedback: [] },
+      context: { avoidedColors: [], restrictions: [], dressCode: null, references: { total: 0, groups: [], liked: [] }, dismissalFeedback: [] },
     });
     expect(text).not.toContain("Preferências do usuário");
+    expect(text).not.toContain("Referências de estilo");
   });
 });
 

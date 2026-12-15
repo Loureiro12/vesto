@@ -200,6 +200,84 @@ export function reinforcedStyles(references: { style_affinities: Affinities }[])
     .slice(0, 2);
 }
 
+/** O que a geração de looks sabe sobre um grupo de referências (do estilo atual ou do desejado). */
+export type ReferenceGroup = {
+  intent: ReferenceIntent;
+  count: number;
+  /** Características mais repetidas, com a contagem quando aparecem em mais de uma. */
+  traits: string[];
+  /** Estilos que o grupo reforça. */
+  styles: Style[];
+};
+
+/** Resumo das referências de estilo que acompanha o pedido de look. */
+export type ReferenceInsights = {
+  total: number;
+  groups: ReferenceGroup[];
+  /** O que o usuário marcou que gostou nelas, do mais ao menos citado. */
+  liked: string[];
+};
+
+export const EMPTY_REFERENCE_INSIGHTS: ReferenceInsights = { total: 0, groups: [], liked: [] };
+
+type ReferenceRow = { traits: string[]; style_affinities: Affinities; intent: ReferenceIntent; liked: string[] };
+
+/**
+ * Resume as referências analisadas para o pedido de look: separa as do estilo
+ * desejado das do estilo atual (cada modo de look segue um grupo), conta o que
+ * se repete e junta o que o usuário disse gostar nelas.
+ */
+export function summarizeReferences(references: ReferenceRow[]): ReferenceInsights {
+  if (references.length === 0) return EMPTY_REFERENCE_INSIGHTS;
+  const groups = (["DESIRED", "CURRENT"] as const).flatMap((intent): ReferenceGroup[] => {
+    const group = references.filter((r) => r.intent === intent);
+    if (group.length === 0) return [];
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const reference of group) {
+      for (const trait of new Set(reference.traits.map((t) => t.trim()).filter(Boolean))) {
+        const entry = counts.get(trait.toLowerCase()) ?? { label: trait, count: 0 };
+        entry.count += 1;
+        counts.set(trait.toLowerCase(), entry);
+      }
+    }
+    const traits = [...counts.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6)
+      .map((t) => (t.count > 1 ? `${t.label} (em ${t.count} de ${group.length})` : t.label));
+    return [{ intent, count: group.length, traits, styles: reinforcedStyles(group) }];
+  });
+  const likes = new Map<ReferenceLike, number>();
+  for (const reference of references) {
+    for (const like of new Set(reference.liked)) {
+      if ((REFERENCE_LIKES as readonly string[]).includes(like)) likes.set(like as ReferenceLike, (likes.get(like as ReferenceLike) ?? 0) + 1);
+    }
+  }
+  const liked = [...likes.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([like, count]) => `${REFERENCE_LIKE_LABELS[like].toLowerCase()} (${count})`);
+  return { total: references.length, groups, liked };
+}
+
+/** Peso máximo das referências sobre o DNA e quanto cada referência acrescenta. */
+export const REFERENCE_BLEND = { perReference: 0.1, max: 0.4 } as const;
+
+/**
+ * Aproxima as afinidades do DNA da média das referências. Cada referência
+ * puxa 10%, até 40%: o questionário continua sendo a base, e uma foto só não
+ * muda a direção. Vale só para o pedido de look; o DNA gravado não muda.
+ */
+export function blendWithReferences(base: Affinities, references: { style_affinities: Affinities }[]): Affinities {
+  if (references.length === 0) return base;
+  const weight = Math.min(REFERENCE_BLEND.max, references.length * REFERENCE_BLEND.perReference);
+  const blended: Affinities = {};
+  for (const style of STYLES) {
+    const mean = references.reduce((sum, r) => sum + (r.style_affinities[style] ?? 0), 0) / references.length;
+    const value = (base[style] ?? 0) * (1 - weight) + mean * weight;
+    if (value > 0) blended[style] = Math.round(value * 1000) / 1000;
+  }
+  return blended;
+}
+
 export const NAME_MAX_LENGTH = 40;
 
 /** Limpa o nome digitado: espaços nas pontas e no meio, tamanho máximo. */
