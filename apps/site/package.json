@@ -1,0 +1,9 @@
+{
+  "name": "@vesto/site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Site de divulgação do Vestory (página estática, sem build)",
+  "scripts": {
+    "dev": "python3 -m http.server 4321 --bind 127.0.0.1"
+  }
+}

@@ -1,0 +1,39 @@
+/* Vestory — estilos globais e animações.
+   Cores: Forest #34483A · Charcoal #202420 · Ivory #F5F3ED · Sand #D6C8B2 · Sage #A7AD9B
+   Fontes: Space Grotesk (títulos) e Inter (texto), Google Fonts. */
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#202420;background:#F5F3ED}
+a{color:#34483A}a:hover{color:#202420}
+.loja:hover{background:#34483A !important}
+.loja-claro:hover{background:#FFFFFF !important}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0}
+@keyframes subir{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:none}}
+@keyframes flutuar{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.entra{animation:subir .9s cubic-bezier(.2,.7,.2,1) both}
+.d1{animation-delay:.15s}.d2{animation-delay:.3s}
+.flutua{animation:flutuar 6s ease-in-out infinite}
+.flutua-b{animation:flutuar 7s ease-in-out -3s infinite}
+@supports (animation-timeline: view()){.revela{animation:subir linear both;animation-timeline:view();animation-range:entry 0% cover 30%}}
+.cartao{transition:translate .3s ease}.cartao:hover{translate:0 -6px}
+.loja,.loja-claro{transition:background .2s,translate .2s}.loja:hover,.loja-claro:hover{translate:0 -2px}
+@keyframes correr{to{transform:translateX(-50%)}}
+.faixa{display:flex;width:max-content;animation:correr 40s linear infinite}
+.faixa:hover{animation-play-state:paused}
+@keyframes abrir{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.abre{animation:abrir .3s ease both}
+.selo{animation:flutuar 5s ease-in-out -1s infinite}
+.selo-b{animation:flutuar 6.5s ease-in-out -4s infinite}
+@media (max-width: 640px){.selo,.selo-b{display:none !important}}
+.topo-fixo{position:sticky;top:0;z-index:10;background:rgba(245,243,237,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #DDDCD5}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+
+/* Acréscimos da implementação (o que está acima veio do design). */
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+picture{display:block}
+/* width/height nos <img> reservam o espaço; a altura real segue a largura. */
+picture img{height:auto}
+a:focus-visible,button:focus-visible{outline:3px solid #34483A;outline-offset:3px;border-radius:8px}
+footer a:focus-visible,#como-funciona a:focus-visible,.loja-claro:focus-visible{outline-color:#D6C8B2}
+/* Revelar ao rolar onde não há animation-timeline (Safari e Firefox): js/revela.js liga a classe no <html>. */
+.revela-js .revela{opacity:0;transform:translateY(32px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1),translate .3s ease}
+.revela-js .revela.visivel{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.revela-js .revela{opacity:1;transform:none}}
