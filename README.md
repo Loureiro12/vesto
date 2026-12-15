@@ -165,8 +165,12 @@ A seção "Recursos" tem um índice com as seis funções e um bloco para cada u
 
 **Lista de espera:** o formulário (`js/lista.js`) chama a função `join_waitlist` do Supabase com a chave pública. A tabela `waitlist` não é legível pela API; veja os e-mails no painel. Precisa da migration `20261217000000_waitlist.sql` na nuvem (`supabase db push`). Em `localhost`, o formulário usa o Supabase local.
 
+**Páginas de texto:** `privacidade.html`, `termos.html` e `contato.html`. O topo e o rodapé são cópias dos da página inicial: ao mudar um, mude nos quatro arquivos. A política descreve o que o código faz; ao coletar um dado novo ou trocar de fornecedor, atualize o texto e a data.
+
 Antes de publicar ainda falta:
 
+- **Dados do responsável:** trocar `{{RESPONSAVEL}}`, `{{DOCUMENTO}}`, `{{CIDADE_UF}}` e `{{EMAIL_CONTATO}}` nas três páginas (`grep -n '{{' apps/site/*.html` mostra o que resta) e pedir revisão jurídica.
+- **Links no app:** com o domínio definido, preencher `EXPO_PUBLIC_PRIVACY_URL` e `EXPO_PUBLIC_TERMS_URL` em `apps/mobile/eas.json` e gerar um novo build. Sem elas, o app não mostra os links.
 - **Lojas:** aparecem como "Em breve", sem link. No lançamento, trocar as listas `.em-breve` pelos selos oficiais com os links reais.
 - **Android:** a página promete o app para os dois sistemas; hoje só há build de iOS.
 - **Perguntas frequentes:** as respostas de "O Vestory é gratuito?" e "O que acontece com a minha foto?" descrevem o que o app faz hoje e precisam de validação (a segunda, jurídica).

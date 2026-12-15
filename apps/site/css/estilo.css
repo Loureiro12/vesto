@@ -93,3 +93,24 @@ footer a:focus-visible,#como-funciona a:focus-visible{outline-color:#D6C8B2}
 #lista-aviso{margin:0;font-size:16px;line-height:1.5;font-weight:600;color:#34483A}#lista-aviso:not(:empty){margin-top:12px}.lista-campos[hidden]+#lista-aviso{margin-top:0;font-size:19px}
 #lista-aviso.erro{color:#A3302B}
 .isca{position:absolute;left:-9999px}
+
+/* Páginas de texto: privacidade, termos e contato. */
+.texto{max-width:720px;margin:0 auto;padding:64px 24px 96px;font-size:17px;line-height:1.65;color:#4A524A;overflow-wrap:break-word}
+.texto h1{font-size:clamp(36px,5vw,56px);font-weight:700;line-height:1.08;letter-spacing:-1.5px;color:#202420}
+.texto h2{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.4px;color:#202420}
+.texto h3{margin-top:24px;font-size:18px;font-weight:600;color:#202420}
+.texto p{margin:12px 0 0}.texto h3+p{margin-top:4px}
+.texto ul,.texto ol{margin:12px 0 0;padding-left:22px}.texto li+li{margin-top:8px}
+.texto strong{font-weight:600;color:#202420}
+.texto section{margin-top:56px}
+.texto .texto-data{font-size:15px;color:#626B62}
+.texto .texto-abertura{margin-top:24px;font-size:20px;line-height:1.55}
+.texto-resumo{margin-top:40px;padding:28px;border-radius:24px;background:#E9E6DD}
+.texto-resumo h2,.texto-indice h2{font-size:20px}
+.texto-indice{margin-top:40px}.texto-indice li+li{margin-top:4px}.texto-indice a{display:inline-block;padding:4px 0}
+.texto-tabela{margin-top:16px;overflow-x:auto}
+.texto table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.5}
+.texto th,.texto td{padding:12px 16px 12px 0;border-bottom:1px solid #DDDCD5;text-align:left;vertical-align:top}
+.texto th{font-weight:600;color:#202420}
+.texto .cta{display:inline-flex;max-width:100%;overflow-wrap:anywhere}
+.texto a:focus-visible,.texto-tabela:focus-visible{outline:3px solid #34483A;outline-offset:3px}
