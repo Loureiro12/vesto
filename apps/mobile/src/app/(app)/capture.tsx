@@ -1,7 +1,8 @@
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { LIMITS } from "@vesto/domain";
 import { createManualItem, useItems } from "@/lib/api";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
@@ -12,6 +13,58 @@ import { color, radius, typography } from "@/ui/theme";
 
 // Tela 14 (Captura de peça). A POC usa a câmera e a galeria do sistema no
 // lugar do visor próprio do design; o restante do fluxo é o mesmo.
+
+type TipIconName = "single" | "frame" | "background" | "light";
+
+const TIPS: { icon: TipIconName; title: string; detail: string }[] = [
+  { icon: "single", title: "Uma peça por foto", detail: "Sem outras roupas ou objetos por perto." },
+  { icon: "frame", title: "A peça inteira e aberta", detail: "Estique sobre a cama ou a mesa, ou pendure no cabide." },
+  { icon: "background", title: "Fundo liso", detail: "De preferência de cor diferente da peça." },
+  { icon: "light", title: "Boa luz", detail: "Perto da janela, sem flash e sem sombra forte." },
+];
+
+const STROKE = { stroke: color.dark.text, strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
+
+/** Ícones de traço das dicas, no mesmo padrão da barra inferior (24 px). */
+function TipIcon({ name }: { name: TipIconName }) {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      {name === "single" && <Path d="M8.5 4 4 6.500l1.500 3.500L7.500 9v11h9V9l2 1 1.500-3.500L15.500 4a3.500 3.500 0 0 1-7 0Z" {...STROKE} />}
+      {name === "frame" && <Path d="M4 8.500V5.500A1.500 1.500 0 0 1 5.500 4h3M15.500 4h3A1.500 1.500 0 0 1 20 5.500v3M20 15.500v3a1.500 1.500 0 0 1-1.500 1.500h-3M8.500 20h-3A1.500 1.500 0 0 1 4 18.500v-3" {...STROKE} />}
+      {name === "background" && (
+        <>
+          <Rect x={4} y={4} width={16} height={16} rx={3} {...STROKE} />
+          <Path d="M9 12.500l2.200 2.200L15.500 10" {...STROKE} />
+        </>
+      )}
+      {name === "light" && (
+        <>
+          <Circle cx={12} cy={12} r={3.6} {...STROKE} />
+          <Path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600 18 18M18 6l-1.400 1.400M7.400 16.600 6 18" {...STROKE} />
+        </>
+      )}
+    </Svg>
+  );
+}
+
+/** Exemplo de enquadramento: a peça aberta, sozinha, dentro da moldura. */
+function GuideIllustration() {
+  return (
+    <View style={styles.illustration} accessibilityRole="image" accessibilityLabel="Exemplo: uma camisa aberta, sozinha, centralizada na foto">
+      <Svg width={80} height={80} viewBox="0 0 96 96">
+        <Path
+          d="M36 14 16 24l7 16 9-4v44h32V36l9 4 7-16-20-10a12 12 0 0 1-24 0Z"
+          fill={color.dark.text}
+          fillOpacity={0.12}
+          stroke={color.dark.text}
+          strokeWidth={2.2}
+          strokeLinejoin="round"
+        />
+        <Path d="M48 30v50" stroke={color.dark.text} strokeOpacity={0.45} strokeWidth={1.6} strokeDasharray="2 5" strokeLinecap="round" />
+      </Svg>
+    </View>
+  );
+}
 
 type Busy = "camera" | "gallery" | "samples" | "manual" | null;
 
@@ -129,14 +182,23 @@ export default function Capture() {
         </>
       }
     >
-      <View style={styles.viewfinder}>
-        <View style={styles.guide} />
-        <View style={styles.hint}>
-          <Text style={[typography.bodySm, { color: color.dark.text, textAlign: "center" }]}>
-            Uma peça por foto, em superfície plana ou no cabide. Fundo liso ajuda.
-          </Text>
+      <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent} showsVerticalScrollIndicator={false}>
+        <GuideIllustration />
+        <Text style={[typography.titleSection, { color: color.dark.text, textAlign: "center" }]}>Como tirar uma boa foto</Text>
+        <View style={{ gap: 12 }}>
+          {TIPS.map((tip) => (
+            <View key={tip.title} style={styles.tip}>
+              <View style={styles.tipIcon}>
+                <TipIcon name={tip.icon} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={[typography.bodyMd, styles.tipTitle]}>{tip.title}</Text>
+                <Text style={[typography.bodySm, { color: color.dark.textMuted }]}>{tip.detail}</Text>
+              </View>
+            </View>
+          ))}
         </View>
-      </View>
+      </ScrollView>
       {remaining === 0 && (
         <Text style={[typography.bodyMd, styles.message]}>Você chegou ao limite de {LIMITS.items} peças. Exclua uma para cadastrar outra.</Text>
       )}
@@ -152,9 +214,12 @@ export default function Capture() {
 
 const styles = StyleSheet.create({
   sending: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 24 },
-  viewfinder: { flex: 1, backgroundColor: color.dark.surface, borderRadius: radius.sheet, alignItems: "center", justifyContent: "center", padding: 16 },
-  guide: { width: "70%", aspectRatio: 260 / 320, borderRadius: radius.control, borderWidth: 2, borderStyle: "dashed", borderColor: color.dark.textMuted },
-  hint: { position: "absolute", left: 16, right: 16, bottom: 16, backgroundColor: color.dark.background, borderRadius: radius.segment, padding: 12 },
+  panel: { flex: 1, backgroundColor: color.dark.surface, borderRadius: radius.sheet },
+  panelContent: { flexGrow: 1, justifyContent: "center", gap: 16, padding: 20 },
+  illustration: { alignSelf: "center", width: 108, height: 108, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 2, borderStyle: "dashed", borderColor: color.dark.textMuted },
+  tip: { flexDirection: "row", alignItems: "center", gap: 12 },
+  tipIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: color.dark.background },
+  tipTitle: { color: color.dark.text, fontFamily: typography.button.fontFamily },
   message: { color: "#F2C9C0", textAlign: "center" },
   light: { backgroundColor: color.dark.text, borderColor: color.dark.text },
   outline: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: color.dark.textMuted, minHeight: 52 },
