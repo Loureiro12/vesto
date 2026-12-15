@@ -137,6 +137,18 @@ Nenhum dos dois foi exercitado contra os provedores reais. A Apple exige "Entrar
 - **Temperatura:** com a permissão, o app consulta o Open-Meteo direto do aparelho e mostra a temperatura no Início, em "Look de hoje" e em "Criar look", onde o clima já vem preenchido. A temperatura acompanha o pedido de look enquanto o usuário não trocar o clima à mão.
 - **Privacidade:** a posição é arredondada para uma casa decimal (cerca de 11 km) antes de sair do aparelho e não é guardada no app nem no banco. O Open-Meteo é gratuito para uso não comercial; o handoff já pedia para validar a licença comercial antes do lançamento.
 
+### Lista de desejos
+
+Peças que o usuário pensa em comprar, em Guarda-roupa → Lista de desejos (ou pelo cartão do Início). Não está no handoff.
+
+- **Entrada:** foto ou print, descrição em texto, link da loja, ou qualquer combinação. Com link, a função lê título, descrição, preço e imagem das marcações da página (Open Graph e JSON-LD); muitas lojas bloqueiam leitura automática, e nesse caso vale a descrição ou o print.
+- **Análise (`analyze-wish`):** o Claude preenche a mesma ficha das peças do guarda-roupa; o código mede o encaixe no estilo desejado, quantas peças combinam, quantos looks novos ela abre, repetição e cor evitada (`computeWishFit`); o Claude dá o parecer (vale a compra, vale pensar, melhor não agora) e monta até três combinações, validadas pelo mesmo código dos looks. Pode ser refeita quando o guarda-roupa muda.
+- **Busca em lojas (`find-wish-stores`):** só a pedido, usa a busca na web da API da Anthropic (cobrada à parte, por isso o limite de 15 por mês). Só entram endereços que vieram nos resultados da busca; o que o modelo escrever de memória é descartado.
+- **"Comprei":** leva a peça para o guarda-roupa com a ficha preenchida e a imagem do desejo, parando na revisão.
+- **Segurança do link:** o endereço vem do usuário e é buscado pelo servidor, então só passam `http(s)` de sites públicos; IP literal, nomes locais e redirecionamentos para rede interna são recusados (`normalizeProductUrl` e `supabase/functions/_shared/product-page.ts`).
+
+Para publicar: `supabase db push` (tabelas `wishlist_items` e `store_searches`) e `supabase functions deploy analyze-wish find-wish-stores`. A busca na web precisa estar habilitada na organização, no Console da Anthropic.
+
 ### Site de divulgação
 
 `apps/site` é a página que apresenta o app e leva para as lojas: HTML, CSS e dois scripts pequenos, sem framework e sem build. Para ver:
@@ -169,7 +181,7 @@ pnpm e2e:mobile  # ponta a ponta do app; precisa também de `pnpm mobile` e do s
 
 Os testes de remoção de fundo só rodam com o serviço de imagens no ar; sem ele, são pulados.
 
-`e2e:mobile` percorre a jornada inteira (onboarding, conta, peças, look, provador, organização, Style Gap, perfil, sair, entrar e excluir a conta). Foi escrito para os provedores fake e apaga os dados do Expo Go no simulador antes de começar.
+`e2e:mobile` percorre a jornada inteira (onboarding, conta, peças, lista de desejos, look, provador, organização, Style Gap, perfil, sair, entrar e excluir a conta). Foi escrito para os provedores fake e apaga os dados do Expo Go no simulador antes de começar.
 
 ## O que o app cobre
 
@@ -197,6 +209,7 @@ Das 36 telas do handoff, 35 estão no app. A 27 (Histórico) foi substituída pe
 | 26 Perfil | DNA, uso do beta, edição de objetivo, rotina e preferências, privacidade, excluir conta, sair |
 | 28, 29, 31, 32 Provador | Foto com autorização, verificação, prévia, prévia automática, medidas e "Apagar foto e todas as prévias" |
 | 33, 34 Referências de estilo | Até 12 imagens; a IA lê só as roupas e o app mostra o que elas têm em comum |
+| Lista de desejos (fora do handoff) | Peça por foto, descrição ou link; parecer, combinações com o guarda-roupa, busca em lojas e "Comprei" |
 
 Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage; limites de 20 categorias e 12 referências (triggers; o limite de 50 peças está suspenso por enquanto); 30 gerações e 20 prévias por mês (o limite de 60 classificações por mês também está suspenso por enquanto); composição do look; peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome limite. "Excluir conta e fotos" apaga o Storage e o usuário, e as tabelas saem em cascata.
 
@@ -211,7 +224,8 @@ Todas estão marcadas no código como heurística e precisam de validação.
 - **Fórmula do Style Gap:** cada peça vale o seu melhor encaixe em um dos estilos desejados, em vez da soma ponderada, que nunca chega perto de 100 para quem deseja mais de um estilo (`packages/domain/src/style-gap.ts`).
 - **Cobertura "Boa":** 4 partes de cima, 3 de baixo, 3 calçados e 2 casacos disponíveis.
 - **Referências de estilo:** não alteram o DNA gravado nem a tela de Evolução. Na geração de looks entram com peso próprio: separadas em "estilo que quer ter" e "estilo que já usa" (cada modo de look segue um grupo), com as características mais repetidas, os estilos que reforçam e o que o usuário marcou que gosta nelas. Também puxam a direção de estilo do pedido, 10% por referência até 40%.
-- **Limites:** 20 prévias por mês, 20 categorias e 12 referências.
+- **Limites:** 20 prévias por mês, 20 categorias, 12 referências, 30 peças na lista de desejos e 15 buscas em lojas por mês.
+- **Lista de desejos:** a regra de "combina" (`pairsWith`: ocasião e clima em comum, no máximo uma peça estampada, no máximo uma cor fora dos neutros) e a nota geral (metade estilo, metade versatilidade, com ajustes por repetição, lacuna e cor evitada) estão em `packages/domain/src/wishlist.ts`.
 - **Faixa de formalidade por ocasião:** em `packages/domain/src/taxonomy.ts`.
 - **Faixas de temperatura:** abaixo de 16 °C é frio, de 26 °C em diante é quente e o intervalo é ameno (`climateFromTemperature`).
 - **Próximo passo do Início:** sugere a peça disponível mais alinhada ao estilo desejado que ainda não entrou em nenhum look usado; nunca sugere compra (`nextStep` em `packages/domain/src/style-gap.ts`).

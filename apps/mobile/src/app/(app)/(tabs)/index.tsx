@@ -184,6 +184,20 @@ export default function Home() {
         />
       </View>
 
+      <Pressable
+        testID="home-wishlist"
+        accessibilityRole="button"
+        accessibilityHint="Abre a lista de peças que você pensa em comprar"
+        onPress={() => router.push("/wishlist")}
+        style={({ pressed }) => [styles.today, pressed && { opacity: 0.85 }]}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[typography.titleSection, { color: color.text.primary }]}>Lista de desejos</Text>
+          <Text style={[typography.bodySm, { color: color.text.secondary }]}>Veja se uma peça combina com você antes de comprar</Text>
+        </View>
+        <Text style={{ fontSize: 22, color: color.text.secondary }}>›</Text>
+      </Pressable>
+
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu diário</Text>
         {recent.length > 0 && (

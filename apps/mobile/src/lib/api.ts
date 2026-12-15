@@ -27,6 +27,16 @@ import {
   type OutfitType,
   type Slot,
   type WardrobeItemRow,
+  WISH_COLUMNS,
+  WISH_LIMITS,
+  originalPath,
+  parseWish,
+  wishImagePath,
+  type AnalyzeWishResponse,
+  type FindWishStoresResponse,
+  type ParsedWish,
+  type WishRow,
+  type WishSource,
 } from "@vesto/domain";
 import { ensureSession, supabase } from "./supabase";
 
@@ -65,6 +75,8 @@ export const keys = {
   previewUsage: ["preview-usage"] as const,
   categories: ["categories"] as const,
   references: ["references"] as const,
+  wishes: ["wishes"] as const,
+  storeUsage: ["store-usage"] as const,
 };
 
 /** Todas as peças do usuário. Faz polling enquanto houver peça em processamento. */
@@ -701,4 +713,192 @@ export function useDeleteReference() {
 /** Excluir conta e fotos: o backend apaga o Storage e o usuário; as tabelas saem em cascata. */
 export async function deleteAccount(): Promise<void> {
   await invoke("delete-account", { confirm: "EXCLUIR" });
+}
+
+/** Desejo com os campos de análise já lidos e validados. */
+export type Wish = WishRow & ParsedWish;
+
+/** Uma análise ou busca em andamento há mais tempo que isto é tratada como perdida. */
+const WISH_TIMEOUT_MS = 3 * 60 * 1000;
+const recent = (wish: Pick<WishRow, "updated_at">) => Date.now() - new Date(wish.updated_at).getTime() < WISH_TIMEOUT_MS;
+export const isAnalyzing = (wish: Pick<WishRow, "status" | "updated_at">) => wish.status === "PROCESSING" && recent(wish);
+export const isSearchingStores = (wish: Pick<WishRow, "stores_status" | "updated_at">) => wish.stores_status === "SEARCHING" && recent(wish);
+
+/** Lista de desejos. Faz polling enquanto houver análise ou busca em andamento. */
+export function useWishes() {
+  return useQuery({
+    queryKey: keys.wishes,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("wishlist_items")
+        .select(WISH_COLUMNS)
+        .order("created_at", { ascending: false })
+        .returns<WishRow[]>();
+      if (error) throw new Error(error.message);
+      return data.map((row): Wish => ({ ...row, ...parseWish(row) }));
+    },
+    refetchInterval: (query) => (query.state.data?.some((w) => isAnalyzing(w) || isSearchingStores(w)) ? 2000 : false),
+  });
+}
+
+/** Pede a análise. A função grava READY ou FAILED; se a chamada nem chegou lá, o desejo não fica preso. */
+async function analyzeWish(wishId: string): Promise<void> {
+  try {
+    await invoke<AnalyzeWishResponse>("analyze-wish", { wishId });
+  } catch {
+    await supabase
+      .from("wishlist_items")
+      .update({ status: "FAILED", failure_reason: "Não conseguimos analisar esta peça agora. Tente de novo." })
+      .eq("id", wishId)
+      .eq("status", "PROCESSING");
+  }
+}
+
+export type NewWish = {
+  /** Foto já normalizada (JPEG), quando houver. */
+  bytes?: ArrayBuffer;
+  filename?: string | null;
+  description?: string;
+  productUrl?: string;
+};
+
+/** Cria o desejo, envia a foto e dispara a análise em segundo plano. Devolve o id para abrir o detalhe. */
+export function useAddWish() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: NewWish) => {
+      const userId = await ensureSession();
+      const source: WishSource = input.bytes ? "PHOTO" : input.productUrl ? "LINK" : "TEXT";
+      const { data, error } = await supabase
+        .from("wishlist_items")
+        .insert({
+          source,
+          description: input.description || null,
+          product_url: input.productUrl || null,
+          original_filename: input.filename ?? null,
+        })
+        .select("id")
+        .single<{ id: string }>();
+      if (error) {
+        throw new Error(
+          error.message.includes("WISHLIST_LIMIT_REACHED")
+            ? `Sua lista chegou ao limite de ${WISH_LIMITS.items} peças. Remova uma para adicionar outra.`
+            : "Não foi possível salvar o desejo. Verifique a conexão e tente de novo.",
+        );
+      }
+      if (input.bytes) {
+        const path = wishImagePath(userId, data.id);
+        const upload = await supabase.storage.from(WARDROBE_BUCKET).upload(path, input.bytes, { contentType: "image/jpeg", upsert: true });
+        if (upload.error) {
+          await supabase.from("wishlist_items").delete().eq("id", data.id);
+          throw new Error("Não conseguimos enviar a foto. Verifique a conexão e tente de novo.");
+        }
+        await supabase.from("wishlist_items").update({ image_path: path }).eq("id", data.id);
+      }
+      await client.invalidateQueries({ queryKey: keys.wishes });
+      void analyzeWish(data.id).finally(() => client.invalidateQueries({ queryKey: keys.wishes }));
+      return data.id;
+    },
+  });
+}
+
+/** "Analisar de novo": o guarda-roupa mudou, ou a primeira análise falhou. */
+export function useReanalyzeWish() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (wishId: string) => {
+      client.setQueryData<Wish[]>(keys.wishes, (rows) =>
+        rows?.map((row) => (row.id === wishId ? { ...row, status: "PROCESSING", failure_reason: null, updated_at: new Date().toISOString() } : row)),
+      );
+      await analyzeWish(wishId);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.wishes }),
+  });
+}
+
+export function useStoreSearchUsage() {
+  return useQuery({
+    queryKey: keys.storeUsage,
+    queryFn: async () => {
+      const { count, error } = await supabase.from("store_searches").select("id", { count: "exact", head: true }).gte("created_at", monthStartIso());
+      if (error) throw new Error(error.message);
+      return { used: count ?? 0, limit: WISH_LIMITS.storeSearchesPerMonth };
+    },
+  });
+}
+
+/** "Buscar em lojas": a IA procura a peça na web. Demora alguns segundos. */
+export function useFindStores() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (wishId: string) => {
+      client.setQueryData<Wish[]>(keys.wishes, (rows) =>
+        rows?.map((row) => (row.id === wishId ? { ...row, stores_status: "SEARCHING", stores_note: null, updated_at: new Date().toISOString() } : row)),
+      );
+      try {
+        return await invoke<FindWishStoresResponse>("find-wish-stores", { wishId });
+      } catch (error) {
+        await supabase
+          .from("wishlist_items")
+          .update({ stores_status: "FAILED", stores_note: error instanceof ApiError ? error.message : "Não conseguimos buscar em lojas agora." })
+          .eq("id", wishId)
+          .eq("stores_status", "SEARCHING");
+        throw error;
+      }
+    },
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: keys.wishes });
+      client.invalidateQueries({ queryKey: keys.storeUsage });
+    },
+  });
+}
+
+export function useDeleteWish() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (wish: Pick<WishRow, "id" | "image_path">) => {
+      if (wish.image_path) await supabase.storage.from(WARDROBE_BUCKET).remove([wish.image_path]);
+      const { error } = await supabase.from("wishlist_items").delete().eq("id", wish.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.wishes }),
+  });
+}
+
+/**
+ * "Comprei": a peça vai para o guarda-roupa com a ficha já preenchida e a
+ * imagem do desejo, e para na revisão para o usuário conferir. Devolve o id da
+ * peça criada.
+ */
+export function useBuyWish() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (wish: Pick<Wish, "id" | "image_path" | "attributes" | "original_filename">) => {
+      if (!wish.attributes) throw new Error("Esta peça ainda não foi analisada.");
+      const userId = await ensureSession();
+      const { data, error } = await supabase
+        .from("wardrobe_items")
+        .insert({
+          ...attributesToRow(wish.attributes),
+          source: wish.image_path ? "PHOTO" : "MANUAL",
+          status: "REVIEW_REQUIRED",
+          original_filename: wish.original_filename,
+        })
+        .select("id")
+        .single<{ id: string }>();
+      if (error) throw new Error(itemLimitMessage(error.message));
+      if (wish.image_path) {
+        // Sem a cópia, a peça segue sem foto; o usuário pode fotografar depois.
+        const path = originalPath(userId, data.id);
+        const copy = await supabase.storage.from(WARDROBE_BUCKET).copy(wish.image_path, path);
+        if (!copy.error) await supabase.from("wardrobe_items").update({ original_path: path }).eq("id", data.id);
+      }
+      await supabase.from("wishlist_items").update({ purchased_at: new Date().toISOString(), wardrobe_item_id: data.id }).eq("id", wish.id);
+      return data.id;
+    },
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.wishes });
+      client.invalidateQueries({ queryKey: keys.items });
+    },
+  });
 }

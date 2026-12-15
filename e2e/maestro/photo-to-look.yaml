@@ -222,6 +222,56 @@ appId: host.exp.Exponent
 - assertVisible: ".*Zz.*"
 - takeScreenshot: 12-guarda-roupa
 
+# Lista de desejos: descreve uma peça que pensa em comprar, recebe o parecer
+# com as combinações do guarda-roupa e busca a peça em lojas.
+- tapOn:
+    id: "wardrobe-wishlist"
+- assertVisible: "Antes de comprar, veja se faz sentido"
+- tapOn:
+    id: "wish-add-first"
+- assertVisible: "Nova peça desejada"
+- tapOn:
+    id: "wish-description"
+- inputText: "Jaqueta bomber verde-oliva"
+- tapOn: "Nova peça desejada"
+- tapOn:
+    id: "wish-submit"
+- extendedWaitUntil:
+    visible:
+      id: "wish-verdict"
+    timeout: 60000
+- assertVisible: "Jaqueta oliva"
+- takeScreenshot: 40-desejo-parecer
+- scrollUntilVisible:
+    element:
+      id: "wish-outfit"
+    direction: DOWN
+- takeScreenshot: 41-desejo-combinacoes
+- scrollUntilVisible:
+    element:
+      id: "wish-find-stores"
+    direction: DOWN
+- tapOn:
+    id: "wish-find-stores"
+- extendedWaitUntil:
+    visible:
+      id: "wish-offer"
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      text: "1 de 15 buscas usadas este mês"
+    direction: DOWN
+- takeScreenshot: 42-desejo-lojas
+- tapOn:
+    id: "nav-back"
+- assertVisible:
+    id: "wish-READY"
+- assertVisible: ".*Jaqueta oliva, (Vale.*|Melhor não agora)"
+- takeScreenshot: 43-lista-de-desejos
+- tapOn:
+    id: "nav-back"
+- assertVisible: "6 peças"
+
 # Telas 19 e 20: gera o look para um jantar.
 - tapOn:
     id: "create-look"

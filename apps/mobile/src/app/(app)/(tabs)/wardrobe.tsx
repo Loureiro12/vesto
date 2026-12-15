@@ -106,6 +106,16 @@ export default function Wardrobe() {
     </Pressable>
   );
 
+  const wishlistLink = (
+    <Pressable testID="wardrobe-wishlist" accessibilityRole="button" onPress={() => router.push("/wishlist")} style={styles.wishlist}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[typography.titleSection, { color: color.text.primary, fontSize: 15 }]}>Lista de desejos</Text>
+        <Text style={[typography.bodySm, { color: color.text.secondary }]}>Peças que você pensa em comprar</Text>
+      </View>
+      <Text style={{ fontSize: 22, color: color.text.secondary }}>›</Text>
+    </Pressable>
+  );
+
   if (ready.length === 0) {
     return (
       <Screen
@@ -125,6 +135,7 @@ export default function Wardrobe() {
           É o suficiente para o primeiro look. Sugestão: três partes de cima, três de baixo e dois calçados que você mais usa.
         </Text>
         <Progress count={0} />
+        {wishlistLink}
       </Screen>
     );
   }
@@ -141,6 +152,7 @@ export default function Wardrobe() {
       {offline && <OfflineBanner />}
       {pendingBanner}
       {ready.length < LIMITS.activationItems && <Progress count={ready.length} />}
+      {wishlistLink}
     </View>
   );
 
@@ -236,6 +248,7 @@ function Progress({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   addButton: { width: 48, height: 48, borderRadius: radius.control, backgroundColor: color.brand.primary, alignItems: "center", justifyContent: "center" },
+  wishlist: { minHeight: 64, borderRadius: radius.control, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10 },
   banner: { minHeight: 64, borderRadius: radius.control, backgroundColor: color.feedback.warningBg, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
   tile: { backgroundColor: color.background.surface, borderRadius: radius.tile, borderWidth: 1, borderColor: color.border.default, padding: 8, gap: 6 },
