@@ -161,6 +161,8 @@ Para publicar, basta servir a pasta `apps/site` em qualquer hospedagem de arquiv
 
 O layout veio do design e está em estilos inline no `index.html`; `css/estilo.css` guarda os estilos globais e as animações. Em relação ao design, a implementação acrescenta: prints em WebP com PNG de reserva, carregamento adiado das imagens abaixo da primeira tela, o efeito de revelar ao rolar também no Safari e no Firefox (`js/revela.js`), foco visível no teclado e rolagem suave até as âncoras.
 
+A seção "Recursos" tem um índice com as seis funções e um bloco para cada uma; ao lançar ou mudar uma função, atualize o índice, o bloco e a faixa que corre no topo. As telas são ilustrações, não capturas: a maioria sai de `fonte-telas/telas.html` com `bash apps/site/fonte-telas/gerar.sh` (Chrome e `cwebp`), e essa pasta não vai para a Vercel (`.vercelignore`).
+
 Antes de publicar ainda falta:
 
 - **Links das lojas:** os 4 botões marcados com `data-loja="pendente"` apontam para `#baixar`. Trocar pelos links reais e pelos selos oficiais da Apple e do Google.

@@ -37,3 +37,32 @@ footer a:focus-visible,#como-funciona a:focus-visible,.loja-claro:focus-visible{
 .revela-js .revela{opacity:0;transform:translateY(32px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1),translate .3s ease}
 .revela-js .revela.visivel{opacity:1;transform:none}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.revela-js .revela{opacity:1;transform:none}}
+
+/* Recursos: índice com todas as funções e um bloco para cada uma. */
+.recursos{max-width:1200px;margin:0 auto;padding:112px 24px 48px;display:flex;flex-direction:column;gap:112px}
+.recursos-topo{display:flex;flex-direction:column;gap:16px}
+.recursos h2{font-size:clamp(34px,4vw,48px);font-weight:700;line-height:1.1;letter-spacing:-1px;text-wrap:balance}
+.recursos p,.recursos ul{margin:0;padding:0}.recursos ul{list-style:none}
+.rotulo{font-size:13px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:#626B62}
+.indice{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:24px !important}
+.indice-item{display:flex;gap:16px;align-items:center;height:100%;box-sizing:border-box;padding:20px;border-radius:20px;background:#FFFFFF;border:1px solid #DDDCD5;color:#202420;text-decoration:none;transition:border-color .2s}
+.indice-item:hover{border-color:#34483A}
+.indice-icone{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:#E9E6DD;color:#34483A}
+.indice-texto{display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.45;color:#4A524A}
+.indice-texto strong{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;color:#202420}
+.recurso{display:flex;flex-wrap:wrap;gap:56px;align-items:center}
+.recurso.inverte{flex-direction:row-reverse}
+.recurso-texto{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.recurso h3{font-size:clamp(32px,3.6vw,44px);font-weight:700;line-height:1.1;letter-spacing:-1px}
+.recurso-resumo{font-size:18px;line-height:1.6;color:#4A524A}
+.recurso ul{display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.5}
+.recurso li{display:flex;gap:12px}.recurso li svg{flex-shrink:0;margin-top:2px;color:#34483A}
+.recursos .nota{padding:16px 18px;border-radius:16px;background:#E9E6DD;font-size:15px;line-height:1.55;color:#4A524A}
+.palco{flex:1 1 420px;min-width:0;box-sizing:border-box;display:flex;justify-content:center;align-items:flex-start;gap:20px;padding:40px 24px;border-radius:32px}
+.palco.sand{background:#D6C8B2}.palco.sage{background:#A7AD9B}.palco.charcoal{background:#202420}
+.aparelho{box-sizing:border-box;width:270px;min-width:0;padding:9px;border-radius:42px;background:#202420}
+.aparelho.claro{background:#F5F3ED}.aparelho.desce{margin-top:56px}
+.aparelho img{display:block;width:100%;aspect-ratio:390/844;border-radius:33px}
+@media (max-width:640px){.recursos{padding-top:80px;gap:80px}.recurso,.recurso.inverte{gap:32px}.recurso-texto,.palco{flex-basis:100%}.palco{padding:28px 16px;gap:12px}.aparelho{padding:6px;border-radius:30px}.aparelho img{border-radius:24px}.aparelho.desce{margin-top:32px}}
+/* No celular o topo fixo quebra em duas ou três linhas e fica mais alto. */
+@media (max-width:640px){html{scroll-padding-top:164px}}
