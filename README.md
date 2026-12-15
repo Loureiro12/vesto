@@ -30,6 +30,7 @@ Nomes internos não mudaram: o escopo dos pacotes (`@vesto/*`), o `slug` do Expo
 
 ```
 apps/mobile            App React Native (Expo SDK 58, Expo Router)
+apps/site              Site de divulgação (página estática, sem build)
 packages/domain        Taxonomia, contratos (zod), filtro de candidatas, regras de composição
 packages/ai            Prompts, esquemas de saída, provedores (Claude e fake) e validação dos looks
 packages/design-tokens Tokens do handoff prontos para o React Native
@@ -135,6 +136,26 @@ Nenhum dos dois foi exercitado contra os provedores reais. A Apple exige "Entrar
 - **Localização (opcional):** o app nunca pede a localização sozinho. O Início mostra "Ativar clima" e a tela de criar look mostra "Usar minha localização"; se o usuário negar, o convite some e o clima continua manual.
 - **Temperatura:** com a permissão, o app consulta o Open-Meteo direto do aparelho e mostra a temperatura no Início, em "Look de hoje" e em "Criar look", onde o clima já vem preenchido. A temperatura acompanha o pedido de look enquanto o usuário não trocar o clima à mão.
 - **Privacidade:** a posição é arredondada para uma casa decimal (cerca de 11 km) antes de sair do aparelho e não é guardada no app nem no banco. O Open-Meteo é gratuito para uso não comercial; o handoff já pedia para validar a licença comercial antes do lançamento.
+
+### Site de divulgação
+
+`apps/site` é a página que apresenta o app e leva para as lojas: HTML, CSS e dois scripts pequenos, sem framework e sem build. Para ver:
+
+```bash
+pnpm --filter @vesto/site dev   # http://127.0.0.1:4321
+```
+
+Para publicar, basta servir a pasta `apps/site` em qualquer hospedagem de arquivos estáticos (Vercel, Netlify, Cloudflare Pages, GitHub Pages), sem comando de build.
+
+O layout veio do design e está em estilos inline no `index.html`; `css/estilo.css` guarda os estilos globais e as animações. Em relação ao design, a implementação acrescenta: prints em WebP com PNG de reserva, carregamento adiado das imagens abaixo da primeira tela, o efeito de revelar ao rolar também no Safari e no Firefox (`js/revela.js`), foco visível no teclado e rolagem suave até as âncoras.
+
+Antes de publicar ainda falta:
+
+- **Links das lojas:** os 4 botões marcados com `data-loja="pendente"` apontam para `#baixar`. Trocar pelos links reais e pelos selos oficiais da Apple e do Google.
+- **Android:** a página diz que o app existe para Android; hoje só há build de iOS.
+- **Perguntas frequentes:** as respostas de "O Vestory é gratuito?" e "O que acontece com a minha foto?" descrevem o que o app faz hoje e precisam de validação (a segunda, jurídica).
+- **Rodapé:** Privacidade, Termos de uso e Contato apontam para `#topo`. A política de privacidade é exigida pelas lojas.
+- **Compartilhamento:** `og:image` (1200×630), `og:url`, link canônico e o Smart App Banner do iOS, marcados com `TODO` no `<head>`.
 
 ## Testes
 
