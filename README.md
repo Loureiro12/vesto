@@ -169,10 +169,10 @@ A seção "Recursos" tem um índice com as seis funções e um bloco para cada u
 
 **Páginas de texto:** `privacidade.html`, `termos.html` e `contato.html`. O topo e o rodapé são cópias dos da página inicial, também em `404.html`: ao mudar um, mude nos cinco arquivos. A política descreve o que o código faz; ao coletar um dado novo ou trocar de fornecedor, atualize o texto e a data.
 
-Antes de publicar ainda falta:
+Ainda falta:
 
-- **Dados do responsável:** trocar `{{RESPONSAVEL}}`, `{{DOCUMENTO}}`, `{{CIDADE_UF}}` e `{{EMAIL_CONTATO}}` nas três páginas (`grep -n '{{' apps/site/*.html` mostra o que resta) e pedir revisão jurídica.
-- **Links no app:** com o domínio definido, preencher `EXPO_PUBLIC_PRIVACY_URL` e `EXPO_PUBLIC_TERMS_URL` em `apps/mobile/eas.json` e gerar um novo build. Sem elas, o app não mostra os links.
+- **Revisão jurídica:** a política e os termos estão no ar em https://www.appvesto.com.br e precisam ser revisados por um advogado.
+- **Links no app:** `eas.json` já aponta para a política e os termos no site; eles aparecem no app a partir do próximo build de produção.
 - **Lojas:** aparecem como "Em breve", sem link. No lançamento, trocar as listas `.em-breve` pelos selos oficiais com os links reais.
 - **Android:** a página promete o app para os dois sistemas; hoje só há build de iOS.
 - **Perguntas frequentes:** as respostas de "O Vestory é gratuito?" e "O que acontece com a minha foto?" descrevem o que o app faz hoje e precisam de validação (a segunda, jurídica).
