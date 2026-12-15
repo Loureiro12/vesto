@@ -2,7 +2,9 @@ import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { requireAiConsent } from "@/lib/api";
 import { loadPersonSample, samplesEnabled } from "@/lib/samples";
+import { setTryonPhoto } from "@/lib/tryon-photo";
 import type { PickedPhoto } from "@/lib/upload";
 import { Button, InfoBox, Screen } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
@@ -18,16 +20,16 @@ export default function TryonPhoto() {
   const [busy, setBusy] = useState<"camera" | "gallery" | "sample" | null>(null);
   const [error, setError] = useState<{ message: string; settings?: boolean } | null>(null);
 
-  const proceed = (photo: PickedPhoto) =>
-    router.push({
-      pathname: "/tryon/check",
-      params: { ...params, uri: photo.uri, width: String(photo.width), height: String(photo.height), filename: photo.filename ?? "" },
-    });
+  const proceed = (photo: PickedPhoto) => {
+    setTryonPhoto(photo);
+    router.push({ pathname: "/tryon/check", params });
+  };
 
   const run = async (kind: "camera" | "gallery" | "sample", pick: () => Promise<PickedPhoto | null>) => {
     setError(null);
     setBusy(kind);
     try {
+      await requireAiConsent();
       const photo = await pick();
       if (photo) proceed(photo);
     } catch (e) {
@@ -90,7 +92,7 @@ export default function TryonPhoto() {
         ))}
       </View>
       <InfoBox>
-        Sua foto é privada. Ela é usada só para gerar as suas prévias e pode ser apagada a qualquer momento no perfil. Para gerar a prévia, a foto e as fotos das peças são enviadas a um serviço de IA de imagem.
+        Sua foto é privada. Ela é usada só para gerar as suas prévias e pode ser apagada a qualquer momento no perfil. Para gerar a prévia, ela é conferida pela IA da Anthropic e enviada, com as fotos das peças, à IA de imagem do Google.
       </InfoBox>
       <View style={styles.note}>
         <Text style={[typography.bodySm, { color: color.text.tertiary }]}>
@@ -108,7 +110,7 @@ export default function TryonPhoto() {
           {consent && <Text style={{ color: color.text.onPrimary, fontSize: 16, lineHeight: 18 }}>✓</Text>}
         </View>
         <Text style={[typography.bodyLg, { color: color.text.primary, flex: 1 }]}>
-          Autorizo o uso da minha foto para gerar prévias com IA
+          Autorizo o envio da minha foto à Anthropic e ao Google para gerar prévias com IA
         </Text>
       </Pressable>
     </Screen>

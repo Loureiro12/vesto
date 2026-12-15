@@ -26,6 +26,10 @@
     "production": {
       "ios": {
         "ascAppId": "6841213807"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
       }
     }
   }

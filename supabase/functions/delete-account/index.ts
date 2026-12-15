@@ -1,14 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { WARDROBE_BUCKET, userFolder } from "@vesto/domain";
+import { revokeAppleToken } from "../_shared/apple.ts";
 import { HttpError, authenticate, json, readJson, serve } from "../_shared/http.ts";
 
-// POST /functions/v1/delete-account { confirm: "EXCLUIR" }
+// POST /functions/v1/delete-account { confirm: "EXCLUIR", appleAuthorizationCode? }
 // Apaga as fotos do Storage e o usuário do Auth. As tabelas saem em cascata
 // (todas referenciam auth.users com on delete cascade). É a única função que
 // usa a service role, e só depois de validar o JWT de quem chamou.
 
-const BodySchema = z.object({ confirm: z.literal("EXCLUIR") });
+const BodySchema = z.object({ confirm: z.literal("EXCLUIR"), appleAuthorizationCode: z.string().max(2000).optional() });
 
 serve(async (req) => {
   const { userId } = await authenticate(req);
@@ -39,7 +40,17 @@ serve(async (req) => {
     }
   }
 
+  // A revogação não pode impedir a exclusão: se a Apple recusar, fica no log.
+  let appleRevoked = false;
+  if (body.data.appleAuthorizationCode) {
+    try {
+      appleRevoked = await revokeAppleToken(body.data.appleAuthorizationCode, Deno.env);
+    } catch (e) {
+      console.error(`delete-account ${userId}: revogação da Apple falhou: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) throw error;
-  return json({ deleted: true, filesRemoved: removed });
+  return json({ deleted: true, filesRemoved: removed, appleRevoked });
 });

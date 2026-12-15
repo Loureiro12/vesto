@@ -37,6 +37,7 @@ import {
 } from "@/lib/api";
 import { Checkbox, Sheet, Tag } from "@/ui/forms";
 import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen, Segmented } from "@/ui/kit";
+import { ReportContent } from "@/ui/report";
 import { color, radius, typography } from "@/ui/theme";
 
 // Telas 20 (Look), 31 (Look em você) e 23 (Look sem peças). O conteúdo vem do que a função
@@ -134,7 +135,7 @@ function Outfits({
             onPress={() => update.mutate({ id: look.id, patch: { favorited: !look.favorited } })}
             style={styles.iconButton}
           >
-            <Text style={{ fontSize: 24, color: look.favorited ? color.feedback.error : color.text.primary }}>{look.favorited ? "♥" : "♡"}</Text>
+            <Text style={{ fontSize: 24, color: look.favorited ? color.feedback.error : color.text.primary }}>{look.favorited ? "♥\uFE0E" : "♡\uFE0E"}</Text>
           </Pressable>
           <Pressable
             testID="dismiss-look"
@@ -213,6 +214,7 @@ function Outfits({
           {limitation}
         </InfoBox>
       ))}
+      <ReportContent target="LOOK" targetId={look.id} label="Denunciar esta sugestão" />
       <CategorizeSheet key={`c-${look.id}-${sheet}`} visible={sheet === "categorize"} look={look} generationId={data.id} onClose={() => setSheet(null)} />
       <DismissSheet key={`d-${look.id}-${sheet}`} visible={sheet === "dismiss"} look={look} generationId={data.id} onClose={() => setSheet(null)} />
     </Screen>
@@ -429,6 +431,7 @@ function TryOn({ look, generationId, autogen }: { look: SavedLook; generationId:
         Simulação aproximada: mostra cores e proporções, mas não garante tamanho nem caimento.
         {remaining !== null ? ` Prévias disponíveis neste mês: ${remaining}.` : ""}
       </Text>
+      {ready && <ReportContent key={ready.id} target="TRYON_PREVIEW" targetId={ready.id} label="Denunciar esta prévia" />}
     </View>
   );
 }

@@ -168,7 +168,7 @@ export default function Looks() {
                       style={styles.action}
                     >
                       <Text style={{ fontSize: 22, color: look.favorited ? color.brand.primary : color.text.primary }}>
-                        {look.favorited ? "♥" : "♡"}
+                        {look.favorited ? "♥\uFE0E" : "♡\uFE0E"}
                       </Text>
                     </Pressable>
                   </>

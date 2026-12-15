@@ -26,7 +26,7 @@ async function markFailed(itemId: string, reason: string): Promise<void> {
 
 /** Recusas com motivo próprio (limite do mês) aparecem como são, e não como falha genérica. */
 function failureMessage(error: unknown): string {
-  if (error instanceof ApiError && error.code === "CLASSIFICATION_LIMIT_REACHED") return error.message;
+  if (error instanceof ApiError && (error.code === "CLASSIFICATION_LIMIT_REACHED" || error.code === "AI_CONSENT_REQUIRED")) return error.message;
   return "Não conseguimos processar a foto agora. Tente de novo.";
 }
 

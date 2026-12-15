@@ -70,7 +70,7 @@ export default function Profile() {
             {profile?.first_name ?? "Seu perfil"}
           </Text>
           <Text testID="profile-email" numberOfLines={1} style={[typography.bodySm, { color: color.text.secondary }]}>
-            {email ?? "Conta de teste"} · Beta
+            {email ?? "Conta de teste"}
           </Text>
         </View>
       </View>
@@ -95,7 +95,7 @@ export default function Profile() {
       </View>
 
       <Card style={{ paddingVertical: 16, gap: 14 }}>
-        <Text style={[typography.titleSection, { color: color.text.primary }]}>Uso no beta</Text>
+        <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu uso</Text>
         {LIMITS.items === null ? (
           // Sem limite de peças, só a contagem.
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>

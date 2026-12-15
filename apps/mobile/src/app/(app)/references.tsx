@@ -12,7 +12,7 @@ import {
   type ReferenceIntent,
   type ReferenceLike,
 } from "@vesto/domain";
-import { REFERENCE_LIMIT, useAddReference, useDeleteReference, useReferences, useSignedUrls, type StyleReference } from "@/lib/api";
+import { REFERENCE_LIMIT, requireAiConsent, useAddReference, useDeleteReference, useReferences, useSignedUrls, type StyleReference } from "@/lib/api";
 import { loadPersonSample, samplesEnabled } from "@/lib/samples";
 import { normalize, type PickedPhoto } from "@/lib/upload";
 import { Sheet, Tag } from "@/ui/forms";
@@ -37,7 +37,19 @@ export default function References() {
   const reinforced = reinforcedStyles(ready).map((s) => STYLE_LABELS[s].toLowerCase());
   const full = all.length >= REFERENCE_LIMIT;
 
+  // Antes da galeria: o pedido de permissão não abre por cima do painel da foto.
+  const allowed = async () => {
+    try {
+      await requireAiConsent();
+      return true;
+    } catch (e) {
+      Alert.alert("Referência", e instanceof Error ? e.message : "Algo deu errado. Tente de novo.");
+      return false;
+    }
+  };
+
   const pick = async () => {
+    if (!(await allowed())) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, exif: false });
     const asset = result.canceled ? undefined : result.assets[0];
     if (asset) setPicked({ uri: asset.uri, width: asset.width, height: asset.height, filename: asset.fileName });
@@ -92,7 +104,7 @@ export default function References() {
           <Text style={[typography.bodySm, { color: color.text.primary, fontFamily: typography.tag.fontFamily }]}>Adicionar</Text>
         </Pressable>
         {samplesEnabled && !full && (
-          <Pressable testID="reference-add-sample" accessibilityRole="button" onPress={async () => setPicked(await loadPersonSample())} style={[styles.tile, styles.add]}>
+          <Pressable testID="reference-add-sample" accessibilityRole="button" onPress={async () => (await allowed()) && setPicked(await loadPersonSample())} style={[styles.tile, styles.add]}>
             <Text style={[typography.bodySm, { color: color.text.primary, fontFamily: typography.tag.fontFamily, textAlign: "center" }]}>Imagem de exemplo</Text>
           </Pressable>
         )}

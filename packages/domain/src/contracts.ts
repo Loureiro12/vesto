@@ -191,7 +191,24 @@ export const ApiErrorSchema = z.object({
 export type ApiError = z.infer<typeof ApiErrorSchema>;
 
 /** Versão do texto de autorização da tela 28. Mude ao alterar o texto. */
-export const TRYON_CONSENT_VERSION = "2026-12-01";
+export const TRYON_CONSENT_VERSION = "2026-12-15";
+/** Versões ainda aceitas: builds já instalados mostram o texto anterior. */
+export const TRYON_CONSENT_ACCEPTED: readonly string[] = ["2026-12-01", TRYON_CONSENT_VERSION];
+
+/** Versão do pedido de permissão para enviar dados a serviços de IA. Mude ao alterar o texto. */
+export const AI_CONSENT_VERSION = "2026-12-15";
+
+/** Denúncia de conteúdo gerado por IA. Os valores estão no check da tabela content_reports. */
+export type ReportTarget = "LOOK" | "TRYON_PREVIEW" | "WISH";
+export const REPORT_REASONS = ["OFFENSIVE", "SEXUAL", "WRONG", "OTHER"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  OFFENSIVE: "Ofensivo ou discriminatório",
+  SEXUAL: "Nudez ou conteúdo sexual",
+  WRONG: "Errado ou enganoso",
+  OTHER: "Outro motivo",
+};
+export const REPORT_DETAILS_MAX = 500;
 
 export const PhotoCheckSchema = z.object({
   fullBody: z.boolean(),

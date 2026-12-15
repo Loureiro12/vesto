@@ -10,8 +10,10 @@ import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { persister, queryClient, shouldPersist } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
+import { AiConsentSheet } from "@/ui/ai-consent";
 import { AberturaAnimada } from "@/ui/AberturaAnimada";
 import { Button, Centered } from "@/ui/kit";
+import { lightScreen } from "@/ui/status-bar";
 import { color, typography } from "@/ui/theme";
 
 // A splash nativa (tela 00a) fica até as fontes e a sessão carregarem.
@@ -38,7 +40,7 @@ function Routes() {
   }
   const ready = status === "ready";
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.background.primary } }}>
+    <Stack screenOptions={{ ...lightScreen, headerShown: false, contentStyle: { backgroundColor: color.background.primary } }}>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
@@ -56,6 +58,7 @@ function App({ fontsLoaded }: { fontsLoaded: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: color.background.primary }}>
       {fontsLoaded && <Routes />}
+      {fontsLoaded && <AiConsentSheet />}
       {opening && (
         <AberturaAnimada
           start={ready}

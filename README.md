@@ -24,7 +24,7 @@ O app se chama **Vestory** (antes, Vesto). A identidade está em [vestory-rebran
 | App Store | Subtítulo | Evolua seu estilo, peça a peça |
 | Google Play | Descrição curta | Descubra seu estilo, monte looks com as roupas que você já tem e evolua. |
 
-Nomes internos não mudaram: o escopo dos pacotes (`@vesto/*`), o `slug` do Expo (`vesto`, ligado ao projeto no EAS), o bundle id (`app.vesto.poc`) e o `project_id` do Supabase local. Nenhum deles aparece para o usuário.
+Nomes internos não mudaram: o escopo dos pacotes (`@vesto/*`), o `slug` do Expo (`vesto`, ligado ao projeto no EAS), o bundle id do iOS (`app.vesto.poc`) e o `project_id` do Supabase local. Nenhum deles aparece para o usuário. No Android o identificador é `br.com.appvesto`, porque aparece no endereço da Play Store.
 
 ## Estrutura
 
@@ -39,6 +39,8 @@ supabase/functions     Edge Functions classify-item e generate-looks
 e2e/api                Teste de ponta a ponta da API (Vitest, contra o Supabase local)
 e2e/maestro            Teste de ponta a ponta do app (Maestro, no simulador)
 e2e/fixtures           Fotos de exemplo e o script que as gera
+e2e/demo               Preenche uma conta vazia para demonstração e capturas
+lojas/                 Textos, imagens, formulários e roteiro de envio para as lojas
 ```
 
 `packages/domain` e `packages/ai` são importados tanto pelo app e pelos testes (Node) quanto pelas Edge Functions (Deno). Por isso os imports internos desses pacotes usam a extensão `.ts`.
@@ -174,9 +176,7 @@ Ainda falta:
 - **Revisão jurídica:** a política e os termos estão no ar em https://www.appvesto.com.br e precisam ser revisados por um advogado.
 - **Links no app:** `eas.json` já aponta para a política e os termos no site; eles aparecem no app a partir do próximo build de produção.
 - **Lojas:** aparecem como "Em breve", sem link. No lançamento, trocar as listas `.em-breve` pelos selos oficiais com os links reais.
-- **Android:** a página promete o app para os dois sistemas; hoje só há build de iOS.
 - **Perguntas frequentes:** as respostas de "O Vestory é gratuito?" e "O que acontece com a minha foto?" descrevem o que o app faz hoje e precisam de validação (a segunda, jurídica).
-- **Rodapé:** Privacidade, Termos de uso e Contato apontam para `#topo`. A política de privacidade é exigida pelas lojas.
 - **Compartilhamento:** `og:image` (1200×630), `og:url`, link canônico e o Smart App Banner do iOS, marcados com `TODO` no `<head>`.
 
 ## Testes
@@ -243,9 +243,7 @@ Todas estão marcadas no código como heurística e precisam de validação.
 ## O que ficou de fora ou diferente do handoff
 
 - **Stack de backend:** Supabase (Postgres, Auth, Storage, Edge Functions) no lugar de NestJS, Prisma, BullMQ e R2. Classificação, análise de referência e prévia rodam dentro da requisição, sem fila.
-- **Termos de uso e Política de privacidade:** o texto aparece sem link até `EXPO_PUBLIC_TERMS_URL` e `EXPO_PUBLIC_PRIVACY_URL` serem definidas.
-- **Logos de Apple e Google:** a Apple usa o botão oficial do iOS; o do Google está só com texto e precisa do logo oficial antes de ir para a loja.
-- **Exclusão de conta com Apple:** a Apple pede que o app revogue o token do "Entrar com a Apple" ao excluir a conta; isso ainda não é feito.
+- **Exclusão de conta com Apple:** a função revoga o token do "Entrar com a Apple" só se os secrets `APPLE_*` existirem (veja [lojas/README.md](lojas/README.md)). Sem eles a conta é excluída, mas o token não é revogado.
 - **Style Gap e DNA no backend:** são calculados no aparelho com o código de `packages/domain`, não recalculados no servidor.
 - **Pontuação do motor:** o backend filtra candidatas, mas não calcula a pontuação ponderada (ocasião 25%, cores 20%...).
 - **Compartilhar look, analytics (Firebase), notificações, exportação de dados e renomear ou excluir categoria:** não implementados.

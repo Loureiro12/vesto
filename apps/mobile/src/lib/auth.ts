@@ -74,6 +74,21 @@ export async function signInWithApple(): Promise<SocialResult> {
 }
 
 /**
+ * Código novo da Apple, usado só ao excluir a conta. Nulo se a conta não usa a
+ * Apple ou se a pessoa cancelar: a exclusão segue do mesmo jeito.
+ */
+export async function appleAuthorizationCode(): Promise<string | null> {
+  try {
+    if (!(await appleAvailable())) return null;
+    const { data } = await supabase.auth.getUser();
+    if (!data.user?.identities?.some((identity) => identity.provider === "apple")) return null;
+    return (await AppleAuthentication.signInAsync()).authorizationCode;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Entrar com o Google pelo navegador do sistema. O Supabase conduz o OAuth e
  * devolve o app em vestory://auth-callback com um código (PKCE).
  */

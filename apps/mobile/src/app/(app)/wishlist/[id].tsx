@@ -32,6 +32,7 @@ import {
 import { useSession } from "@/lib/session";
 import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, Photo, Row, Screen } from "@/ui/kit";
+import { ReportContent } from "@/ui/report";
 import { color, radius, typography } from "@/ui/theme";
 import { wishTitle } from "@/lib/wishlist";
 
@@ -171,6 +172,8 @@ function Detail({ wish }: { wish: Wish }) {
               <Stat value={fit.outfitCount >= 999 ? "999+" : String(fit.outfitCount)} label={fit.outfitCount === 1 ? "look novo" : "looks novos"} />
             </View>
           </View>
+
+          <ReportContent target="WISH" targetId={wish.id} label="Denunciar este parecer" />
 
           {fit.wardrobeCount < 8 && (
             <InfoBox>

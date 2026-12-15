@@ -141,7 +141,7 @@ export default function Signup() {
         </>
       )}
       <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
-        Ao criar a conta você aceita os{" "}
+        Ao criar a conta, você confirma que tem 18 anos ou mais e aceita os{" "}
         <Text
           accessibilityRole={TERMS_URL ? "link" : undefined}
           onPress={TERMS_URL ? () => void Linking.openURL(TERMS_URL) : undefined}

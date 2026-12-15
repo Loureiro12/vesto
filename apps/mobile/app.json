@@ -22,9 +22,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.vesto.poc",
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
+      "package": "br.com.appvesto",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -39,7 +43,8 @@
         "expo-image-picker",
         {
           "photosPermission": "O Vestory usa suas fotos para cadastrar peças do guarda-roupa.",
-          "cameraPermission": "O Vestory usa a câmera para fotografar peças do guarda-roupa."
+          "cameraPermission": "O Vestory usa a câmera para fotografar peças do guarda-roupa.",
+          "microphonePermission": false
         }
       ],
       "expo-web-browser",

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { LIMITS } from "@vesto/domain";
-import { createManualItem, useItems } from "@/lib/api";
+import { createManualItem, requireAiConsent, useItems } from "@/lib/api";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
 import { addPhotos, type PickedPhoto } from "@/lib/upload";
 import { Button, Screen } from "@/ui/kit";
@@ -84,6 +84,8 @@ export default function Capture() {
     setError(null);
     setBusy(kind);
     try {
+      // A foto vai para análise por IA; preencher à mão, não.
+      if (kind !== "manual") await requireAiConsent();
       await action();
     } catch (e) {
       const message = e instanceof Error ? e.message : "Algo deu errado. Tente de novo.";

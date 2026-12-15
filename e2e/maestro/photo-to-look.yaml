@@ -13,6 +13,25 @@ appId: host.exp.Exponent
     text: "Open"
     optional: true
 
+# No Android, o Expo Go apresenta o menu de desenvolvimento na primeira vez.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Continue"
+          timeout: 120000
+          optional: true
+      - tapOn:
+          text: "Continue"
+          optional: true
+      - waitForAnimationToEnd
+      - runFlow:
+          when:
+            visible: "Reload"
+          commands:
+            - back
+
 # Telas 00b e 01: depois da abertura animada, sem sessão, vêm as boas-vindas.
 - extendedWaitUntil:
     visible:
@@ -184,8 +203,26 @@ appId: host.exp.Exponent
     id: "add-first-item"
 - assertVisible: "Nova peça"
 - takeScreenshot: 14-captura
+# Antes do primeiro envio, o app pede permissão para usar IA de terceiros.
+# Sem ela, nada é enviado; ao tentar de novo, o pedido volta.
 - tapOn:
     id: "use-samples"
+- extendedWaitUntil:
+    visible:
+      id: "ai-consent-title"
+    timeout: 15000
+- takeScreenshot: 14a-permissao-ia
+- tapOn:
+    id: "ai-consent-decline"
+- assertVisible: "Este recurso só funciona com a sua permissão.*"
+- tapOn:
+    id: "use-samples"
+- extendedWaitUntil:
+    visible:
+      id: "ai-consent-title"
+    timeout: 15000
+- tapOn:
+    id: "ai-consent-accept"
 
 # Tela 15: as peças passam por envio, fila e processamento.
 - assertVisible: "Pendências"
@@ -314,6 +351,26 @@ appId: host.exp.Exponent
     element:
       text: "Seu pedido: .*igreja.*Streetwear"
 - takeScreenshot: 45-look-ocasiao-escrita
+# Denunciar uma sugestão sem sair do app.
+- scrollUntilVisible:
+    element:
+      id: "report-LOOK"
+- tapOn:
+    id: "report-LOOK"
+- assertVisible:
+    id: "report-submit"
+    enabled: false
+- tapOn:
+    id: "report-reason-WRONG"
+- takeScreenshot: 46-denuncia
+- tapOn:
+    id: "report-submit"
+- extendedWaitUntil:
+    visible:
+      id: "report-sent"
+    timeout: 15000
+- tapOn:
+    id: "report-close"
 - tapOn:
     id: "nav-back"
 
@@ -444,6 +501,9 @@ appId: host.exp.Exponent
     optional: true
 - tapOn:
     text: "Allow While Using App"
+    optional: true
+- tapOn:
+    text: "While using the app|Durante o uso do app"
     optional: true
 - extendedWaitUntil:
     visible:

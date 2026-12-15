@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AiError, createProvider, toPhotoCheck, type ImageMediaType } from "@vesto/ai";
 import {
   PhotoCheckSchema,
-  TRYON_CONSENT_VERSION,
+  TRYON_CONSENT_ACCEPTED,
   WARDROBE_BUCKET,
   tryonCandidatePath,
   tryonPhotoPath,
@@ -58,8 +58,8 @@ serve(async (req) => {
   }
 
   // confirm: só vale para uma candidata que passou na verificação, e com o
-  // consentimento na versão atual do texto.
-  if (body.data.consentVersion !== TRYON_CONSENT_VERSION) {
+  // consentimento em uma versão aceita do texto.
+  if (!TRYON_CONSENT_ACCEPTED.includes(body.data.consentVersion)) {
     throw new HttpError(422, "CONSENT_REQUIRED", "Autorize o uso da foto para gerar prévias.");
   }
   const { data: profile, error: loadError } = await supabase
@@ -83,7 +83,7 @@ serve(async (req) => {
     user_id: userId,
     photo_path: photoPath,
     consent_at: new Date().toISOString(),
-    consent_version: TRYON_CONSENT_VERSION,
+    consent_version: body.data.consentVersion,
     candidate_check: null,
     candidate_checked_at: null,
   });

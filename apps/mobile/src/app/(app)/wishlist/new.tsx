@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { WISH_LIMITS, normalizeProductUrl } from "@vesto/domain";
-import { useAddWish } from "@/lib/api";
+import { requireAiConsent, useAddWish } from "@/lib/api";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
 import { normalize, type PickedPhoto } from "@/lib/upload";
 import { TextField } from "@/ui/forms";
@@ -55,6 +55,7 @@ export default function NewWish() {
     }
     setPreparing(true);
     try {
+      await requireAiConsent();
       const bytes = photo ? await new File(await normalize(photo)).arrayBuffer() : undefined;
       const id = await add.mutateAsync({ bytes, filename: photo?.filename, description: text || undefined, productUrl: productUrl ?? undefined });
       router.replace(`/wishlist/${id}`);

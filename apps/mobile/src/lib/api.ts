@@ -37,7 +37,11 @@ import {
   type ParsedWish,
   type WishRow,
   type WishSource,
+  type ReportReason,
+  type ReportTarget,
 } from "@vesto/domain";
+import { appleAuthorizationCode } from "./auth";
+import { ensureAiConsent } from "./ai-consent";
 import { ensureSession, supabase } from "./supabase";
 
 export const IN_FLIGHT = ["UPLOADING", "QUEUED", "PROCESSING"] as const;
@@ -53,7 +57,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Funções que não enviam nada a serviços de IA. */
+const WITHOUT_AI = new Set(["delete-account"]);
+
+/** Mostra o pedido de permissão, se for a primeira vez, e recusa o envio sem ela. */
+export async function requireAiConsent(): Promise<void> {
+  const accepted = await ensureAiConsent().catch(() => {
+    throw new ApiError("NETWORK", "Sem conexão com o servidor. Verifique a rede e tente de novo.");
+  });
+  if (!accepted) throw new ApiError("AI_CONSENT_REQUIRED", "Este recurso só funciona com a sua permissão para o envio dos dados.");
+}
+
 async function invoke<T>(fn: string, body: unknown): Promise<T> {
+  if (!WITHOUT_AI.has(fn)) await requireAiConsent();
   const { data, error } = await supabase.functions.invoke<T>(fn, { body: body as Record<string, unknown> });
   if (!error) return data as T;
   if (error instanceof FunctionsHttpError) {
@@ -712,7 +728,20 @@ export function useDeleteReference() {
 
 /** Excluir conta e fotos: o backend apaga o Storage e o usuário; as tabelas saem em cascata. */
 export async function deleteAccount(): Promise<void> {
-  await invoke("delete-account", { confirm: "EXCLUIR" });
+  // Quem entrou com a Apple confirma de novo, para o servidor revogar o acesso.
+  const code = await appleAuthorizationCode();
+  await invoke("delete-account", { confirm: "EXCLUIR", ...(code ? { appleAuthorizationCode: code } : {}) });
+}
+
+export function useReportContent() {
+  return useMutation({
+    mutationFn: async (input: { target: ReportTarget; targetId: string; reason: ReportReason; details: string }) => {
+      const { error } = await supabase
+        .from("content_reports")
+        .insert({ target_type: input.target, target_id: input.targetId, reason: input.reason, details: input.details.trim() || null });
+      if (error) throw new Error("Não foi possível enviar. Verifique a conexão e tente de novo.");
+    },
+  });
 }
 
 /** Desejo com os campos de análise já lidos e validados. */

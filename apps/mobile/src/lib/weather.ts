@@ -10,6 +10,8 @@ import { climateFromTemperature, type Climate } from "@vesto/domain";
 
 const WEATHER_URL = process.env.EXPO_PUBLIC_WEATHER_URL ?? "https://api.open-meteo.com/v1/forecast";
 const THIRTY_MINUTES = 30 * 60 * 1000;
+const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+const POSITION_TIMEOUT = 10_000;
 
 export type Weather = { temperatureC: number; climate: Climate };
 
@@ -25,10 +27,24 @@ export type WeatherState =
 const permissionKey = ["location-permission"] as const;
 const weatherKey = ["weather"] as const;
 
+/**
+ * Em lugar fechado o Android pode nunca devolver a posição atual. Depois do
+ * prazo, vale a última conhecida do dia: para a temperatura, basta.
+ */
+async function findPosition(): Promise<Location.LocationObject> {
+  const recent = await Location.getLastKnownPositionAsync({ maxAge: THIRTY_MINUTES });
+  if (recent) return recent;
+  const current = await Promise.race([
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), POSITION_TIMEOUT)),
+  ]);
+  const position = current ?? (await Location.getLastKnownPositionAsync({ maxAge: TWELVE_HOURS }));
+  if (!position) throw new Error("Localização indisponível.");
+  return position;
+}
+
 async function fetchWeather(): Promise<Weather> {
-  const position =
-    (await Location.getLastKnownPositionAsync({ maxAge: THIRTY_MINUTES })) ??
-    (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
+  const position = await findPosition();
   const latitude = position.coords.latitude.toFixed(1);
   const longitude = position.coords.longitude.toFixed(1);
   const response = await fetch(`${WEATHER_URL}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m`, {
