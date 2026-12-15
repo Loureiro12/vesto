@@ -207,7 +207,13 @@ export function useRetryItem() {
         if (data?.status === "QUEUED" || data?.status === "PROCESSING") {
           await supabase
             .from("wardrobe_items")
-            .update({ status: "FAILED", failure_reason: "Não conseguimos processar a foto agora. Tente de novo." })
+            .update({
+              status: "FAILED",
+              failure_reason:
+                error instanceof ApiError && error.code === "CLASSIFICATION_LIMIT_REACHED"
+                  ? error.message
+                  : "Não conseguimos processar a foto agora. Tente de novo.",
+            })
             .eq("id", item.id);
         }
         throw error;
