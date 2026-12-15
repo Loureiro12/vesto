@@ -4,6 +4,7 @@ import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Tex
 import { AVAILABILITY_LABELS, LIMITS, thumbnailOf, type Category, type WardrobeItemRow } from "@vesto/domain";
 import { useItems, useSignedUrls } from "@/lib/api";
 import { Button, Centered, Chip, Photo, Screen, Skeleton } from "@/ui/kit";
+import { TourCard } from "@/ui/tour";
 import { OfflineBanner } from "@/ui/offline";
 import { color, radius, space, typography } from "@/ui/theme";
 
@@ -116,6 +117,7 @@ export default function Wardrobe() {
           </>
         }
       >
+        <TourCard tab="wardrobe" />
         {pendingBanner}
         <View style={styles.emptyArt} />
         <Text style={[typography.headingSm, { color: color.text.primary }]}>Comece com oito peças</Text>
@@ -129,6 +131,7 @@ export default function Wardrobe() {
 
   const header = (
     <View style={{ gap: space.section, marginBottom: space.section }}>
+      <TourCard tab="wardrobe" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -24, paddingHorizontal: 24 }}>
         {FILTERS.map((f) => (
           <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />

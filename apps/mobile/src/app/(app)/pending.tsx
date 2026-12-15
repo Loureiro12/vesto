@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "rea
 import { thumbnailOf, type WardrobeItemRow } from "@vesto/domain";
 import { ApiError, useDeleteItem, useItems, useRetryItem, useSignedUrls } from "@/lib/api";
 import { Button, Photo, Screen } from "@/ui/kit";
+import { TourHint } from "@/ui/tour";
 import { color, radius, size, typography } from "@/ui/theme";
 
 // Tela 15 (Pendências e falha): uma linha por peça fora de READY, na ordem de envio.
@@ -73,6 +74,9 @@ export default function Pending() {
       onLeading={() => router.replace("/wardrobe")}
       footer={<Button variant="secondary" testID="add-more" label="Cadastrar mais peças" onPress={() => router.replace("/capture")} />}
     >
+      <TourHint>
+        Cada foto passa por aqui: o app prepara a imagem e identifica a peça. Quando aparecer “Pronta para revisão”, toque nela para conferir e confirmar.
+      </TourHint>
       <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
         Você pode continuar cadastrando enquanto as fotos são processadas.
       </Text>

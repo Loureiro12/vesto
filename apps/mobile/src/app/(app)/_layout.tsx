@@ -1,5 +1,6 @@
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { Stack } from "expo-router";
+import { TourProvider } from "@/lib/tour";
 import { color } from "@/ui/theme";
 
 // No app instalado quem manda na barra de status é a tela nativa, então a tela
@@ -9,11 +10,13 @@ const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreCl
 
 export default function GroupLayout() {
   return (
+    <TourProvider>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.background.primary } }}>
       <Stack.Screen
         name="capture"
         options={{ contentStyle: { backgroundColor: color.dark.background }, ...(inExpoGo ? {} : { statusBarStyle: "light" as const }) }}
       />
     </Stack>
+    </TourProvider>
   );
 }

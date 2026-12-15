@@ -4,6 +4,7 @@ import { CATEGORY_LABELS, GAP_BAND_LABELS, STYLE_LABELS } from "@vesto/domain";
 import { useStyleGap } from "@/lib/wardrobe";
 import { ProgressBar, ScoreRing, Tag } from "@/ui/forms";
 import { Button, Card, Screen } from "@/ui/kit";
+import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 25 (Style Gap). A cobertura fica separada do alinhamento para não
@@ -27,6 +28,7 @@ export default function Evolution() {
         />
       }
     >
+      <TourCard tab="evolution" />
       <View style={styles.hero}>
         {gap.alignment === null ? (
           <View style={{ flex: 1, gap: 6 }}>

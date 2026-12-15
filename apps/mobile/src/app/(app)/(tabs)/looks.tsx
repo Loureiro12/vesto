@@ -5,6 +5,7 @@ import { OCCASION_LABELS, thumbnailOf } from "@vesto/domain";
 import { useCategories, useItems, useLooks, useRestoreLook, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
 import { Tag } from "@/ui/forms";
 import { Button, Centered, Chip, Photo, Screen, Segmented } from "@/ui/kit";
+import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 18 (Meus looks). Todo look gerado é salvo automaticamente. O Diário
@@ -66,6 +67,7 @@ export default function Looks() {
         </Pressable>
       }
     >
+      <TourCard tab="looks" />
       <Segmented
         testID="looks-filter"
         value={filter}

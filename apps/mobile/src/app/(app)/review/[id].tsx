@@ -35,6 +35,7 @@ import {
 import { useConfirmItem, useDeleteItem, useItems, useRevertItemImage, useSignedUrls } from "@/lib/api";
 import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Row, Screen } from "@/ui/kit";
+import { TourHint } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 16 (Revisão da peça). A confirmação é sempre obrigatória: só aqui a
@@ -264,6 +265,11 @@ function Review({ id }: { id: string }) {
         </>
       }
     >
+      {item.status !== "READY" && (
+        <TourHint>
+          Isto é o que o app identificou na foto. Confira nome, categoria, cores e clima, corrija o que estiver errado e toque em “Confirmar e salvar”.
+        </TourHint>
+      )}
       {hasPhoto && (
         <View>
           <Photo loader fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={item.name ?? undefined} style={styles.photo} />

@@ -20,6 +20,7 @@ import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItem
 import { useWeather } from "@/lib/weather";
 import { OfflineScreen } from "@/ui/offline";
 import { Button, Card, Centered, Chip, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
+import { TourHint } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 19 (Criar look). Com a localização permitida, o clima vem preenchido
@@ -119,6 +120,9 @@ export default function CreateLook() {
         </>
       }
     >
+      <TourHint>
+        Escolha a ocasião e confira clima e período. O app devolve até três looks com as suas peças; o modo define se ele fica no seu estilo atual ou puxa para o desejado.
+      </TourHint>
       <Text style={[typography.titleSection, styles.label]}>Qual é a ocasião?</Text>
       <View style={styles.grid}>
         {OCCASIONS.map((value) => (

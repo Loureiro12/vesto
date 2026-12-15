@@ -130,7 +130,42 @@ appId: host.exp.Exponent
 - tapOn:
     id: "verify-submit"
 
-# Tela 13: depois da conta, o guarda-roupa vazio.
+# Primeiros passos: a conta nova cai no Início com o roteiro guiado, que leva
+# de aba em aba. A tarefa de cada passo acompanha o estado real da conta.
+- extendedWaitUntil:
+    visible:
+      id: "tour-card"
+    timeout: 60000
+- assertVisible: "Bem-vindo ao Vestory"
+- assertVisible: "PRIMEIROS PASSOS · 1 DE 6"
+- takeScreenshot: 00-primeiros-passos
+- tapOn:
+    id: "tour-next"
+- assertVisible: "Seu guarda-roupa digital"
+- assertVisible:
+    id: "tour-add-item"
+- tapOn:
+    id: "tour-next"
+- assertVisible: "Looks prontos com o que você tem"
+# Fora da aba do passo atual, o cartão vira um atalho para voltar ao roteiro.
+- tapOn:
+    id: "tab-home"
+- tapOn:
+    id: "tour-resume"
+- assertVisible: "Looks prontos com o que você tem"
+- scrollUntilVisible:
+    element:
+      id: "tour-skip"
+    direction: DOWN
+- tapOn:
+    id: "tour-skip"
+- tapOn: "Pular"
+- assertNotVisible:
+    id: "tour-card"
+
+# Tela 13: o guarda-roupa vazio.
+- tapOn:
+    id: "tab-wardrobe"
 - extendedWaitUntil:
     visible:
       id: "add-first-item"

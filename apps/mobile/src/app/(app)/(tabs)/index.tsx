@@ -5,9 +5,11 @@ import { CLIMATE_LABELS, LIMITS, OCCASION_LABELS, STYLE_LABELS, greetingName, ne
 import { useItems, useLooks, useSignedUrls } from "@/lib/api";
 import { consumeLanding } from "@/lib/landing";
 import { useSession } from "@/lib/session";
+import { useTour } from "@/lib/tour";
 import { useReadyItems, useStyleGap } from "@/lib/wardrobe";
 import { useWeather } from "@/lib/weather";
 import { Button, Photo, Screen } from "@/ui/kit";
+import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 10 (Início). O posicionamento do Vestory é a evolução do estilo, então
@@ -60,10 +62,14 @@ export default function Home() {
   const name = greetingName(profile?.first_name);
   const forecast = weather.status === "ready" ? weather.weather : null;
 
-  // Logo depois de criar a conta, o destino é o guarda-roupa vazio (tela 13).
+  // Logo depois de criar a conta, o destino é o guarda-roupa vazio (tela 13),
+  // a não ser que os primeiros passos estejam ativos: eles começam aqui no Início.
+  const tour = useTour();
   useEffect(() => {
-    if (consumeLanding()) router.replace("/wardrobe");
-  }, []);
+    if (!tour.loaded) return;
+    if (consumeLanding() && !tour.active) router.replace("/wardrobe");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tour.loaded]);
 
   const diary = useMemo(
     () =>
@@ -126,6 +132,8 @@ export default function Home() {
           </Pressable>
         )}
       </View>
+
+      <TourCard tab="home" />
 
       <Pressable
         testID="home-story"

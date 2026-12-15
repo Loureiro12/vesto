@@ -4,8 +4,10 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { LIMITS, STYLES, STYLE_LABELS } from "@vesto/domain";
 import { deleteAccount, useGenerationUsage, useItems, useLooks, usePreviewUsage, useReferences, useTryonProfile } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useTour } from "@/lib/tour";
 import { ProgressBar } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
+import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 26 (Perfil).
@@ -30,6 +32,8 @@ export default function Profile() {
         .sort((a, b) => profile.style_desired[b]! - profile.style_desired[a]!)
         .slice(0, 2)
     : [];
+
+  const tour = useTour();
 
   const confirmDelete = () =>
     Alert.alert(
@@ -70,6 +74,8 @@ export default function Profile() {
           </Text>
         </View>
       </View>
+
+      <TourCard tab="profile" />
 
       <View style={styles.dna}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -123,6 +129,7 @@ export default function Profile() {
         />
         <Row testID="profile-looks" label="Meus looks" value={`${lookCount} ${lookCount === 1 ? "salvo" : "salvos"}`} onPress={() => router.push("/looks")} />
         <Row testID="profile-privacy" label="Privacidade e meus dados" value="" onPress={() => router.push("/profile/privacy")} />
+        <Row testID="profile-tour" label="Rever os primeiros passos" value="" onPress={tour.restart} />
         <Pressable testID="profile-delete" accessibilityRole="button" disabled={deleting} onPress={confirmDelete} style={styles.destructive}>
           <Text style={[typography.bodyLg, { color: color.feedback.error, fontFamily: typography.titleSection.fontFamily }]}>
             {deleting ? "Excluindo…" : "Excluir conta e fotos"}
