@@ -30,7 +30,8 @@
 
 1. `cd apps/mobile && npx eas-cli@latest build --platform ios --profile production`
 2. `npx eas-cli@latest submit --platform ios --latest`
-3. No App Store Connect, preencha a versão 1.0.0 com os textos, as imagens e os formulários, escolha o build e envie para revisão.
+3. Em App Information > Primary Language, confira se está "Portuguese (Brazil)". O app declara pt-BR no `app.json`, mas o idioma da ficha é definido só no painel.
+4. No App Store Connect, preencha a versão 1.0.0 com os textos, as imagens e os formulários, escolha o build e envie para revisão.
 
 ## Google Play
 

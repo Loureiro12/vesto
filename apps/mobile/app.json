@@ -10,6 +10,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "app.vesto.poc",
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "pt-BR",
+        "CFBundleLocalizations": ["pt-BR"],
         "ITSAppUsesNonExemptEncryption": false
       },
       "usesAppleSignIn": true
@@ -60,7 +62,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "O Vestory usa a sua localização aproximada para mostrar a temperatura e sugerir looks para o clima do dia."
+          "locationWhenInUsePermission": "O Vestory usa a sua localização aproximada para mostrar a temperatura e sugerir looks para o clima do dia.",
+          "locationAlwaysAndWhenInUsePermission": "O Vestory usa a sua localização aproximada para mostrar a temperatura e sugerir looks para o clima do dia.",
+          "locationAlwaysPermission": "O Vestory usa a sua localização aproximada para mostrar a temperatura e sugerir looks para o clima do dia.",
+          "locationFullAccuracyPermission": "O Vestory só precisa da sua localização aproximada.",
+          "motionUsagePermission": "O Vestory não usa os seus dados de movimento."
         }
       ]
     ],
