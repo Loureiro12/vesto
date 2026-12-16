@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -153,10 +153,17 @@ try {
       console.log(`${pasta}/${nome}.png`);
     }
   }
-  if (pedidos.includes("google")) {
-    const saida = join(LOJAS, "imagens/google/destaque-1024x500.png");
-    execFileSync(CHROME, ["--headless=new", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${join(temp, "perfil")}`, "--window-size=1024,500", "--virtual-time-budget=8000", `--screenshot=${saida}`, `file://${join(LOJAS, "arte/destaque.html")}`], { stdio: "ignore" });
-    console.log("google/destaque-1024x500.png");
+  // Artes avulsas: banner do Google, cabeçalho e resultados de busca da Apple.
+  for (const [pasta, arte, saida, w, h] of [
+    ["google", "destaque", "destaque-1024x500", 1024, 500],
+    ["apple", "apple-cabecalho", "criativos/cabecalho-3840x1646", 3840, 1646],
+    ["apple", "apple-busca", "criativos/busca-3840x2560", 3840, 2560],
+  ]) {
+    if (!pedidos.includes(pasta)) continue;
+    const png = join(LOJAS, "imagens", pasta, `${saida}.png`);
+    mkdirSync(dirname(png), { recursive: true });
+    execFileSync(CHROME, ["--headless=new", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${join(temp, "perfil")}`, "--force-device-scale-factor=1", `--window-size=${w},${h}`, "--virtual-time-budget=8000", `--screenshot=${png}`, `file://${join(LOJAS, `arte/${arte}.html`)}`], { stdio: "ignore" });
+    console.log(`${pasta}/${saida}.png`);
   }
 } finally {
   rmSync(temp, { recursive: true, force: true });

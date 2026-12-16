@@ -3,6 +3,7 @@
 - [textos.md](textos.md): nome, descrições e palavras-chave. `node lojas/conferir.mjs` confere os tamanhos.
 - [formularios.md](formularios.md): privacidade, classificação, notas para o revisor.
 - `imagens/apple` e `imagens/google`: prontas para subir. O ícone da App Store já vai no build.
+- `imagens/apple/criativos`: cabeçalho da página (3840x1646) e imagem dos resultados de busca (3840x2560), para "Header and Search Results" no App Store Connect. Aparecem no iOS 27 e iPadOS 27 ou mais novos. Não podem ter preço, endereço de site nem transparência, e o principal fica na área segura anotada em `arte/apple-*.html`.
 
 ## Antes do build
 
