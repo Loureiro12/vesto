@@ -13,7 +13,9 @@
     },
     "production": {
       "autoIncrement": true,
+      "pnpm": "10.32.1",
       "env": {
+        "SHARP_IGNORE_GLOBAL_LIBVIPS": "1",
         "EXPO_PUBLIC_SUPABASE_URL": "https://ntwduvbpbklsgakgwokq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_dZmIaeMVVwASR44uY_UfoQ_dww6R-jM",
         "EXPO_PUBLIC_AUTH_PROVIDERS": "apple,google",
