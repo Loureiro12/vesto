@@ -75,14 +75,14 @@ const telas = (f, A) => {
       nome: "2-looks-prontos",
       html: `${foto("ocasiao", "height:108%;left:50%;top:-4%;translate:-50% 0;filter:blur(5px)")}
         ${veu("linear-gradient(180deg,#141a15d9 0,#141a1599 35%,#141a1580 100%)")}
-        <h1 style="top:${A ? 210 : 120}px">Looks prontos para cada ocasião</h1>
+        <h1 style="top:${A ? 210 : 140}px">Looks prontos para cada ocasião</h1>
         ${aparelho("3-look", A ? 1010 : 800, `left:50%;translate:-50% 0;top:${A ? 600 : 470}px`)}`,
     },
     {
       nome: "3-guarda-roupa",
       html: `${foto("armario", `height:100%;left:${A ? -2350 : -1900}px;top:0;filter:blur(3px)`)}
         ${veu("linear-gradient(180deg,#2a1c12d9 0,#2a1c1280 35%,#2a1c1240 100%)")}
-        <h1 style="top:${A ? 210 : 120}px">Seu guarda-roupa na palma da mão</h1>
+        <h1 style="top:${A ? 210 : 140}px">Seu guarda-roupa na palma da mão</h1>
         ${aparelho("2-guarda-roupa", A ? 960 : 760, `left:50%;translate:-50% 0;top:${A ? 620 : 480}px`)}
         ${solta(recorte("sapato", A ? 470 : 400), `right:${A ? 28 : 60}px;top:${A ? 1130 : 900}px;rotate:5deg`)}
         ${solta(recorte("blazer", A ? 470 : 400), `left:${A ? 28 : 60}px;top:${A ? 1720 : 1420}px;rotate:-5deg`)}`,
@@ -92,30 +92,31 @@ const telas = (f, A) => {
       html: `${foto("desejo", A ? "height:2720px;left:-400px;top:330px" : "height:2300px;left:-190px;top:260px")}
         ${foto("desejo", A ? "height:2720px;left:-400px;top:-2389px;scale:1 -1" : "height:2300px;left:-190px;top:-2039px;scale:1 -1")}
         ${veu("linear-gradient(180deg,#1b2733cc 0,#1b273366 22%,#0000 34%,#0000 60%,#141a1599 100%)")}
-        <h1 style="top:${A ? 210 : 120}px">Saiba se a peça vale a compra</h1>
+        <h1 style="top:${A ? 210 : 140}px">Saiba se a peça vale a compra</h1>
         ${solta(recorte("parecer", A ? 1140 : 1000), `left:50%;translate:-50% 0;bottom:${A ? 150 : 90}px`)}`,
     },
     {
       nome: "5-dna",
       html: `${foto("dna", A ? "height:2868px;left:-340px;top:0" : "height:2560px;left:-240px;top:0")}
         ${veu("linear-gradient(180deg,#5a2f12d9 0,#5a2f1266 20%,#0000 34%,#0000 60%,#2a170a99 100%)")}
-        <h1 style="top:${A ? 210 : 110}px">Descubra o seu estilo</h1>
+        <h1 style="top:${A ? 210 : 140}px">Descubra o seu estilo</h1>
         ${solta(recorte("dna", A ? 1140 : 1060), `left:50%;translate:-50% 0;bottom:${A ? 190 : 110}px`)}
         ${solta(recorte("destino", A ? 620 : 540), `right:${A ? 50 : 70}px;bottom:${A ? 750 : 640}px;rotate:3deg`)}`,
     },
     {
       nome: "6-evolucao",
-      html: `${foto("evolucao", A ? "height:2868px;left:-330px;top:0" : "height:2620px;left:-250px;top:-130px")}
+      html: `${foto("evolucao", A ? "height:2868px;left:-330px;top:0" : "height:2620px;left:-250px;top:-90px")}
         ${veu("linear-gradient(180deg,#14100ce6 0,#14100c80 20%,#0000 36%,#0000 60%,#14100cb3 100%)")}
-        <h1 style="top:${A ? 210 : 110}px">Veja o seu estilo evoluir</h1>
+        <h1 style="top:${A ? 210 : 140}px">Veja o seu estilo evoluir</h1>
         ${solta(recorte("armario", A ? 1160 : 1040), `left:50%;translate:-50% 0;bottom:${A ? 120 : 70}px`)}
         ${solta(recorte("alinhamento", A ? 1160 : 1040), `left:50%;translate:-50% 0;bottom:${A ? 655 : 550}px`)}`,
     },
     {
       nome: "7-seus-looks",
-      html: `${foto("looks", A ? "height:2868px;left:-390px;top:0" : "height:2600px;left:-320px;top:-80px")}
+      fundoClaro: true,
+      html: `${foto("looks", A ? "height:2868px;left:-390px;top:0" : "height:2600px;left:-320px;top:-30px")}
         ${veu("linear-gradient(180deg,#f5f3edcc 0,#f5f3ed66 18%,#0000 30%,#0000 100%)")}
-        <h1 class="escuro" style="top:${A ? 170 : 90}px">Guarde os looks que funcionam</h1>
+        <h1 class="escuro" style="top:${A ? 210 : 130}px">Guarde os looks que funcionam</h1>
         ${solta(recorte("look1", A ? 1140 : 1040), `left:${A ? 60 : 90}px;bottom:${A ? 740 : 600}px;rotate:-2deg`)}
         ${solta(recorte("look2", A ? 1140 : 1040), `right:${A ? 60 : 90}px;bottom:${A ? 450 : 350}px;rotate:1.5deg`)}
         ${solta(recorte("look3", A ? 1140 : 1040), `left:${A ? 60 : 90}px;bottom:${A ? 160 : 100}px;rotate:-1deg`)}`,
@@ -126,6 +127,7 @@ const telas = (f, A) => {
 const CSS = `*{box-sizing:border-box}body{margin:0;overflow:hidden;position:relative;background:#202420}
 h1{position:absolute;left:80px;right:80px;margin:0;text-align:center;text-wrap:balance;font:700 124px/1.04 'Space Grotesk';letter-spacing:-.035em;color:#fff;text-shadow:0 4px 40px #0006}
 h1.escuro{color:#202420;text-shadow:none}
+.logo{position:absolute;left:50%;translate:-50% 0}
 .foto,.veu,.solta,.aparelho{position:absolute}.foto{max-width:none}.veu{inset:0}
 .cartao{position:relative;overflow:hidden;box-shadow:0 40px 90px #0007,0 8px 24px #0004}.cartao img{position:absolute;max-width:none}
 .aparelho{padding:20px;border-radius:150px;background:#111411;box-shadow:0 0 0 3px #ffffff30,0 60px 140px #000a}.aparelho img{display:block;width:100%;border-radius:130px}
@@ -139,11 +141,11 @@ try {
     const f = FORMATOS[pasta];
     const destino = join(LOJAS, "imagens", pasta);
     mkdirSync(destino, { recursive: true });
-    for (const { nome, html } of telas(f, pasta === "apple")) {
+    for (const { nome, html, fundoClaro } of telas(f, pasta === "apple")) {
       const pagina = join(temp, "tela.html");
       writeFileSync(
         pagina,
-        `<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet"><style>${CSS}body{width:1320px;height:${f.folha}px}</style>${html}`,
+        `<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet"><style>${CSS}body{width:1320px;height:${f.folha}px}</style>${html}<img class="logo" src="file://${LOJAS}../apps/site/assets/img/logo-vestory${fundoClaro ? "" : "-claro"}.svg" style="${pasta === "apple" ? "top:84px;height:88px" : "top:48px;height:68px"}">`,
       );
       execFileSync(
         CHROME,
