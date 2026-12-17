@@ -3,6 +3,7 @@ import { z } from "zod";
 import { WARDROBE_BUCKET, userFolder } from "@vesto/domain";
 import { revokeAppleToken } from "../_shared/apple.ts";
 import { HttpError, authenticate, json, readJson, serve } from "../_shared/http.ts";
+import { secretKey } from "../_shared/keys.ts";
 
 // POST /functions/v1/delete-account { confirm: "EXCLUIR", appleAuthorizationCode? }
 // Apaga as fotos do Storage e o usuário do Auth. As tabelas saem em cascata
@@ -16,7 +17,7 @@ serve(async (req) => {
   const body = BodySchema.safeParse(await readJson(req));
   if (!body.success) throw new HttpError(400, "CONFIRMATION_REQUIRED", 'Envie { "confirm": "EXCLUIR" } para excluir a conta.');
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const storage = admin.storage.from(WARDROBE_BUCKET);

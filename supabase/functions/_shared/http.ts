@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { AiError } from "@vesto/ai";
+import { publishableKey } from "./keys.ts";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,7 +38,7 @@ export type Session = { supabase: SupabaseClient; userId: string };
 export async function authenticate(req: Request): Promise<Session> {
   const authorization = req.headers.get("Authorization");
   if (!authorization) throw new HttpError(401, "UNAUTHENTICATED", "Faça login para continuar.");
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, publishableKey(), {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
