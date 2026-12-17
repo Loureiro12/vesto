@@ -153,6 +153,12 @@ try {
         { stdio: "ignore" },
       );
       console.log(`${pasta}/${nome}.png`);
+      // O espaço "medium display" da App Store (6,1" e 6,3") só aceita o tamanho próprio dele.
+      if (pasta === "apple") {
+        const media = join(destino, "iphone-6.3");
+        mkdirSync(media, { recursive: true });
+        execFileSync("sips", ["-z", "2622", "1206", join(destino, `${nome}.png`), "--out", join(media, `${nome}.png`)], { stdio: "ignore" });
+      }
     }
   }
   // Artes avulsas: banner do Google, cabeçalho e resultados de busca da Apple.
