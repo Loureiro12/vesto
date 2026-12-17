@@ -75,5 +75,14 @@ Descubra seu estilo, monte looks com as roupas que você já tem e evolua.
 
 **Notas da versão** (500)
 ```notas
-Primeira versão do Vestory: teste de estilo, guarda-roupa digital, looks por ocasião, provador, lista de desejos e diário.
+Esta é a primeira versão do Vestory!
+
+• Descubra o seu estilo em um teste visual
+• Fotografe suas roupas e monte seu guarda-roupa digital
+• Receba looks prontos para cada ocasião, só com peças que você tem
+• Veja uma prévia do look em você
+• Descubra se uma peça vale a compra
+• Acompanhe a evolução do seu estilo
+
+Conte para a gente o que achou: www.appvesto.com.br/contato
 ```
