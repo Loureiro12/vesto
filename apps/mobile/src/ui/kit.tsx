@@ -74,13 +74,15 @@ type ScreenProps = {
   onLeading?: () => void;
   trailing?: ReactNode;
   centeredTitle?: boolean;
+  /** Fica fixo logo abaixo do cabeçalho (ex.: progresso das etapas). */
+  subheader?: ReactNode;
   footer?: ReactNode;
   dark?: boolean;
   scroll?: boolean;
   children: ReactNode;
 };
 
-export function Screen({ title, leading, onLeading, trailing, centeredTitle, footer, dark, scroll = true, children }: ScreenProps) {
+export function Screen({ title, leading, onLeading, trailing, centeredTitle, subheader, footer, dark, scroll = true, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const background = dark ? color.dark.background : color.background.primary;
   const foreground = dark ? color.dark.text : color.text.primary;
@@ -110,7 +112,7 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, foo
               accessibilityLabel={leading === "back" ? "Voltar" : "Fechar"}
               hitSlop={12}
               onPress={onLeading}
-              style={styles.headerIcon}
+              style={[styles.headerIcon, centeredTitle && { minWidth: 44 }]}
             >
               <Text style={{ fontSize: 30, lineHeight: 34, color: foreground }}>{leading === "back" ? "‹" : "×"}</Text>
             </Pressable>
@@ -128,6 +130,7 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, foo
           <View style={[styles.headerIcon, { alignItems: "flex-end", minWidth: centeredTitle ? 44 : 0 }]}>{trailing}</View>
         </View>
       )}
+      {subheader && <View style={{ paddingHorizontal: space.screenX, paddingTop: 4, paddingBottom: 8 }}>{subheader}</View>}
       {body}
       {footer && <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.screenBottom) }]}>{footer}</View>}
     </KeyboardAvoidingView>

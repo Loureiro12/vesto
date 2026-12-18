@@ -316,31 +316,62 @@ appId: host.exp.Exponent
     id: "nav-back"
 - assertVisible: "6 peças"
 
-# Tela 19: ocasião escrita pelo usuário e tipo de look.
+# Tela 19: em etapas, com ocasião escrita pelo usuário e outro estilo.
 - tapOn:
     id: "create-look"
+- assertVisible: "Passo 1 de 4"
+- takeScreenshot: 44a-passo-1-ocasiao
 - tapOn:
     id: "occasion-OTHER"
 - assertVisible:
-    id: "generate-looks"
+    id: "step-continue"
     enabled: false
 - tapOn:
     id: "occasion-text"
 - inputText: "vou para a igreja, mas quero um look mais street"
-- takeScreenshot: 44a-ocasiao-escrita
-- assertVisible:
-    id: "generate-looks"
-    enabled: true
+- takeScreenshot: 44b-ocasiao-escrita
 - pressKey: Enter
-- scrollUntilVisible:
-    element:
-      id: "style-STREETWEAR"
-    centerElement: true
+- tapOn:
+    id: "step-continue"
+- assertVisible: "Passo 2 de 4"
+- tapOn:
+    id: "period-MORNING"
+- tapOn:
+    id: "climate-COLD"
+- takeScreenshot: 44c-passo-2-quando
+- tapOn:
+    id: "step-continue"
+- assertVisible: "Passo 3 de 4"
+- assertVisible:
+    id: "mode-description"
+- takeScreenshot: 44d-passo-3-estilo
 - tapOn:
     id: "style-STREETWEAR"
 - assertVisible:
     id: "style-description"
-- takeScreenshot: 44-tipo-de-look
+- tapOn:
+    id: "step-continue"
+- assertVisible: "Passo 4 de 4"
+- assertVisible: "Quando: Manhã · Frio. Mudar"
+- assertVisible: "Estilo: Streetwear. Mudar"
+- takeScreenshot: 44e-passo-4-conferir
+# "Mudar" e voltar sem salvar não altera nada; salvar altera só aquela linha.
+- tapOn:
+    id: "summary-when"
+- tapOn:
+    id: "period-NIGHT"
+- tapOn:
+    id: "nav-back"
+- assertVisible: "Quando: Manhã · Frio. Mudar"
+- tapOn:
+    id: "summary-when"
+- tapOn:
+    id: "period-NIGHT"
+- tapOn:
+    id: "climate-MILD"
+- tapOn: "Salvar"
+- assertVisible: "Quando: Noite · Ameno. Mudar"
+- assertVisible: "Ocasião: .*igreja.*"
 - tapOn:
     id: "generate-looks"
 - extendedWaitUntil:
@@ -380,7 +411,7 @@ appId: host.exp.Exponent
 - tapOn:
     id: "occasion-RESTAURANT"
 - tapOn:
-    id: "generate-looks"
+    id: "generate-now"
 - extendedWaitUntil:
     visible:
       id: "look-name"
@@ -586,8 +617,11 @@ appId: host.exp.Exponent
     id: "create-look"
 - tapOn:
     id: "occasion-WEDDING"
+# Com a localização ativa, o passo 2 já vem com a temperatura de agora.
+- assertVisible: ".*agora, pela sua localização.*"
+- takeScreenshot: 19-passo-2-com-temperatura
 - tapOn:
-    id: "generate-looks"
+    id: "generate-now"
 - extendedWaitUntil:
     visible:
       id: "missing-title"

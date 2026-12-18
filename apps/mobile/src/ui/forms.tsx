@@ -9,6 +9,7 @@ export function TextField({
   label,
   error,
   onFocus,
+  style,
   ...input
 }: TextInputProps & { label: string; error?: string | null }) {
   const ref = useRef<InputInstance>(null);
@@ -25,7 +26,7 @@ export function TextField({
           if (ref.current) reveal?.(ref.current);
           onFocus?.(event);
         }}
-        style={[typography.bodyLg, styles.input, input.multiline ? { paddingTop: 12, paddingBottom: 12 } : null, error ? { borderColor: color.feedback.error } : null]}
+        style={[typography.bodyLg, styles.input, input.multiline ? { paddingTop: 12, paddingBottom: 12 } : null, error ? { borderColor: color.feedback.error } : null, style]}
       />
       {error ? (
         <Text accessibilityRole="alert" style={[typography.bodySm, { color: color.feedback.error }]}>

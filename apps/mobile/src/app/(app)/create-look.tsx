@@ -1,11 +1,12 @@
-import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import {
   CLIMATES,
   CLIMATE_LABELS,
   LIMITS,
   LOOK_MODES,
+  LOOK_MODE_DESCRIPTIONS,
   LOOK_MODE_LABELS,
   OCCASIONS,
   OCCASION_LABELS,
@@ -15,6 +16,7 @@ import {
   STYLE_DESCRIPTIONS,
   STYLE_LABELS,
   occasionTitle,
+  periodFromHour,
   type Climate,
   type LookMode,
   type Occasion,
@@ -24,43 +26,70 @@ import {
 import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItems, useTryonProfile } from "@/lib/api";
 import { useWeather } from "@/lib/weather";
 import { OfflineScreen } from "@/ui/offline";
-import { Button, Card, Centered, Chip, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
+import { Button, Card, Centered, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
 import { TextField } from "@/ui/forms";
+import { ChoiceIcon, type ChoiceIconName } from "@/ui/icons";
 import { TourHint } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
-// Tela 19 (Criar look). Com a localização permitida, o clima vem preenchido
-// pela temperatura do momento; a escolha manual continua valendo sempre.
+// Tela 19 (Criar look), uma pergunta por etapa: ocasião, quando, estilo e
+// conferência. Com a localização permitida, o clima vem preenchido pela
+// temperatura do momento; a escolha manual continua valendo sempre.
+
+type Step = "occasion" | "custom" | "when" | "style" | "review";
+
+const STEP_NUMBER: Record<Step, number> = { occasion: 1, custom: 1, when: 2, style: 3, review: 4 };
+const STEP_TITLE: Record<Step, string> = {
+  occasion: "Para onde você vai?",
+  custom: "Conte a ocasião",
+  when: "Quando vai ser?",
+  style: "Qual estilo você quer?",
+  review: "Tudo certo?",
+};
+const PREVIOUS: Record<Exclude<Step, "occasion">, Step> = { custom: "occasion", when: "occasion", style: "when", review: "style" };
+const TOTAL_STEPS = 4;
+
+/** O que as etapas 2 e 3 alteram na hora; voltar sem salvar desfaz. */
+type Choices = { climateChoice: Climate | null; period: Period; style: Style | null; mode: LookMode };
 
 export default function CreateLook() {
+  const params = useLocalSearchParams<{ mode?: string; requiredItemId?: string }>();
   const items = useItems();
   const usage = useGenerationUsage();
   const generate = useGenerateLooks();
+  const tryon = useTryonProfile();
+  const weather = useWeather();
+
+  const [step, setStep] = useState<Step>("occasion");
+  // Preenchido quando a etapa foi aberta pelo "Mudar" da conferência.
+  const [beforeEdit, setBeforeEdit] = useState<Choices | null>(null);
+  const editing = beforeEdit !== null;
 
   const [occasion, setOccasion] = useState<Occasion | null>(null);
-  // Só vale com "Outra"; fica guardado se o usuário passar por outro chip.
+  // O rascunho fica guardado se o usuário passar por uma ocasião pronta.
+  const [draft, setDraft] = useState("");
   const [occasionText, setOccasionText] = useState("");
-  const customOccasion = occasion === "OTHER" ? occasionText.trim() : "";
-  const ready = occasion !== null && (occasion !== "OTHER" || customOccasion.length > 0);
-  // null: segue o estilo do perfil, com o modo escolhido.
-  const [style, setStyle] = useState<Style | null>(null);
-  const params = useLocalSearchParams<{ mode?: string; requiredItemId?: string }>();
-  const tryon = useTryonProfile();
-  const [mode, setMode] = useState<LookMode>(LOOK_MODES.find((m) => m === params.mode) ?? "TRANSITION");
+  const [choices, setChoices] = useState<Choices>(() => ({
+    // null: segue o clima automático (ou "ameno" sem localização).
+    climateChoice: null,
+    period: periodFromHour(new Date().getHours()),
+    // null: segue o estilo do perfil, com o modo escolhido.
+    style: null,
+    mode: LOOK_MODES.find((m) => m === params.mode) ?? "TRANSITION",
+  }));
+  const { climateChoice, period, style, mode } = choices;
+  const choose = (changes: Partial<Choices>) => setChoices((current) => ({ ...current, ...changes }));
   // null segue a preferência "Prévia automática" do perfil até o usuário mexer.
   const [previewChoice, setPreviewChoice] = useState<boolean | null>(null);
   const preview = previewChoice ?? tryon.data?.auto_preview ?? false;
-  const weather = useWeather();
-  const forecast = weather.status === "ready" ? weather.weather : null;
-  // null: segue o clima automático (ou "ameno" sem localização).
-  const [climateChoice, setClimateChoice] = useState<Climate | null>(null);
-  const climate = climateChoice ?? forecast?.climate ?? "MILD";
-  // A temperatura só acompanha o pedido enquanto o clima for o medido.
-  const temperatureC = forecast && climate === forecast.climate ? forecast.temperatureC : undefined;
-  const [period, setPeriod] = useState<Period>("NIGHT");
   const [requiredItemId, setRequiredItemId] = useState<string | null>(params.requiredItemId ?? null);
   const [note, setNote] = useState("");
   const [picking, setPicking] = useState(false);
+
+  const forecast = weather.status === "ready" ? weather.weather : null;
+  const climate = climateChoice ?? forecast?.climate ?? "MILD";
+  // A temperatura só acompanha o pedido enquanto o clima for o medido.
+  const temperatureC = forecast && climate === forecast.climate ? forecast.temperatureC : undefined;
 
   const available = (items.data ?? []).filter(
     (i) => i.status === "READY" && i.availability === "AVAILABLE" && i.category !== "FULL_BODY",
@@ -68,13 +97,58 @@ export default function CreateLook() {
   const required = available.find((i) => i.id === requiredItemId);
   const remaining = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : null;
 
-  const submit = () => {
-    if (!occasion || !ready) return;
+  const goTo = (next: Step) => {
+    generate.reset();
+    setStep(next);
+  };
+  const advance = (next: Step) => {
+    setBeforeEdit(null);
+    goTo(editing ? "review" : next);
+  };
+  const edit = (target: Step) => {
+    setBeforeEdit(choices);
+    goTo(target);
+  };
+  const goBack = () => {
+    if (beforeEdit && step !== "custom") {
+      setChoices(beforeEdit);
+      setBeforeEdit(null);
+      return goTo("review");
+    }
+    if (step === "occasion") return router.back();
+    goTo(PREVIOUS[step]);
+  };
+
+  // Na primeira etapa e durante a geração, voltar sai da tela, como sempre.
+  const leavesOnBack = (step === "occasion" && !editing) || generate.isPending;
+  const back = useRef(goBack);
+  useEffect(() => {
+    back.current = goBack;
+  });
+  useEffect(() => {
+    if (leavesOnBack) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      back.current();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [leavesOnBack]);
+
+  // O leitor de tela precisa saber que a pergunta mudou.
+  const announced = useRef<Step>("occasion");
+  useEffect(() => {
+    if (announced.current === step) return;
+    announced.current = step;
+    AccessibilityInfo.announceForAccessibility(`Passo ${STEP_NUMBER[step]} de ${TOTAL_STEPS}. ${STEP_TITLE[step]}`);
+  }, [step]);
+
+  const submit = (chosenStyle: Style | null = style) => {
+    if (!occasion) return;
     generate.mutate(
       {
         occasion,
-        occasionText: customOccasion || undefined,
-        style: style ?? undefined,
+        occasionText: occasionText || undefined,
+        style: chosenStyle ?? undefined,
         mode,
         climate,
         temperatureC,
@@ -97,18 +171,37 @@ export default function CreateLook() {
     );
   };
 
+  /** Atalho da etapa 2. Se der erro, o usuário cai na conferência, com a mensagem e o resumo. */
+  const generateNow = () => {
+    choose({ style: null });
+    goTo("review");
+    submit(null);
+  };
+
+  const gesture = <Stack.Screen options={{ gestureEnabled: leavesOnBack }} />;
+  const occasionName = occasion ? occasionTitle({ occasion, occasionText }, 60) : "";
+  const climateText = temperatureC === undefined ? CLIMATE_LABELS[climate] : `${temperatureC}°, ${CLIMATE_LABELS[climate].toLowerCase()}`;
+  const whenText = `${PERIOD_LABELS[period]} · ${climateText}`;
+  const styleText = style ? STYLE_LABELS[style] : `Meu estilo · ${LOOK_MODE_LABELS[mode]}`;
+
   if (generate.isError && isNetworkError(generate.error)) {
-    return <OfflineScreen action="gerar looks" onRetry={submit} />;
+    return (
+      <>
+        {gesture}
+        <OfflineScreen action="gerar looks" onRetry={() => submit()} />
+      </>
+    );
   }
 
   if (generate.isPending) {
     return (
       <Screen scroll={false}>
+        {gesture}
         <Centered>
           <ActivityIndicator size="large" color={color.brand.primary} />
           <Text testID="generating" style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Montando seus looks</Text>
           <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>
-            {occasion ? occasionTitle({ occasion, occasionText: customOccasion }, 60) : ""}{style ? ` · ${STYLE_LABELS[style]}` : ""} · {PERIOD_LABELS[period]} · {temperatureC === undefined ? CLIMATE_LABELS[climate] : `${temperatureC}°`}
+            {[occasionName, whenText, styleText].join(" · ")}
             {"\n"}Só com as peças do seu guarda-roupa. Leva alguns segundos.
           </Text>
         </Centered>
@@ -116,137 +209,302 @@ export default function CreateLook() {
     );
   }
 
+  const continueLabel = editing ? "Salvar" : "Continuar";
+
+  const footers: Record<Step, ReactNode> = {
+    occasion: null,
+    custom: (
+      <Button
+        testID="step-continue"
+        label={continueLabel}
+        disabled={draft.trim() === ""}
+        onPress={() => {
+          setOccasion("OTHER");
+          setOccasionText(draft.trim());
+          advance("when");
+        }}
+      />
+    ),
+    when: (
+      <>
+        <Button testID="step-continue" label={continueLabel} onPress={() => advance("style")} />
+        {!editing && remaining !== 0 && <Button variant="text" testID="generate-now" label="Gerar agora, no meu estilo" onPress={generateNow} />}
+      </>
+    ),
+    style: <Button testID="step-continue" label={continueLabel} onPress={() => advance("review")} />,
+    review: (
+      <>
+        {generate.isError && (
+          <InfoBox tone="error">
+            {generate.error.message} A tentativa com erro não consome o seu limite.
+          </InfoBox>
+        )}
+        <Button testID="generate-looks" label={generate.isError ? "Tentar de novo" : "Gerar looks"} onPress={() => submit()} disabled={remaining === 0} />
+        <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
+          {remaining === null ? " " : `${remaining} de ${LIMITS.generationsPerMonth} gerações disponíveis neste mês`}
+        </Text>
+      </>
+    ),
+  };
+
   return (
     <Screen
-      title="Criar look"
+      // Cada etapa começa do topo da rolagem.
+      key={step}
+      title={`Passo ${STEP_NUMBER[step]} de ${TOTAL_STEPS}`}
+      centeredTitle
       leading="back"
-      onLeading={() => router.back()}
-      footer={
-        <>
-          {generate.isError && (
-            <InfoBox tone="error">
-              {generate.error.message} A tentativa com erro não consome o seu limite.
-            </InfoBox>
-          )}
-          <Button
-            testID="generate-looks"
-            label={generate.isError ? "Tentar de novo" : "Gerar looks"}
-            onPress={submit}
-            disabled={!ready || remaining === 0}
-          />
-          <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
-            {remaining === null
-              ? " "
-              : `${remaining} de ${LIMITS.generationsPerMonth} gerações disponíveis neste mês`}
-          </Text>
-        </>
-      }
+      onLeading={goBack}
+      subheader={<StepBars current={STEP_NUMBER[step]} />}
+      footer={footers[step]}
     >
-      <TourHint>
-        Escolha a ocasião, ou toque em “Outra” e escreva a sua, e confira clima e período. O app devolve até três looks com as suas peças, no seu estilo ou no tipo de look que você escolher.
-      </TourHint>
-      <Text style={[typography.titleSection, styles.label]}>Qual é a ocasião?</Text>
-      <View style={styles.grid}>
-        {OCCASIONS.map((value) => (
-          <View key={value} style={styles.cell}>
-            <Chip block testID={`occasion-${value}`} label={OCCASION_LABELS[value]} selected={occasion === value} onPress={() => setOccasion(value)} />
+      {gesture}
+
+      {step === "occasion" && (
+        <>
+          <Heading title={STEP_TITLE.occasion} subtitle="Toque em uma opção para continuar." />
+          {!editing && (
+            <TourHint>
+              São quatro perguntas rápidas. No fim, o app devolve até três looks com as suas peças.
+            </TourHint>
+          )}
+          {remaining === 0 && <InfoBox tone="warning">Você já usou as {LIMITS.generationsPerMonth} gerações deste mês.</InfoBox>}
+          {required && !editing && <InfoBox>O look vai usar: {required.name ?? "a peça escolhida"}.</InfoBox>}
+          <View style={styles.grid}>
+            {OCCASIONS.filter((value) => value !== "OTHER").map((value) => (
+              <View key={value} style={styles.half}>
+                <Choice
+                  testID={`occasion-${value}`}
+                  icon={value}
+                  label={OCCASION_LABELS[value]}
+                  selected={occasion === value}
+                  onPress={() => {
+                    setOccasion(value);
+                    setOccasionText("");
+                    advance("when");
+                  }}
+                />
+              </View>
+            ))}
+            <Pressable
+              testID="occasion-OTHER"
+              accessibilityRole="button"
+              accessibilityState={{ selected: occasion === "OTHER" }}
+              onPress={() => goTo("custom")}
+              style={({ pressed }) => [styles.choice, styles.write, (pressed || occasion === "OTHER") && styles.choiceOn]}
+            >
+              <ChoiceIcon name="OTHER" />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.choiceLabel}>Escrever a minha</Text>
+                <Text numberOfLines={2} style={[typography.bodySm, { color: color.text.secondary }]}>
+                  {occasion === "OTHER" ? occasionText : "Ex.: igreja, mas num estilo mais street"}
+                </Text>
+              </View>
+            </Pressable>
           </View>
-        ))}
-      </View>
-
-      {occasion === "OTHER" && (
-        <TextField
-          testID="occasion-text"
-          label="Conte a ocasião"
-          value={occasionText}
-          onChangeText={setOccasionText}
-          placeholder="Ex.: vou para a igreja, mas quero algo mais street"
-          maxLength={LIMITS.occasionTextMaxLength}
-          autoFocus={occasionText === ""}
-          multiline
-          submitBehavior="blurAndSubmit"
-          returnKeyType="done"
-        />
+        </>
       )}
 
-      <Text style={[typography.titleSection, styles.label]}>Que tipo de look você quer?</Text>
-      <View style={styles.styles}>
-        <Chip testID="style-PROFILE" label="Meu estilo" selected={style === null} onPress={() => setStyle(null)} />
-        {STYLES.map((value) => (
-          <Chip key={value} testID={`style-${value}`} label={STYLE_LABELS[value]} selected={style === value} onPress={() => setStyle(value)} />
-        ))}
-      </View>
-      {style ? (
-        <Text testID="style-description" style={[typography.bodySm, { color: color.text.secondary }]}>
-          {STYLE_DESCRIPTIONS[style]}
-        </Text>
-      ) : (
-        <Segmented testID="mode" value={mode} onChange={setMode} options={LOOK_MODES.map((value) => ({ value, label: LOOK_MODE_LABELS[value] }))} />
-      )}
-
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: -4 }}>
-        <Text style={[typography.titleSection, styles.label, { marginBottom: 0 }]}>Clima</Text>
-        {forecast ? (
-          <Text testID="climate-now" style={[typography.bodySm, { color: color.text.secondary }]}>
-            {forecast.temperatureC}° agora
-          </Text>
-        ) : weather.status === "prompt" ? (
-          <Button variant="text" testID="climate-enable" label="Usar minha localização" onPress={() => void weather.enable()} style={{ minHeight: 32, paddingHorizontal: 0 }} />
-        ) : null}
-      </View>
-      <Segmented testID="climate" value={climate} onChange={setClimateChoice} options={CLIMATES.map((value) => ({ value, label: CLIMATE_LABELS[value] }))} />
-
-      <Text style={[typography.titleSection, styles.label]}>Período</Text>
-      <Segmented value={period} onChange={setPeriod} options={PERIODS.map((value) => ({ value, label: PERIOD_LABELS[value] }))} />
-
-      <Card>
-        <View style={styles.switchRow}>
-          <Text style={[typography.bodyLg, { color: color.text.secondary, flex: 1 }]}>Gerar prévia em mim</Text>
-          <Switch
-            testID="preview-switch"
-            accessibilityLabel="Gerar prévia em mim"
-            value={preview}
-            onValueChange={setPreviewChoice}
-            trackColor={{ true: color.brand.primary, false: color.brand.secondary }}
+      {step === "custom" && (
+        <>
+          <Heading title={STEP_TITLE.custom} subtitle="Escreva do seu jeito. Pode dizer o lugar, quem vai estar e a impressão que quer causar." />
+          <TextField
+            testID="occasion-text"
+            label="Sua ocasião"
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Ex.: aniversário do meu pai, num sítio"
+            maxLength={LIMITS.occasionTextMaxLength}
+            autoFocus
+            multiline
+            submitBehavior="blurAndSubmit"
+            returnKeyType="done"
+            style={{ minHeight: 112, textAlignVertical: "top" }}
           />
-        </View>
-        <Row last testID="required-item" label="Peça obrigatória" value={required?.name ?? "Escolher"} onPress={() => setPicking(true)} />
-      </Card>
+        </>
+      )}
 
-      <Text style={[typography.titleSection, styles.label]}>
-        Algo a considerar? <Text style={{ fontFamily: typography.bodyLg.fontFamily, color: color.text.secondary }}>(opcional)</Text>
-      </Text>
-      <TextInput
-        testID="note"
-        accessibilityLabel="Algo a considerar, opcional"
-        value={note}
-        onChangeText={setNote}
-        placeholder="Ex.: vou andar bastante"
-        placeholderTextColor={color.text.secondary}
-        maxLength={LIMITS.noteMaxLength}
-        style={[typography.bodyLg, styles.input]}
-      />
+      {step === "when" && (
+        <>
+          <Heading
+            title={STEP_TITLE.when}
+            subtitle={forecast ? "Já marcamos o horário e o tempo de agora. Mude se for para outro momento." : "Já marcamos o horário de agora. Confira também o clima."}
+          />
+          <Text style={[styles.label, { marginTop: 8 }]}>Período</Text>
+          <View style={styles.grid}>
+            {PERIODS.map((value) => (
+              <View key={value} style={styles.third}>
+                <Choice centered testID={`period-${value}`} icon={value} label={PERIOD_LABELS[value]} selected={period === value} onPress={() => choose({ period: value })} />
+              </View>
+            ))}
+          </View>
+          <Text style={[styles.label, { marginTop: 8 }]}>Clima</Text>
+          <View style={styles.grid}>
+            {CLIMATES.map((value) => (
+              <View key={value} style={styles.third}>
+                <Choice centered testID={`climate-${value}`} icon={value} label={CLIMATE_LABELS[value]} selected={climate === value} onPress={() => choose({ climateChoice: value })} />
+              </View>
+            ))}
+          </View>
+          {forecast ? (
+            <Text testID="climate-now" style={[typography.bodySm, { color: color.text.secondary }]}>
+              {temperatureC === undefined ? `Você escolheu à mão. Agora faz ${forecast.temperatureC}°.` : `${forecast.temperatureC}° agora, pela sua localização.`}
+            </Text>
+          ) : weather.status === "prompt" ? (
+            <Button variant="text" testID="climate-enable" label="Usar minha localização" onPress={() => void weather.enable()} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
+          ) : null}
+        </>
+      )}
 
-      <OptionSheet
-        visible={picking}
-        title="Peça obrigatória"
-        selected={required ? [required.id] : ["NONE"]}
-        options={[{ value: "NONE", label: "Nenhuma" }, ...available.map((i) => ({ value: i.id, label: i.name ?? "Peça" }))]}
-        onSelect={(value: string) => {
-          setRequiredItemId(value === "NONE" ? null : value);
-          setPicking(false);
-        }}
-        onClose={() => setPicking(false)}
-      />
+      {step === "style" && (
+        <>
+          <Heading title={STEP_TITLE.style} subtitle="Fique no seu ou teste outro só desta vez." />
+          <View style={[styles.choice, styles.mine, style === null && styles.choiceOn]}>
+            <Pressable testID="style-PROFILE" accessibilityRole="button" accessibilityState={{ selected: style === null }} onPress={() => choose({ style: null })} style={styles.mineHeader}>
+              <ChoiceIcon name="PROFILE" />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.choiceLabel, { fontSize: 16 }]}>Meu estilo</Text>
+                <Text style={[typography.bodySm, { color: color.text.tertiary }]}>Segue o seu DNA de estilo</Text>
+              </View>
+            </Pressable>
+            {style === null && (
+              <>
+                <Segmented testID="mode" value={mode} onChange={(value) => choose({ mode: value })} options={LOOK_MODES.map((value) => ({ value, label: LOOK_MODE_LABELS[value] }))} />
+                <Text testID="mode-description" style={[typography.bodySm, { color: color.text.tertiary }]}>{LOOK_MODE_DESCRIPTIONS[mode]}</Text>
+              </>
+            )}
+          </View>
+          <Text style={[styles.label, { marginTop: 6 }]}>Ou experimente outro</Text>
+          <View style={styles.pills}>
+            {STYLES.map((value) => (
+              <Pressable
+                key={value}
+                testID={`style-${value}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: style === value }}
+                onPress={() => choose({ style: value })}
+                style={[styles.choice, styles.pill, style === value && styles.choiceOn]}
+              >
+                <Text style={styles.choiceLabel}>{STYLE_LABELS[value]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {style && (
+            <Text testID="style-description" style={[typography.bodySm, { color: color.text.secondary }]}>
+              {STYLE_DESCRIPTIONS[style]}
+            </Text>
+          )}
+        </>
+      )}
+
+      {step === "review" && (
+        <>
+          <Heading title={STEP_TITLE.review} subtitle="Toque em uma linha para mudar." />
+          <Card>
+            <SummaryRow testID="summary-occasion" label="Ocasião" value={occasionName} onPress={() => edit("occasion")} />
+            <SummaryRow testID="summary-when" label="Quando" value={whenText} onPress={() => edit("when")} />
+            <SummaryRow last testID="summary-style" label="Estilo" value={styleText} onPress={() => edit("style")} />
+          </Card>
+          <Text style={[styles.label, { marginTop: 8 }]}>
+            Quer pedir algo a mais? <Text style={{ fontFamily: typography.bodyLg.fontFamily, color: color.text.secondary }}>(opcional)</Text>
+          </Text>
+          <Card>
+            <Row testID="required-item" label="Usar uma peça específica" value={required?.name ?? "Escolher"} onPress={() => setPicking(true)} />
+            <View style={styles.switchRow}>
+              <Text style={[typography.bodyLg, { color: color.text.secondary, flex: 1 }]}>Ver o look em mim</Text>
+              <Switch
+                testID="preview-switch"
+                accessibilityLabel="Ver o look em mim"
+                value={preview}
+                onValueChange={setPreviewChoice}
+                trackColor={{ true: color.brand.primary, false: color.brand.secondary }}
+              />
+            </View>
+          </Card>
+          <TextField testID="note" label="Algo a considerar?" value={note} onChangeText={setNote} placeholder="Ex.: vou andar bastante" maxLength={LIMITS.noteMaxLength} returnKeyType="done" />
+          <OptionSheet
+            visible={picking}
+            title="Usar uma peça específica"
+            selected={required ? [required.id] : ["NONE"]}
+            options={[{ value: "NONE", label: "Nenhuma" }, ...available.map((i) => ({ value: i.id, label: i.name ?? "Peça" }))]}
+            onSelect={(value: string) => {
+              setRequiredItemId(value === "NONE" ? null : value);
+              setPicking(false);
+            }}
+            onClose={() => setPicking(false)}
+          />
+        </>
+      )}
     </Screen>
   );
 }
 
+function StepBars({ current }: { current: number }) {
+  return (
+    <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: TOTAL_STEPS }, (_, i) => (
+        <View key={i} style={[styles.bar, i < current && { backgroundColor: color.brand.primary }]} />
+      ))}
+    </View>
+  );
+}
+
+function Heading({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <View style={{ gap: 8, marginBottom: 4 }}>
+      <Text testID="step-title" accessibilityRole="header" style={[typography.headingXl, { color: color.text.primary }]}>{title}</Text>
+      <Text style={[typography.bodyLg, { color: color.text.secondary }]}>{subtitle}</Text>
+    </View>
+  );
+}
+
+/** Cartão de escolha com ícone. */
+function Choice({ icon, label, selected, onPress, testID, centered }: { icon: ChoiceIconName; label: string; selected: boolean; onPress: () => void; testID: string; centered?: boolean }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.choice, styles.card, centered && styles.cardCentered, (selected || pressed) && styles.choiceOn]}
+    >
+      <ChoiceIcon name={icon} />
+      <Text style={styles.choiceLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function SummaryRow({ label, value, onPress, last, testID }: { label: string; value: string; onPress: () => void; last?: boolean; testID: string }) {
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Mudar`} onPress={onPress} style={[styles.summary, !last && styles.divider]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[typography.bodySm, { color: color.text.secondary }]}>{label}</Text>
+        <Text style={[typography.titleSection, { color: color.text.primary }]}>{value}</Text>
+      </View>
+      <Text style={[typography.button, { fontSize: 14, color: color.brand.primary }]}>Mudar</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  label: { color: color.text.primary, fontSize: 15, marginBottom: -4 },
-  grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4, rowGap: 8 },
-  cell: { width: "33.33%", paddingHorizontal: 4 },
-  styles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  switchRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
-  input: { minHeight: 52, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface, paddingHorizontal: 14, color: color.text.primary },
+  bars: { flexDirection: "row", gap: 6 },
+  bar: { flex: 1, height: 6, borderRadius: 3, backgroundColor: color.border.default },
+  label: { ...typography.titleSection, color: color.text.primary },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5, rowGap: 10 },
+  half: { width: "50%", paddingHorizontal: 5 },
+  third: { width: "33.33%", paddingHorizontal: 5 },
+  // A borda tem sempre 2 px, para o conteúdo não se mexer ao selecionar.
+  choice: { borderRadius: radius.card, borderWidth: 2, borderColor: color.border.default, backgroundColor: color.background.surface },
+  choiceOn: { borderColor: color.brand.primary, backgroundColor: color.surface.selected },
+  choiceLabel: { ...typography.titleSection, fontSize: 15, color: color.text.primary },
+  card: { minHeight: 88, paddingHorizontal: 14, paddingVertical: 12, justifyContent: "space-between", gap: 10 },
+  cardCentered: { minHeight: 96, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" },
+  write: { flex: 1, marginHorizontal: 5, minHeight: 68, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 14, paddingVertical: 10 },
+  mine: { padding: 14, gap: 10 },
+  mineHeader: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  pill: { minHeight: 44, borderRadius: radius.pill, paddingHorizontal: 13, alignItems: "center", justifyContent: "center" },
+  summary: { minHeight: 64, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 12 },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
+  switchRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12 },
 });

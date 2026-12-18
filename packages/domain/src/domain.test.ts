@@ -15,6 +15,7 @@ import {
   greetingName,
   normalizeName,
   occasionTitle,
+  periodFromHour,
   selectCandidates,
   validateOutfit,
   type Outfit,
@@ -199,6 +200,11 @@ describe("nome e clima", () => {
     expect(climateFromTemperature(24)).toBe("MILD");
     expect(climateFromTemperature(26)).toBe("HOT");
     expect(climateFromTemperature(34)).toBe("HOT");
+  });
+
+  it("converte a hora no período do dia", () => {
+    expect([0, 4, 5, 11].map(periodFromHour)).toEqual(["NIGHT", "NIGHT", "MORNING", "MORNING"]);
+    expect([12, 17, 18, 23].map(periodFromHour)).toEqual(["AFTERNOON", "AFTERNOON", "NIGHT", "NIGHT"]);
   });
 });
 

@@ -346,6 +346,11 @@ export const LOOK_MODE_LABELS: Record<LookMode, string> = {
   TRANSITION: "Transição",
   IDEAL: "Ideal",
 };
+export const LOOK_MODE_DESCRIPTIONS: Record<LookMode, string> = {
+  CURRENT: "Como você se veste hoje.",
+  TRANSITION: "Um passo do seu estilo de hoje para o que você quer.",
+  IDEAL: "Direto no estilo que você quer ter.",
+};
 
 export const PERIODS = ["MORNING", "AFTERNOON", "NIGHT"] as const;
 export type Period = (typeof PERIODS)[number];
@@ -354,6 +359,12 @@ export const PERIOD_LABELS: Record<Period, string> = {
   AFTERNOON: "Tarde",
   NIGHT: "Noite",
 };
+
+/** Período do dia para uma hora local (0 a 23): manhã das 5h, tarde das 12h, noite das 18h. */
+export function periodFromHour(hour: number): Period {
+  if (hour >= 5 && hour < 12) return "MORNING";
+  return hour >= 12 && hour < 18 ? "AFTERNOON" : "NIGHT";
+}
 
 export const OUTFIT_TYPES = ["SAFE", "ELEGANT", "CREATIVE"] as const;
 export type OutfitType = (typeof OUTFIT_TYPES)[number];
