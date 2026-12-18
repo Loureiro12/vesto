@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { startMeta } from "@/lib/meta";
 import { persister, queryClient, shouldPersist } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
 import { AiConsentSheet } from "@/ui/ai-consent";
@@ -66,6 +67,8 @@ function App({ fontsLoaded }: { fontsLoaded: boolean }) {
           onDone={() => {
             openingPlayed = true;
             setOpening(false);
+            // Depois da abertura, para o pedido de rastreamento do iOS não cobrir a animação.
+            void startMeta();
           }}
         />
       )}

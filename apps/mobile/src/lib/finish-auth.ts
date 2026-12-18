@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useCallback } from "react";
 import { normalizeName } from "@vesto/domain";
 import { landOnWardrobe } from "./landing";
+import { logRegistration } from "./meta";
 import { completeAnswers, getOnboarding } from "./onboarding-store";
 import { profileKey, saveProfile } from "./session";
 import { supabase } from "./supabase";
@@ -31,6 +32,9 @@ export function useFinishAuth() {
       if (answers) {
         landOnWardrobe();
         await saveProfile(answers, name);
+        // Respostas do onboarding recém-salvas: é uma conta nova.
+        const { data } = await supabase.auth.getUser();
+        logRegistration(data.user?.app_metadata.provider ?? "email");
       } else if (name) {
         // Conta que já tinha perfil, mas ainda sem nome: preenche sem sobrescrever.
         await supabase.from("profiles").update({ first_name: name }).is("first_name", null);

@@ -16,7 +16,42 @@ const withoutAppleSignIn = (config) =>
     return entitlements;
   });
 
-module.exports = ({ config }) => {
+// SDK da Meta (Facebook), para medir instalações e eventos dos anúncios. Só
+// entra no build quando o ID do app e o token do cliente estão definidos; os
+// dois ficam no painel da Meta (Configurações do app > Básico e > Avançado).
+// O token do cliente não é segredo: ele vai dentro do app publicado.
+const TRACKING_MESSAGE =
+  "O Vestory usa este identificador para medir o resultado dos seus anúncios e mostrar divulgações mais relevantes para você.";
+
+const withMeta = (config) => {
+  const appID = process.env.EXPO_PUBLIC_META_APP_ID;
+  const clientToken = process.env.EXPO_PUBLIC_META_CLIENT_TOKEN;
+  if (!appID || !clientToken) return config;
+  return {
+    ...config,
+    plugins: [
+      ...config.plugins,
+      [
+        "react-native-fbsdk-next",
+        {
+          appID,
+          clientToken,
+          displayName: config.name,
+          scheme: `fb${appID}`,
+          // O app liga o SDK em src/lib/meta.ts, depois do pedido de rastreamento do iOS.
+          isAutoInitEnabled: false,
+          autoLogAppEventsEnabled: true,
+          advertiserIDCollectionEnabled: false,
+          iosUserTrackingPermission: TRACKING_MESSAGE,
+        },
+      ],
+      ["expo-tracking-transparency", { userTrackingPermission: TRACKING_MESSAGE }],
+    ],
+  };
+};
+
+module.exports = ({ config: base }) => {
+  const config = withMeta(base);
   const providers = (process.env.EXPO_PUBLIC_AUTH_PROVIDERS ?? "")
     .split(",")
     .map((provider) => provider.trim().toLowerCase());
