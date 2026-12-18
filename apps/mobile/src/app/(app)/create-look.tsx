@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, ActivityIndicator, BackHandler, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import {
   CLIMATES,
   CLIMATE_LABELS,
@@ -21,12 +21,14 @@ import {
   type LookMode,
   type Occasion,
   type Period,
+  thumbnailOf,
   type Style,
 } from "@vesto/domain";
-import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItems, useTryonProfile } from "@/lib/api";
+import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItems, useSignedUrls, useTryonProfile } from "@/lib/api";
 import { useWeather } from "@/lib/weather";
+import { LookLoading } from "@/ui/look-loading";
 import { OfflineScreen } from "@/ui/offline";
-import { Button, Card, Centered, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
+import { Button, Card, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
 import { TextField } from "@/ui/forms";
 import { ChoiceIcon, type ChoiceIconName } from "@/ui/icons";
 import { TourHint } from "@/ui/tour";
@@ -95,6 +97,10 @@ export default function CreateLook() {
     (i) => i.status === "READY" && i.availability === "AVAILABLE" && i.category !== "FULL_BODY",
   );
   const required = available.find((i) => i.id === requiredItemId);
+  // Fotos das peças que se revezam na espera da geração.
+  const urls = useSignedUrls(available.map(thumbnailOf));
+  const photosOf = (category: string) =>
+    available.filter((i) => i.category === category).flatMap((i) => urls[thumbnailOf(i) ?? ""] ?? []);
   const remaining = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : null;
 
   const goTo = (next: Step) => {
@@ -197,14 +203,10 @@ export default function CreateLook() {
     return (
       <Screen scroll={false}>
         {gesture}
-        <Centered>
-          <ActivityIndicator size="large" color={color.brand.primary} />
-          <Text testID="generating" style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Montando seus looks</Text>
-          <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>
-            {[occasionName, whenText, styleText].join(" · ")}
-            {"\n"}Só com as peças do seu guarda-roupa. Leva alguns segundos.
-          </Text>
-        </Centered>
+        <LookLoading
+          pieces={{ top: photosOf("TOP"), bottom: photosOf("BOTTOM"), footwear: photosOf("FOOTWEAR") }}
+          summary={[occasionName, whenText, styleText].join(" · ")}
+        />
       </Screen>
     );
   }
