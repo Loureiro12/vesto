@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AVOID_COLORS,
@@ -218,6 +218,12 @@ export function QuizStep({ seed, onDone }: { seed: number; onDone: (responses: Q
   const [extras, setExtras] = useState<ReturnType<typeof pickQuizImages> | null>(null);
   const queue = extras ? [...base, ...extras] : base;
   const image = queue[responses.length];
+  // A foto é retrato (3:4). Ela ocupa o que sobra da tela acima das respostas,
+  // para que os botões apareçam sem rolar; em tela baixa, fica com o mínimo.
+  const window = useWindowDimensions();
+  const photoHeight = Math.round(
+    Math.min(((window.width - 2 * space.screenX) * 4) / 3, Math.max(QUIZ_PHOTO_MIN, window.height - QUIZ_CHROME)),
+  );
 
   useEffect(() => {
     if (responses.length < queue.length) return;
@@ -252,7 +258,7 @@ export function QuizStep({ seed, onDone }: { seed: number; onDone: (responses: Q
         accessibilityLabel={image.caption}
         contentFit="cover"
         transition={120}
-        style={styles.quizImage}
+        style={[styles.quizImage, { height: photoHeight }]}
       />
       <View style={{ gap: 8 }}>
         {QUIZ_ANSWERS.map((value) =>
@@ -272,6 +278,10 @@ export function QuizStep({ seed, onDone }: { seed: number; onDone: (responses: Q
 }
 
 export const QUIZ_TOTAL = QUIZ_BASE_COUNT;
+
+/** Altura do que cerca a foto no teste: cabeçalho, título, respostas e margens. */
+const QUIZ_CHROME = 548;
+const QUIZ_PHOTO_MIN = 300;
 
 /** Conteúdo da tela 08: estilo principal, "hoje" e "quer chegar", e as seis maiores afinidades. */
 export function DnaSummary({ dna }: { dna: StyleDna }) {
@@ -344,6 +354,7 @@ const styles = StyleSheet.create({
   swatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: color.border.input },
   option: { minHeight: 48, flexDirection: "row", alignItems: "center", borderRadius: radius.input, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, paddingHorizontal: 16 },
   optionOn: { backgroundColor: color.surface.selected, borderColor: color.brand.primary },
-  quizImage: { height: 276, borderRadius: radius.cardLg, backgroundColor: color.surface.placeholder },
+  // O fundo é o das fotos (scripts/generate-quiz.mjs), para a troca de imagem não piscar.
+  quizImage: { aspectRatio: 3 / 4, alignSelf: "center", borderRadius: radius.cardLg, backgroundColor: "#F1EDE4", overflow: "hidden" },
   dnaCard: { flex: 1, borderRadius: radius.control, padding: 14, gap: 4 },
 });

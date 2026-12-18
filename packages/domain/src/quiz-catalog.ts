@@ -1,5 +1,6 @@
-// Banco do teste visual: 54 looks, seis por estilo. As imagens são geradas a
-// partir destes dados por apps/mobile/scripts/generate-quiz.mjs.
+// Banco do teste visual: 54 looks, seis por estilo. A foto de cada look é
+// gerada por apps/mobile/scripts/generate-quiz.mjs, que descreve estas mesmas
+// peças; ao mudar um look aqui, mude a descrição lá e refaça a foto.
 export const QUIZ_CATALOG = [
   {
     "id": "CASUAL-1",
