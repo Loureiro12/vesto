@@ -33,6 +33,8 @@ import { useSession } from "@/lib/session";
 import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, Photo, Row, Screen } from "@/ui/kit";
 import { ReportContent } from "@/ui/report";
+import { PLAN_LIMITS } from "@vesto/domain";
+import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
 import { wishTitle } from "@/lib/wishlist";
 
@@ -368,6 +370,7 @@ function Stores({ wish }: { wish: Wish }) {
               {exhausted ? "Você usou todas as buscas deste mês." : `${usage.data.used} de ${usage.data.limit} buscas usadas este mês`}
             </Text>
           )}
+          {exhausted && <UpgradeHint>{`No Premium são ${PLAN_LIMITS.PREMIUM.storeSearchesPerMonth} buscas em lojas por mês.`}</UpgradeHint>}
         </>
       )}
     </View>

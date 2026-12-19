@@ -1,0 +1,139 @@
+import { NativeModules, Platform } from "react-native";
+import type { PurchasesPackage, PurchasesStoreProduct } from "react-native-purchases";
+import { BILLING } from "@vesto/domain";
+
+// Compras dentro do app pelo RevenueCat (assinatura Premium e créditos do
+// provador), que fala com a App Store e o Google Play.
+//
+// Aqui só se compra: quem decide o plano é o servidor, que confere a compra no
+// RevenueCat (função sync-subscription e aviso por webhook). O id do cliente
+// no RevenueCat é o id do usuário no Supabase, e o SDK só é ligado depois do
+// login, para não existir cliente anônimo.
+//
+// Sem a chave pública da plataforma (EXPO_PUBLIC_REVENUECAT_*_KEY) e no Expo
+// Go, que não traz o código nativo, as compras ficam indisponíveis e a tela de
+// planos avisa.
+const API_KEY = Platform.select({
+  ios: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY,
+  android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY,
+});
+
+type Sdk = typeof import("react-native-purchases").default;
+
+function loadSdk(): Sdk | null {
+  if (!API_KEY || !NativeModules.RNPurchases) return null;
+  try {
+    // Carregado sob demanda: importar o pacote sem o módulo nativo quebraria o Expo Go.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return (require("react-native-purchases") as { default: Sdk }).default;
+  } catch {
+    return null;
+  }
+}
+
+export const purchasesAvailable = (): boolean => loadSdk() !== null;
+
+let identified: string | null = null;
+let pending: Promise<void> = Promise.resolve();
+
+/**
+ * Liga o SDK para o usuário logado (ou troca de usuário). As chamadas entram
+ * em fila, para duas trocas seguidas não se atropelarem.
+ */
+export function identifyBuyer(userId: string | null): Promise<void> {
+  pending = pending
+    .then(async () => {
+      const sdk = loadSdk();
+      if (!sdk || !userId || identified === userId) return;
+      if (identified === null) sdk.configure({ apiKey: API_KEY!, appUserID: userId });
+      else await sdk.logIn(userId);
+      identified = userId;
+    })
+    .catch(() => undefined);
+  return pending;
+}
+
+export type Store = {
+  monthly: PurchasesPackage | null;
+  annual: PurchasesPackage | null;
+  /** Pacotes de créditos do provador, do menor para o maior. */
+  credits: { product: PurchasesStoreProduct; credits: number }[];
+};
+
+export class PurchaseUnavailableError extends Error {
+  constructor() {
+    super("As compras não estão disponíveis nesta versão do app.");
+  }
+}
+
+async function ready(): Promise<Sdk> {
+  await pending;
+  const sdk = loadSdk();
+  if (!sdk || identified === null) throw new PurchaseUnavailableError();
+  return sdk;
+}
+
+/** Planos e pacotes à venda, com o preço da loja na moeda do usuário. */
+export async function loadStore(): Promise<Store> {
+  const sdk = await ready();
+  const [offerings, products] = await Promise.all([
+    sdk.getOfferings(),
+    // Sem a categoria, o Android só devolve assinaturas.
+    sdk.getProducts(Object.keys(BILLING.creditPacks), sdk.PRODUCT_CATEGORY.NON_SUBSCRIPTION).catch(() => [] as PurchasesStoreProduct[]),
+  ]);
+  return {
+    monthly: offerings.current?.monthly ?? null,
+    annual: offerings.current?.annual ?? null,
+    credits: products
+      .flatMap((product) => {
+        const credits = BILLING.creditPacks[product.identifier.split(":")[0]!];
+        return credits ? [{ product, credits }] : [];
+      })
+      .sort((a, b) => a.credits - b.credits),
+  };
+}
+
+/** true quando a compra foi feita; false quando a pessoa desistiu na tela da loja. */
+async function finish(purchase: Promise<unknown>): Promise<boolean> {
+  try {
+    await purchase;
+    return true;
+  } catch (error) {
+    if ((error as { userCancelled?: boolean | null }).userCancelled) return false;
+    throw new Error(purchaseMessage(error));
+  }
+}
+
+function purchaseMessage(error: unknown): string {
+  const code = (error as { code?: string }).code;
+  // PAYMENT_PENDING_ERROR: a loja ainda espera a aprovação do pagamento.
+  if (code === "20") return "O pagamento está pendente de aprovação. Assim que for aprovado, a compra aparece aqui.";
+  // PRODUCT_ALREADY_PURCHASED_ERROR
+  if (code === "6") return "Você já tem esta assinatura. Toque em Restaurar compras.";
+  return "Não foi possível concluir a compra. Nada foi cobrado. Tente de novo.";
+}
+
+export async function buyPackage(aPackage: PurchasesPackage): Promise<boolean> {
+  const sdk = await ready();
+  return finish(sdk.purchasePackage(aPackage));
+}
+
+export async function buyProduct(product: PurchasesStoreProduct): Promise<boolean> {
+  const sdk = await ready();
+  return finish(sdk.purchaseStoreProduct(product));
+}
+
+export async function restorePurchases(): Promise<void> {
+  const sdk = await ready();
+  await sdk.restorePurchases();
+}
+
+/** Endereço da loja para gerenciar ou cancelar a assinatura. */
+export async function managementUrl(): Promise<string | null> {
+  try {
+    const sdk = await ready();
+    return (await sdk.getCustomerInfo()).managementURL;
+  } catch {
+    return null;
+  }
+}

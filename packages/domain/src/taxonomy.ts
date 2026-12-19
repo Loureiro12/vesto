@@ -381,25 +381,11 @@ export type Slot = (typeof SLOTS)[number];
 export const REQUIRED_SLOTS = ["TOP", "BOTTOM", "FOOTWEAR"] as const;
 export type RequiredSlot = (typeof REQUIRED_SLOTS)[number];
 
+/** Limites fixos do produto. Os limites por plano (peças, gerações, prévias...) ficam em plans.ts. */
 export const LIMITS = {
-  /**
-   * Máximo de peças por usuário. null = sem limite (suspenso por enquanto; o
-   * beta previa 50). Para voltar, ponha o número aqui e recrie o gatilho
-   * wardrobe_items_limit, como explica a migration que o removeu.
-   */
-  items: null as number | null,
-  /**
-   * Máximo de fotos classificadas por usuário no mês (tentar de novo também
-   * conta). null = sem limite (suspenso por enquanto; o beta previa 60). Cada
-   * classificação custa uma chamada ao Claude e uma ao gerador de imagens.
-   */
-  classificationsPerMonth: null as number | null,
-  generationsPerMonth: 30,
   activationItems: 8,
   maxAccessoriesPerLook: 3,
   maxOutfitsPerGeneration: 3,
   noteMaxLength: 280,
   occasionTextMaxLength: 160,
-  /** HEURÍSTICA DA POC: o handoff deixa o limite de prévias do provador a definir. */
-  previewsPerMonth: 20,
 } as const;

@@ -3,13 +3,13 @@ import { AiError, createProvider } from "@vesto/ai";
 import {
   MATERIAL_LABELS,
   WISH_COLUMNS,
-  WISH_LIMITS,
   parseWish,
   subcategoryLabel,
   type FindWishStoresResponse,
   type WishRow,
 } from "@vesto/domain";
-import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve } from "../_shared/http.ts";
+import { HttpError, aiErrorResponse, authenticate, json, readJson, serve } from "../_shared/http.ts";
+import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/find-wish-stores { wishId }
 // Procura a peça desejada em lojas com a busca na web da IA. Roda só a pedido
@@ -20,7 +20,7 @@ const BodySchema = z.object({ wishId: z.uuid() });
 const FAILURE = "Não conseguimos buscar em lojas agora. Tente de novo.";
 
 serve(async (req) => {
-  const { supabase } = await authenticate(req);
+  const { supabase, userId } = await authenticate(req);
   const body = BodySchema.safeParse(await readJson(req));
   if (!body.success) throw new HttpError(400, "INVALID_BODY", "Informe wishId (uuid).");
   const { wishId } = body.data;
@@ -31,16 +31,9 @@ serve(async (req) => {
   const { attributes, analysis } = parseWish(row);
   if (row.status !== "READY" || !attributes) throw new HttpError(409, "WISH_NOT_READY", "A peça ainda não foi analisada.");
 
-  const { count, error: countError } = await supabase
-    .from("store_searches")
-    .select("id", { count: "exact", head: true })
-    .gte("created_at", monthStart());
-  if (countError) throw countError;
-  const used = count ?? 0;
-  const limit = WISH_LIMITS.storeSearchesPerMonth;
-  if (used >= limit) {
-    return errorResponse(429, "STORE_SEARCH_LIMIT_REACHED", "Você usou todas as buscas em lojas deste mês.", { usage: { used, limit } });
-  }
+  const admin = adminClient();
+  const { used, limit, blocked } = await checkQuota(admin, userId, "STORE_SEARCH");
+  if (blocked) return blocked;
 
   const update = async (patch: Record<string, unknown>) => {
     const { error } = await supabase.from("wishlist_items").update(patch).eq("id", wishId);
@@ -59,15 +52,14 @@ serve(async (req) => {
     ]
       .filter(Boolean)
       .join(", ");
-    const { output } = await provider.findStores({
+    const { output, model, usage } = await provider.findStores({
       query: analysis?.searchQuery || attributes.name,
       summary,
       productUrl: row.product_url ?? undefined,
     });
     const note = output.offers.length === 0 ? (output.note ?? "Não achamos esta peça à venda agora.") : output.note;
     await update({ stores: output.offers, stores_status: "READY", stores_note: note, stores_searched_at: new Date().toISOString() });
-    const { error: logError } = await supabase.from("store_searches").insert({});
-    if (logError) console.error(`find-wish-stores ${wishId}: contagem não gravada: ${logError.message}`);
+    await recordUsage(admin, userId, { kind: "STORE_SEARCH", provider: provider.name, model, ...usage });
     return json({
       wishId,
       status: "READY",

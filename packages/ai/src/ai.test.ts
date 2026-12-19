@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GenerateLooksRequestSchema, computeStyleGap, type WardrobeItem } from "@vesto/domain";
 import {
+  estimateCostUsd,
   AiError,
   FakeProvider,
   buildLooks,
@@ -430,5 +431,18 @@ describe("análise do guarda-roupa", () => {
     expect(message).toContain("Blazer cinza");
     expect(message).toContain("Cores que evita: Amarelo");
     expect(message).toContain('"Camiseta preta"');
+  });
+});
+
+describe("estimateCostUsd", () => {
+  it("soma tokens pelo preço do modelo, imagens e buscas", () => {
+    expect(estimateCostUsd({ model: "claude-sonnet-5-5", inputTokens: 10_000, outputTokens: 2_000 })).toBeCloseTo(0.04, 6);
+    expect(estimateCostUsd({ model: "claude-haiku-5-5", inputTokens: 3_000, outputTokens: 1_000, images: 1 })).toBeCloseTo(0.0408, 6);
+    expect(estimateCostUsd({ model: "claude-sonnet-5-5", inputTokens: 0, outputTokens: 0, webSearches: 3 })).toBeCloseTo(0.03, 6);
+  });
+
+  it("aceita o preço da imagem vindo do ambiente e ignora valor inválido", () => {
+    expect(estimateCostUsd({ images: 2 }, { IMAGE_COST_USD: "0.1" })).toBeCloseTo(0.2, 6);
+    expect(estimateCostUsd({ images: 2 }, { IMAGE_COST_USD: "abc" })).toBeCloseTo(0.08, 6);
   });
 });

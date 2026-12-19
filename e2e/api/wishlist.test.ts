@@ -151,8 +151,8 @@ describe("busca em lojas", () => {
     if (provider === "fake") expect(body.offers).toHaveLength(2);
 
     // A contagem não é apagável por quem usa o app.
-    await user.supabase.from("store_searches").delete().eq("user_id", user.userId);
-    const { count } = await user.supabase.from("store_searches").select("id", { count: "exact", head: true });
+    await user.supabase.from("usage_events").delete().eq("user_id", user.userId);
+    const { count } = await user.supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("kind", "STORE_SEARCH");
     expect(count).toBe(1);
   });
 });

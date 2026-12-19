@@ -20,6 +20,7 @@ import {
   type WishRow,
 } from "@vesto/domain";
 import { HttpError, aiErrorResponse, authenticate, json, readJson, serve } from "../_shared/http.ts";
+import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
 import { downloadImage, readProductPage } from "../_shared/product-page.ts";
 
 // POST /functions/v1/analyze-wish { wishId }
@@ -55,6 +56,17 @@ serve(async (req) => {
     await update({ status: "FAILED", failure_reason: reason });
     return respond("FAILED", provider, null, reason);
   };
+
+  // Só análise concluída conta no limite mensal do plano.
+  const admin = adminClient();
+  const quota = await checkQuota(admin, userId, "WISH_ANALYSIS");
+  if (quota.blocked) {
+    // O desejo recém-criado não pode ficar em PROCESSING para sempre.
+    if (row.status === "PROCESSING") {
+      await update({ status: "FAILED", failure_reason: "Você usou as análises de compra deste mês." });
+    }
+    return quota.blocked;
+  }
 
   await update({ status: "PROCESSING", failure_reason: null });
 
@@ -143,6 +155,14 @@ serve(async (req) => {
         outputTokens: reading.usage.outputTokens + assessment.usage.outputTokens,
       },
       analyzed_at: new Date().toISOString(),
+    });
+    await recordUsage(admin, userId, {
+      kind: "WISH_ANALYSIS",
+      provider: provider.name,
+      // As duas chamadas entram somadas ao preço do modelo do parecer, o mais caro.
+      model: assessment.model,
+      inputTokens: reading.usage.inputTokens + assessment.usage.inputTokens,
+      outputTokens: reading.usage.outputTokens + assessment.usage.outputTokens,
     });
     return respond("READY", provider.name, assessment.verdict, null);
   } catch (error) {

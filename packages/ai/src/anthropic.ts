@@ -333,7 +333,7 @@ export class AnthropicProvider implements AiProvider {
   async findStores(input: FindStoresInput): Promise<AiCallMeta & { output: StoreSearchOutput }> {
     try {
       const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildStoreSearchMessage(input) }];
-      const usage = { inputTokens: 0, outputTokens: 0 };
+      const usage = { inputTokens: 0, outputTokens: 0, webSearches: 0 };
       const hits: SearchHit[] = [];
       let text = "";
       let model: string | null = null;
@@ -361,6 +361,7 @@ export class AnthropicProvider implements AiProvider {
         model = message.model;
         usage.inputTokens += message.usage.input_tokens;
         usage.outputTokens += message.usage.output_tokens;
+        usage.webSearches += message.usage.server_tool_use?.web_search_requests ?? 0;
         for (const block of message.content) {
           if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
             hits.push(...block.content.map((result) => ({ url: result.url, title: result.title })));

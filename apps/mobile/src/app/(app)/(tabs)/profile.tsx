@@ -1,11 +1,11 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { LIMITS, STYLES, STYLE_LABELS } from "@vesto/domain";
-import { deleteAccount, useGenerationUsage, useItems, useLooks, usePreviewUsage, useReferences, useTryonProfile } from "@/lib/api";
+import { STYLES, STYLE_LABELS } from "@vesto/domain";
+import { deleteAccount, useGenerationUsage, usePlanUsage, useItems, useLooks, usePreviewUsage, useReferences, useTryonProfile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useTour } from "@/lib/tour";
-import { ProgressBar } from "@/ui/forms";
+import { ProgressBar, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
@@ -34,6 +34,9 @@ export default function Profile() {
     : [];
 
   const tour = useTour();
+  const plan = usePlanUsage();
+  const premium = plan.data?.plan === "PREMIUM";
+  const itemLimit = plan.data?.limits.items ?? null;
 
   const confirmDelete = () =>
     Alert.alert(
@@ -95,8 +98,11 @@ export default function Profile() {
       </View>
 
       <Card style={{ paddingVertical: 16, gap: 14 }}>
-        <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu uso</Text>
-        {LIMITS.items === null ? (
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu uso</Text>
+          {plan.data && <Tag label={premium ? "Premium" : "Grátis"} tone={premium ? "dark" : "neutral"} />}
+        </View>
+        {itemLimit === null ? (
           // Sem limite de peças, só a contagem.
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={[typography.bodyMd, { color: color.text.primary }]}>Peças</Text>
@@ -105,13 +111,19 @@ export default function Profile() {
             </Text>
           </View>
         ) : (
-          <Usage label="Peças" used={itemCount} limit={LIMITS.items} />
+          <Usage label="Peças" used={itemCount} limit={itemLimit} />
         )}
-        <Usage label="Gerações neste mês" used={generations.data?.used ?? 0} limit={LIMITS.generationsPerMonth} />
-        <Usage label="Prévias neste mês" used={previews.data?.used ?? 0} limit={LIMITS.previewsPerMonth} />
+        {generations.data && <Usage label="Gerações neste mês" used={generations.data.used} limit={generations.data.limit} />}
+        {previews.data && (
+          <Usage label={premium ? "Prévias neste mês" : "Prévias para experimentar"} used={previews.data.used} limit={previews.data.limit} />
+        )}
+        {previews.data && previews.data.credits > 0 && (
+          <Text style={[typography.bodySm, { color: color.text.secondary }]}>Créditos do provador: {previews.data.credits}</Text>
+        )}
       </Card>
 
       <Card>
+        <Row testID="profile-plan" label="Planos e assinatura" value={plan.data ? (premium ? "Premium" : "Conhecer o Premium") : ""} onPress={() => router.push("/plans")} />
         <Row testID="profile-edit-name" label="Nome" value={profile?.first_name ?? "Adicionar"} onPress={() => router.push("/profile/name")} />
         <Row testID="profile-goal" label="Objetivo e rotina" value="" onPress={() => router.push("/profile/goal")} />
         <Row testID="profile-preferences" label="Preferências e restrições" value="" onPress={() => router.push("/profile/preferences")} />

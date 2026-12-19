@@ -1,7 +1,7 @@
 import type { GenerateLooksRequest, ItemAttributes, LookContext, StoreOffer, StyleProfile, WardrobeItem, WishFit } from "@vesto/domain";
 import type { AiClassification, AiLooks, AiPhotoCheck, AiReference, AiWardrobeAnalysis, AiWishItem, AiWishVerdict } from "./schemas.ts";
 
-export type TokenUsage = { inputTokens: number; outputTokens: number };
+export type TokenUsage = { inputTokens: number; outputTokens: number; /** Buscas na web feitas na chamada. */ webSearches?: number };
 
 export type AiCallMeta = {
   /** Modelo que de fato respondeu (pode ser o de fallback). */

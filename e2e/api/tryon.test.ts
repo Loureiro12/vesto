@@ -10,6 +10,7 @@ import {
   type GenerateLooksResponse,
   type GenerateTryonResponse,
   type TryonPhotoResponse,
+  PLAN_LIMITS,
 } from "@vesto/domain";
 import { TestUser } from "./client.ts";
 
@@ -101,7 +102,7 @@ describe("prévia do look em você", () => {
     const { status, body } = await user.call<GenerateTryonResponse>("generate-tryon", { lookId });
     expect(status, JSON.stringify(body)).toBe(200);
     const response = GenerateTryonResponseSchema.parse(body);
-    expect(response).toMatchObject({ lookId, status: "READY", failureReason: null, usage: { used: 1, limit: 20 } });
+    expect(response).toMatchObject({ lookId, status: "READY", failureReason: null, usage: { used: 1, limit: PLAN_LIMITS.FREE.previewsTrial } });
 
     const { data: preview } = await user.supabase.from("tryon_previews").select("*").eq("id", response.previewId).single();
     expect(preview).toMatchObject({ look_id: lookId, status: "READY", ai_provider: response.provider });

@@ -61,7 +61,11 @@ export default function TryonManage() {
                 trackColor={{ true: color.brand.primary, false: color.brand.secondary }}
               />
             </View>
-            <Row last label="Prévias neste mês" value={usage.data ? `${usage.data.used} de ${usage.data.limit}` : "…"} />
+            <Row
+              label={usage.data?.plan === "PREMIUM" ? "Prévias neste mês" : "Prévias para experimentar"}
+              value={usage.data ? `${usage.data.used} de ${usage.data.limit}` : "…"}
+            />
+            <Row last label="Créditos do provador" value={usage.data ? String(usage.data.credits) : "…"} onPress={() => router.push("/plans")} />
           </Card>
         </>
       ) : (

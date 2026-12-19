@@ -38,6 +38,8 @@ import {
 import { Checkbox, Sheet, Tag } from "@/ui/forms";
 import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen, Segmented } from "@/ui/kit";
 import { ReportContent } from "@/ui/report";
+import { PLAN_LIMITS } from "@vesto/domain";
+import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
 
 // Telas 20 (Look), 31 (Look em você) e 23 (Look sem peças). O conteúdo vem do que a função
@@ -418,18 +420,27 @@ function TryOn({ look, generationId, autogen }: { look: SavedLook; generationId:
         </View>
       )}
       {failure && ready === null && !limitReached && <InfoBox tone="error">Esta tentativa não consumiu o seu limite.</InfoBox>}
+      {(limitReached || usage.data?.allowed === false) && (
+        <UpgradeHint credits testID="tryon-upgrade">
+          {usage.data?.plan === "PREMIUM"
+            ? "Você usou as prévias incluídas neste mês. Com créditos, dá para continuar."
+            : `O Premium inclui ${PLAN_LIMITS.PREMIUM.previewsPerMonth} prévias por mês. Também dá para comprar créditos avulsos.`}
+        </UpgradeHint>
+      )}
       {!working && (
         <Button
           testID="tryon-generate"
           variant={ready ? "secondary" : "primary"}
           label={ready ? "Gerar de novo" : failure ? "Tentar de novo" : "Gerar prévia"}
-          disabled={remaining === 0}
+          disabled={usage.data?.allowed === false}
           onPress={() => generate.mutate()}
         />
       )}
       <Text style={[typography.bodySm, { color: color.text.secondary }]}>
         Simulação aproximada: mostra cores e proporções, mas não garante tamanho nem caimento.
-        {remaining !== null ? ` Prévias disponíveis neste mês: ${remaining}.` : ""}
+        {remaining !== null
+          ? ` Prévias incluídas no seu plano: ${remaining} ${usage.data!.plan === "PREMIUM" ? "neste mês" : "para experimentar"}${usage.data!.credits > 0 ? `, mais ${usage.data!.credits} em créditos` : ""}.`
+          : ""}
       </Text>
       {ready && <ReportContent key={ready.id} target="TRYON_PREVIEW" targetId={ready.id} label="Denunciar esta prévia" />}
     </View>

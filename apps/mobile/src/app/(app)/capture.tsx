@@ -3,8 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
-import { LIMITS } from "@vesto/domain";
-import { createManualItem, requireAiConsent, useItems } from "@/lib/api";
+import { createManualItem, requireAiConsent, useItems, usePlanUsage } from "@/lib/api";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
 import { addPhotos, type PickedPhoto } from "@/lib/upload";
 import { Button, Screen } from "@/ui/kit";
@@ -77,8 +76,9 @@ export default function Capture() {
   // espera: quem volta da câmera não revê os botões antes de ir às pendências.
   const [sending, setSending] = useState(0);
   const count = items.data?.length ?? 0;
-  // Sem limite de peças, sempre há espaço.
-  const remaining = LIMITS.items === null ? Infinity : Math.max(0, LIMITS.items - count);
+  // O plano Grátis tem teto de peças; no Premium sempre há espaço.
+  const itemLimit = usePlanUsage().data?.limits.items ?? null;
+  const remaining = itemLimit === null ? Infinity : Math.max(0, itemLimit - count);
 
   const run = async (kind: Exclude<Busy, null>, action: () => Promise<void>) => {
     setError(null);
@@ -169,7 +169,7 @@ export default function Capture() {
       onLeading={() => router.back()}
       trailing={
         <Text style={[typography.bodySm, { color: color.dark.textMuted }]}>
-          {LIMITS.items === null ? `${count} ${count === 1 ? "peça" : "peças"}` : `${count} de ${LIMITS.items}`}
+          {itemLimit === null ? `${count} ${count === 1 ? "peça" : "peças"}` : `${count} de ${itemLimit}`}
         </Text>
       }
       scroll={false}
@@ -202,7 +202,12 @@ export default function Capture() {
         </View>
       </ScrollView>
       {remaining === 0 && (
-        <Text style={[typography.bodyMd, styles.message]}>Você chegou ao limite de {LIMITS.items} peças. Exclua uma para cadastrar outra.</Text>
+        <>
+          <Text style={[typography.bodyMd, styles.message]}>
+            Você chegou ao limite de {itemLimit} peças do plano Grátis. No Premium não há limite de peças.
+          </Text>
+          <Button testID="capture-upgrade" variant="secondary" label="Conhecer o Premium" onPress={() => router.push("/plans")} />
+        </>
       )}
       {error && (
         <View accessibilityRole="alert" style={{ gap: 4 }}>

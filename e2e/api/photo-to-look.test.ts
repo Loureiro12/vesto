@@ -8,6 +8,7 @@ import {
   type Category,
   type GenerateLooksResponse,
   type WardrobeItem,
+  PLAN_LIMITS,
 } from "@vesto/domain";
 import { TestUser } from "./client.ts";
 
@@ -101,7 +102,7 @@ describe("da revisão ao look", () => {
       ["BOTTOM", "NONE_OWNED"],
       ["FOOTWEAR", "NONE_OWNED"],
     ]);
-    expect(body.usage).toEqual({ used: 0, limit: 30 });
+    expect(body.usage).toEqual({ used: 0, limit: PLAN_LIMITS.FREE.generationsPerMonth });
   });
 
   it("confirma as peças na revisão, com uma correção do usuário", async () => {
@@ -123,7 +124,7 @@ describe("da revisão ao look", () => {
     expect(response.outfits.length).toBeGreaterThanOrEqual(1);
     expect(response.outfits.length).toBeLessThanOrEqual(3);
     expect(new Set(response.outfits.map((o) => o.type)).size).toBe(response.outfits.length);
-    expect(response.usage).toEqual({ used: 1, limit: 30 });
+    expect(response.usage).toEqual({ used: 1, limit: PLAN_LIMITS.FREE.generationsPerMonth });
 
     const items = await wardrobe();
     for (const outfit of response.outfits) {

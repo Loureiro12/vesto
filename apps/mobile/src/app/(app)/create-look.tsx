@@ -32,6 +32,8 @@ import { Button, Card, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui
 import { TextField } from "@/ui/forms";
 import { ChoiceIcon, type ChoiceIconName } from "@/ui/icons";
 import { TourHint } from "@/ui/tour";
+import { PLAN_LIMITS } from "@vesto/domain";
+import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 19 (Criar look), uma pergunta por etapa: ocasião, quando, estilo e
@@ -243,7 +245,7 @@ export default function CreateLook() {
         )}
         <Button testID="generate-looks" label={generate.isError ? "Tentar de novo" : "Gerar looks"} onPress={() => submit()} disabled={remaining === 0} />
         <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
-          {remaining === null ? " " : `${remaining} de ${LIMITS.generationsPerMonth} gerações disponíveis neste mês`}
+          {remaining === null ? " " : `${remaining} de ${usage.data!.limit} gerações disponíveis neste mês`}
         </Text>
       </>
     ),
@@ -270,7 +272,8 @@ export default function CreateLook() {
               São quatro perguntas rápidas. No fim, o app devolve até três looks com as suas peças.
             </TourHint>
           )}
-          {remaining === 0 && <InfoBox tone="warning">Você já usou as {LIMITS.generationsPerMonth} gerações deste mês.</InfoBox>}
+          {remaining === 0 && <InfoBox tone="warning">Você já usou as {usage.data!.limit} gerações deste mês.</InfoBox>}
+          {remaining === 0 && <UpgradeHint>{`No Premium são ${PLAN_LIMITS.PREMIUM.generationsPerMonth} gerações de looks por mês.`}</UpgradeHint>}
           {required && !editing && <InfoBox>O look vai usar: {required.name ?? "a peça escolhida"}.</InfoBox>}
           <View style={styles.grid}>
             {OCCASIONS.filter((value) => value !== "OTHER").map((value) => (

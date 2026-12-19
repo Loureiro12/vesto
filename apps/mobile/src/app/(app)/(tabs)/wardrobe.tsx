@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { AVAILABILITY_LABELS, LIMITS, thumbnailOf, type Category, type WardrobeItemRow } from "@vesto/domain";
-import { useItems, useSignedUrls } from "@/lib/api";
+import { useItems, useSignedUrls, usePlanUsage } from "@/lib/api";
 import { Button, Centered, Chip, Photo, Screen, Skeleton } from "@/ui/kit";
 import { TourCard } from "@/ui/tour";
 import { OfflineBanner } from "@/ui/offline";
@@ -36,10 +36,16 @@ export default function Wardrobe() {
   const inFlight = pending.filter((i) => i.status !== "REVIEW_REQUIRED" && i.status !== "FAILED").length;
   const shown = ready.filter((i) => filter === "ALL" || i.category === filter);
   const urls = useSignedUrls(ready.map(thumbnailOf));
-  const atLimit = LIMITS.items !== null && all.length >= LIMITS.items;
+  const itemLimit = usePlanUsage().data?.limits.items ?? null;
+  const atLimit = itemLimit !== null && all.length >= itemLimit;
 
   const add = () => {
-    if (atLimit) Alert.alert("Limite de peças", `Você chegou ao limite de ${LIMITS.items} peças. Exclua uma para cadastrar outra.`);
+    if (atLimit) {
+      Alert.alert("Limite de peças", `Você chegou ao limite de ${itemLimit} peças do plano Grátis. No Premium não há limite de peças.`, [
+        { text: "Agora não", style: "cancel" },
+        { text: "Conhecer o Premium", onPress: () => router.push("/plans") },
+      ]);
+    }
     else router.push("/capture");
   };
 
@@ -168,9 +174,9 @@ export default function Wardrobe() {
       footer={<Button testID="create-look" label="Criar look" onPress={() => router.push("/create-look")} />}
     >
       <Text testID="item-count" style={[typography.bodySm, { color: color.text.secondary, marginTop: -8 }]}>
-        {LIMITS.items === null
+        {itemLimit === null
           ? `${ready.length} ${ready.length === 1 ? "peça" : "peças"}`
-          : `${ready.length} de ${LIMITS.items} peças no beta`}
+          : `${ready.length} de ${itemLimit} peças no plano Grátis`}
       </Text>
       <FlatList
         testID="wardrobe-list"

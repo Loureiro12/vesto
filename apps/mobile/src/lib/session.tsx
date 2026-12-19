@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { computeDna, normalizeName, type Affinities, type OnboardingAnswers, type Style } from "@vesto/domain";
+import { identifyBuyer } from "./purchases";
 import { clearOnboarding, loadOnboarding } from "./onboarding-store";
 import { supabase } from "./supabase";
 
@@ -153,6 +154,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [attempt]);
 
   const userId = session?.user.id ?? null;
+  // As compras são sempre de um usuário logado: o SDK é ligado com o id dele.
+  useEffect(() => {
+    void identifyBuyer(userId);
+  }, [userId]);
   const profile = useQuery({
     queryKey: [...profileKey, userId],
     enabled: userId !== null,

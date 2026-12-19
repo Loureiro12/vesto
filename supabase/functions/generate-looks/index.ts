@@ -18,7 +18,6 @@ import {
   type Occasion,
   type Restriction,
   ITEM_COLUMNS,
-  LIMITS,
   RequiredItemError,
   rowToWardrobeItem,
   selectCandidates,
@@ -26,7 +25,8 @@ import {
   type WardrobeItem,
   type WardrobeItemRow,
 } from "@vesto/domain";
-import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve, type Session } from "../_shared/http.ts";
+import { HttpError, aiErrorResponse, authenticate, json, readJson, serve, type Session } from "../_shared/http.ts";
+import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/generate-looks
 // O backend filtra as peças candidatas, o Claude escolhe e explica as
@@ -111,19 +111,10 @@ serve(async (req) => {
     request.profile = styleProfileFromDna(context.dna, request.profile);
   }
 
-  const { count, error: countError } = await supabase
-    .from("look_generations")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "SUCCEEDED")
-    .gte("created_at", monthStart());
-  if (countError) throw countError;
-  const used = count ?? 0;
-  const limit = LIMITS.generationsPerMonth;
-  if (used >= limit) {
-    return errorResponse(429, "GENERATION_LIMIT_REACHED", "Você usou todas as gerações deste mês.", {
-      usage: { used, limit },
-    });
-  }
+  // Só geração bem-sucedida conta no limite mensal do plano.
+  const admin = adminClient();
+  const { used, limit, blocked } = await checkQuota(admin, userId, "GENERATION");
+  if (blocked) return blocked;
 
   const { data: rows, error: itemsError } = await supabase
     .from("wardrobe_items")
@@ -189,6 +180,7 @@ serve(async (req) => {
     ai_model: result.model,
     ai_usage: { ...result.usage, attempts: result.attempts },
   });
+  await recordUsage(admin, userId, { kind: "GENERATION", provider: provider.name, model: result.model, ...result.usage });
 
   const { data: lookRows, error: looksError } = await supabase
     .from("looks")

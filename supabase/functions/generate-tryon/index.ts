@@ -2,13 +2,13 @@ import { decodeBase64, encodeBase64 } from "@std/encoding/base64";
 import { z } from "zod";
 import { AiError, createImageProvider, type ImageMediaType, type TryOnInput } from "@vesto/ai";
 import {
-  LIMITS,
   WARDROBE_BUCKET,
   tryonPreviewPath,
   type GenerateTryonResponse,
   type Slot,
 } from "@vesto/domain";
-import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve } from "../_shared/http.ts";
+import { HttpError, aiErrorResponse, authenticate, errorResponse, json, readJson, serve } from "../_shared/http.ts";
+import { adminClient, checkTryon, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/generate-tryon { lookId }
 // Gera a prévia "look em você": foto do usuário + fotos das peças do look.
@@ -62,16 +62,20 @@ serve(async (req) => {
     throw new HttpError(422, "LOOK_WITHOUT_PHOTOS", "As peças deste look não têm foto, então não dá para gerar a prévia.");
   }
 
-  const { count, error: countError } = await supabase
-    .from("tryon_previews")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "READY")
-    .gte("created_at", monthStart());
-  if (countError) throw countError;
-  const used = count ?? 0;
-  const limit = LIMITS.previewsPerMonth;
-  if (used >= limit) {
-    return errorResponse(429, "PREVIEW_LIMIT_REACHED", "Você usou todas as prévias deste mês.", { usage: { used, limit } });
+  // A prévia sai do que o plano inclui (cota do mês no Premium, degustação no
+  // Grátis) e, quando isso acaba, de um crédito comprado.
+  const admin = adminClient();
+  const { plan, allowance } = await checkTryon(admin, userId);
+  const { used, limit } = allowance.included;
+  if (!allowance.allowed) {
+    return errorResponse(
+      429,
+      "PREVIEW_LIMIT_REACHED",
+      plan === "FREE"
+        ? "Você já usou as prévias de degustação. Assine o Premium ou compre créditos para continuar."
+        : "Você usou as prévias deste mês. Compre créditos para continuar.",
+      { usage: { used, limit }, plan, credits: allowance.credits },
+    );
   }
 
   const { data: preview, error: insertError } = await supabase
@@ -118,8 +122,15 @@ serve(async (req) => {
       upsert: true,
     });
     if (uploadError) throw uploadError;
+    // O crédito só sai quando a prévia ficou pronta. Se o saldo acabou nesse
+    // meio-tempo (dois pedidos juntos), a prévia é entregue assim mesmo.
+    if (allowance.source === "CREDIT") {
+      const { data: spent, error: spendError } = await admin.rpc("spend_tryon_credit", { p_user: userId, p_ref: `preview:${preview.id}` });
+      if (spendError || !spent) console.error(`generate-tryon ${preview.id}: crédito não debitado: ${spendError?.message ?? "sem saldo"}`);
+    }
     await finish({ status: "READY", image_path: imagePath, ai_provider: provider.name, ai_model: output.model });
-    return respond("READY", provider.name, output.model, null, used + 1);
+    await recordUsage(admin, userId, { kind: "TRYON", provider: provider.name, images: 1 });
+    return respond("READY", provider.name, output.model, null, allowance.source === "CREDIT" ? used : used + 1);
   } catch (error) {
     // A prévia nunca fica presa em PROCESSING.
     const refused = error instanceof AiError && error.code === "IMAGE_REFUSED";

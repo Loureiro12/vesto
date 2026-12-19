@@ -18,6 +18,8 @@ import { ReportContent } from "@/ui/report";
 import { ProgressBar, ScoreRing, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Screen } from "@/ui/kit";
 import { TourCard } from "@/ui/tour";
+import { PLAN_LIMITS } from "@vesto/domain";
+import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
 
 // Tela 25 (Style Gap). A cobertura fica separada do alinhamento para não
@@ -250,6 +252,7 @@ function WardrobeAnalysisBlock({ itemCount }: { itemCount: number }) {
               <Button testID="analysis-start" label="Analisar meu guarda-roupa" disabled={left === 0} onPress={() => analyze.mutate()} />
             </Card>
           )}
+          {left === 0 && <UpgradeHint>{`No Premium são ${PLAN_LIMITS.PREMIUM.wardrobeAnalysesPerMonth} análises do guarda-roupa por mês.`}</UpgradeHint>}
           {left === 0 && (
             <Text style={[typography.bodySm, { color: color.text.secondary }]}>Você já usou as análises deste mês. Elas voltam no dia 1º.</Text>
           )}

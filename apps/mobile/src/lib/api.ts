@@ -2,14 +2,21 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  ANALYSIS_LIMITS,
   WARDROBE_ANALYSIS_COLUMNS,
   parseWardrobeAnalysis,
   type AnalyzeWardrobeResponse,
   type WardrobeAnalysis,
   type WardrobeAnalysisRow,
   ITEM_COLUMNS,
-  LIMITS,
+  PLAN_LIMITS,
+  SUBSCRIPTION_COLUMNS,
+  USAGE_KINDS,
+  effectivePlan,
+  monthlyLimit,
+  tryonAllowance,
+  type PlanUsage,
+  type SubscriptionRow,
+  type UsageKind,
   WARDROBE_BUCKET,
   attributesToRow,
   type Availability,
@@ -64,7 +71,7 @@ export class ApiError extends Error {
 }
 
 /** Funções que não enviam nada a serviços de IA. */
-const WITHOUT_AI = new Set(["delete-account"]);
+const WITHOUT_AI = new Set(["delete-account", "sync-subscription"]);
 
 /** Mostra o pedido de permissão, se for a primeira vez, e recusa o envio sem ela. */
 export async function requireAiConsent(): Promise<void> {
@@ -88,19 +95,21 @@ async function invoke<T>(fn: string, body: unknown): Promise<T> {
 
 export const keys = {
   items: ["items"] as const,
-  usage: ["usage"] as const,
+  /** Plano, uso do mês e créditos: uma consulta só, da qual saem os quatro medidores abaixo. */
+  plan: ["plan"] as const,
+  usage: ["plan"] as const,
   generation: (id: string) => ["generation", id] as const,
   signed: (paths: string[]) => ["signed", ...paths] as const,
   looks: ["looks"] as const,
   tryonProfile: ["tryon-profile"] as const,
   previews: (lookId: string) => ["previews", lookId] as const,
-  previewUsage: ["preview-usage"] as const,
+  previewUsage: ["plan"] as const,
   categories: ["categories"] as const,
   references: ["references"] as const,
   wishes: ["wishes"] as const,
-  storeUsage: ["store-usage"] as const,
+  storeUsage: ["plan"] as const,
   wardrobeAnalysis: ["wardrobe-analysis"] as const,
-  analysisUsage: ["analysis-usage"] as const,
+  analysisUsage: ["plan"] as const,
 };
 
 /** Todas as peças do usuário. Faz polling enquanto houver peça em processamento. */
@@ -291,23 +300,50 @@ export function itemLimitMessage(message: string): string {
   return message.includes("ITEM_LIMIT_REACHED") ? "Você chegou ao limite de peças." : message;
 }
 
-/** Gerações bem-sucedidas no mês corrente (o limite é aplicado no backend). */
-export function useGenerationUsage() {
+/**
+ * Plano em vigor, uso do mês, peças e créditos do provador. Os limites são
+ * aplicados no backend; aqui é só o retrato para as telas.
+ */
+export function usePlanUsage() {
   return useQuery({
-    queryKey: keys.usage,
-    queryFn: async () => {
-      const now = new Date();
-      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-      const { count, error } = await supabase
-        .from("look_generations")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "SUCCEEDED")
-        .gte("created_at", monthStart);
-      if (error) throw new Error(error.message);
-      return { used: count ?? 0, limit: LIMITS.generationsPerMonth };
+    queryKey: keys.plan,
+    queryFn: async (): Promise<PlanUsage> => {
+      const [subscription, events, tryonEver, ledger, items] = await Promise.all([
+        supabase.from("subscriptions").select(SUBSCRIPTION_COLUMNS).maybeSingle<SubscriptionRow>(),
+        supabase.from("usage_events").select("kind").eq("counted", true).gte("created_at", monthStartIso()).returns<{ kind: UsageKind }[]>(),
+        supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("counted", true).eq("kind", "TRYON"),
+        supabase.from("tryon_credit_ledger").select("delta").returns<{ delta: number }[]>(),
+        supabase.from("wardrobe_items").select("id", { count: "exact", head: true }),
+      ]);
+      const failed = [subscription, events, tryonEver, ledger, items].find((r) => r.error);
+      if (failed?.error) throw new Error(failed.error.message);
+      const plan = effectivePlan(subscription.data);
+      const used = Object.fromEntries(USAGE_KINDS.map((kind) => [kind, 0])) as Record<UsageKind, number>;
+      for (const event of events.data ?? []) used[event.kind] += 1;
+      return {
+        plan,
+        subscription: subscription.data,
+        limits: PLAN_LIMITS[plan],
+        used,
+        items: items.count ?? 0,
+        tryon: tryonAllowance(plan, {
+          usedThisMonth: used.TRYON,
+          usedEver: tryonEver.count ?? 0,
+          credits: (ledger.data ?? []).reduce((sum, row) => sum + row.delta, 0),
+        }),
+      };
     },
   });
 }
+
+function useQuota(kind: Exclude<UsageKind, "TRYON">) {
+  const query = usePlanUsage();
+  const data = query.data ? { used: query.data.used[kind], limit: monthlyLimit(query.data.plan, kind), plan: query.data.plan } : undefined;
+  return { ...query, data };
+}
+
+/** Gerações bem-sucedidas no mês corrente contra o limite do plano. */
+export const useGenerationUsage = () => useQuota("GENERATION");
 
 export function useGenerateLooks() {
   const client = useQueryClient();
@@ -508,19 +544,16 @@ export function useLatestPreview(lookId: string, expecting: boolean) {
   });
 }
 
+/**
+ * Prévias do provador incluídas no plano (cota do mês no Premium, degustação
+ * no Grátis) e créditos comprados.
+ */
 export function usePreviewUsage() {
-  return useQuery({
-    queryKey: keys.previewUsage,
-    queryFn: async () => {
-      const { count, error } = await supabase
-        .from("tryon_previews")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "READY")
-        .gte("created_at", monthStartIso());
-      if (error) throw new Error(error.message);
-      return { used: count ?? 0, limit: LIMITS.previewsPerMonth };
-    },
-  });
+  const query = usePlanUsage();
+  const data = query.data
+    ? { ...query.data.tryon.included, credits: query.data.tryon.credits, allowed: query.data.tryon.allowed, plan: query.data.plan }
+    : undefined;
+  return { ...query, data };
 }
 
 export function useGenerateTryon(lookId: string) {
@@ -741,6 +774,23 @@ export async function deleteAccount(): Promise<void> {
   await invoke("delete-account", { confirm: "EXCLUIR", ...(code ? { appleAuthorizationCode: code } : {}) });
 }
 
+/**
+ * Compras: pede ao servidor para conferir a assinatura e os créditos no
+ * RevenueCat e atualiza o plano na tela. `action` devolve false quando a
+ * pessoa desistiu na tela da loja.
+ */
+export function usePurchase() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: () => Promise<boolean | void>): Promise<boolean> => {
+      if ((await action()) === false) return false;
+      await invoke("sync-subscription", {});
+      return true;
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.plan }),
+  });
+}
+
 export function useReportContent() {
   return useMutation({
     mutationFn: async (input: { target: ReportTarget; targetId: string; reason: ReportReason; details: string }) => {
@@ -853,16 +903,7 @@ export function useReanalyzeWish() {
   });
 }
 
-export function useStoreSearchUsage() {
-  return useQuery({
-    queryKey: keys.storeUsage,
-    queryFn: async () => {
-      const { count, error } = await supabase.from("store_searches").select("id", { count: "exact", head: true }).gte("created_at", monthStartIso());
-      if (error) throw new Error(error.message);
-      return { used: count ?? 0, limit: WISH_LIMITS.storeSearchesPerMonth };
-    },
-  });
-}
+export const useStoreSearchUsage = () => useQuota("STORE_SEARCH");
 
 /** "Buscar em lojas": a IA procura a peça na web. Demora alguns segundos. */
 export function useFindStores() {
@@ -954,19 +995,7 @@ export function useWardrobeAnalysis() {
   });
 }
 
-export function useAnalysisUsage() {
-  return useQuery({
-    queryKey: keys.analysisUsage,
-    queryFn: async () => {
-      const { count, error } = await supabase
-        .from("wardrobe_analysis_runs")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", monthStartIso());
-      if (error) throw new Error(error.message);
-      return { used: count ?? 0, limit: ANALYSIS_LIMITS.perMonth };
-    },
-  });
-}
+export const useAnalysisUsage = () => useQuota("WARDROBE_ANALYSIS");
 
 /** "Analisar meu guarda-roupa": a IA faz o diagnóstico e sugere as próximas compras. Demora alguns segundos. */
 export function useAnalyzeWardrobe() {

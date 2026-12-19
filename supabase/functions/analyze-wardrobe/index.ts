@@ -15,7 +15,8 @@ import {
   type WardrobeItemRow,
   type WishRow,
 } from "@vesto/domain";
-import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, serve } from "../_shared/http.ts";
+import { HttpError, aiErrorResponse, authenticate, json, serve } from "../_shared/http.ts";
+import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/analyze-wardrobe
 // Diagnóstico do guarda-roupa e próximas compras sugeridas. A IA propõe; o
@@ -30,29 +31,23 @@ type WishSummary = Pick<WishRow, "description" | "page" | "purchased_at" | "attr
 serve(async (req) => {
   const { supabase, userId } = await authenticate(req);
 
-  const [items, profile, wishes, runs] = await Promise.all([
+  const admin = adminClient();
+  const [items, profile, wishes, quota] = await Promise.all([
     supabase.from("wardrobe_items").select(ITEM_COLUMNS).eq("status", "READY").order("created_at").returns<WardrobeItemRow[]>(),
     supabase.from("profiles").select("avoided_colors,restrictions,style_current,style_desired").maybeSingle<ProfileRow>(),
     supabase.from("wishlist_items").select("description,page,purchased_at,attributes,fit,analysis,stores").returns<WishSummary[]>(),
-    supabase.from("wardrobe_analysis_runs").select("id", { count: "exact", head: true }).gte("created_at", monthStart()),
+    checkQuota(admin, userId, "WARDROBE_ANALYSIS"),
   ]);
   if (items.error) throw items.error;
   if (profile.error) throw profile.error;
   if (wishes.error) throw wishes.error;
-  if (runs.error) throw runs.error;
 
   const wardrobe = (items.data ?? []).map(rowToWardrobeItem).filter((i): i is WardrobeItem => i !== null);
   const active = wardrobe.filter((i) => i.availability !== "ARCHIVED");
   if (active.length < ANALYSIS_LIMITS.minItems) {
     throw new HttpError(409, "NOT_ENOUGH_ITEMS", `Cadastre pelo menos ${ANALYSIS_LIMITS.minItems} peças para liberar a análise.`);
   }
-  const used = runs.count ?? 0;
-  if (used >= ANALYSIS_LIMITS.perMonth) {
-    return errorResponse(429, "ANALYSIS_LIMIT_REACHED", `Você já usou as ${ANALYSIS_LIMITS.perMonth} análises deste mês.`, {
-      used,
-      limit: ANALYSIS_LIMITS.perMonth,
-    });
-  }
+  if (quota.blocked) return quota.blocked;
 
   const save = async (patch: Record<string, unknown>) => {
     const { error } = await supabase.from("wardrobe_analyses").upsert({ user_id: userId, ...patch }, { onConflict: "user_id" });
@@ -96,8 +91,7 @@ serve(async (req) => {
       analyzed_at: new Date().toISOString(),
     });
     // Só a análise que deu certo conta no limite do mês.
-    const { error: runError } = await supabase.from("wardrobe_analysis_runs").insert({});
-    if (runError) console.error(`analyze-wardrobe ${userId}: contagem não gravada: ${runError.message}`);
+    await recordUsage(admin, userId, { kind: "WARDROBE_ANALYSIS", provider: provider.name, model: review.model, ...review.usage });
     return respond("READY", provider.name, null);
   } catch (error) {
     if (error instanceof HttpError) throw error;

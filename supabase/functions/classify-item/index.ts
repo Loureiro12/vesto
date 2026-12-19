@@ -3,7 +3,6 @@ import { z } from "zod";
 import { AiError, classifyItem, createBackgroundRemover, createImageProvider, createProvider, type ImageMediaType } from "@vesto/ai";
 import {
   ITEM_COLUMNS,
-  LIMITS,
   WARDROBE_BUCKET,
   attributesToRow,
   cutoutPath,
@@ -12,7 +11,8 @@ import {
   type ClassifyItemResponse,
   type WardrobeItemRow,
 } from "@vesto/domain";
-import { HttpError, aiErrorResponse, authenticate, errorResponse, json, monthStart, readJson, serve } from "../_shared/http.ts";
+import { HttpError, aiErrorResponse, authenticate, json, readJson, serve } from "../_shared/http.ts";
+import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/classify-item { itemId }
 // Lê a foto original do Storage, pede a ficha ao Claude e, em paralelo,
@@ -25,7 +25,12 @@ const MEDIA_TYPES: ImageMediaType[] = ["image/jpeg", "image/png", "image/webp"];
 const GENERIC_FAILURE = "Não conseguimos processar a foto agora. Tente de novo.";
 
 type PreparedFile = { path: string; bytes: Uint8Array; contentType: string };
-type PreparedImage = { files: PreparedFile[]; patch: { cutout_path: string; thumbnail_path: string } };
+type PreparedImage = {
+  /** O gerador de imagens foi usado (entra no custo da peça). */
+  generated: boolean;
+  files: PreparedFile[];
+  patch: { cutout_path: string; thumbnail_path: string };
+};
 
 /**
  * Prepara a imagem que o app mostra no lugar da foto original. Duas etapas,
@@ -63,6 +68,7 @@ async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, 
     if (cutout) {
       const paths = { cutout_path: cutoutPath(userId, itemId), thumbnail_path: thumbnailPath(userId, itemId) };
       return {
+        generated: prepared !== null,
         patch: paths,
         files: [
           { path: paths.cutout_path, bytes: decodeBase64(cutout.cutoutBase64), contentType: cutout.mediaType },
@@ -75,7 +81,7 @@ async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, 
   }
 
   // Sem recorte, a imagem preparada (fundo branco) serve de detalhe e de miniatura.
-  return prepared ? { files: [prepared], patch: { cutout_path: prepared.path, thumbnail_path: prepared.path } } : null;
+  return prepared ? { generated: true, files: [prepared], patch: { cutout_path: prepared.path, thumbnail_path: prepared.path } } : null;
 }
 
 serve(async (req) => {
@@ -96,17 +102,11 @@ serve(async (req) => {
   }
   if (!row.original_path) throw new HttpError(422, "ITEM_WITHOUT_PHOTO", "A peça não tem foto enviada.");
 
-  const monthlyLimit: number | null = LIMITS.classificationsPerMonth;
-  if (monthlyLimit !== null) {
-    const { count, error: countError } = await supabase
-      .from("wardrobe_items")
-      .select("id", { count: "exact", head: true })
-      .gte("classified_at", monthStart());
-    if (countError) throw countError;
-    if ((count ?? 0) >= monthlyLimit) {
-      return errorResponse(429, "CLASSIFICATION_LIMIT_REACHED", "Você atingiu o limite de classificações deste mês.");
-    }
-  }
+  // Cada foto classificada custa uma chamada ao modelo e uma imagem tratada,
+  // e tentar de novo também conta no limite mensal do plano.
+  const admin = adminClient();
+  const quota = await checkQuota(admin, userId, "CLASSIFICATION");
+  if (quota.blocked) return quota.blocked;
 
   const setStatus = async (patch: Record<string, unknown>) => {
     const { error } = await supabase.from("wardrobe_items").update(patch).eq("id", itemId);
@@ -146,6 +146,13 @@ serve(async (req) => {
       else cutoutPatch = image.patch;
     }
 
+    await recordUsage(admin, userId, {
+      kind: "CLASSIFICATION",
+      provider: provider.name,
+      model: outcome.model,
+      ...outcome.usage,
+      images: (await imageTask)?.generated ? 1 : 0,
+    });
     const trace = {
       ai_provider: provider.name,
       ai_model: outcome.model,
