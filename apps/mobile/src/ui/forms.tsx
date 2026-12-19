@@ -98,13 +98,14 @@ export function Checkbox({ checked }: { checked: boolean }) {
 }
 
 /** Anel do alinhamento (tela 25): 112 px, traço de 12 px. */
-export function ScoreRing({ value }: { value: number }) {
+/** Com `unit`, o número aparece sem "%" e a unidade vai embaixo (ex.: "pontos"). */
+export function ScoreRing({ value, unit }: { value: number; unit?: string }) {
   const size = 112;
   const stroke = 12;
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }} accessibilityLabel={`Alinhamento de ${value}%`}>
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }} accessibilityLabel={unit ? `Alinhamento de ${value} ${unit}` : `Alinhamento de ${value}%`}>
       <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={color.brand.primaryMid} strokeWidth={stroke} fill="none" />
         <Circle
@@ -118,7 +119,10 @@ export function ScoreRing({ value }: { value: number }) {
           strokeDasharray={`${(circumference * value) / 100} ${circumference}`}
         />
       </Svg>
-      <Text style={{ fontFamily: typography.headingXl.fontFamily, fontSize: 28, color: color.text.onPrimary }}>{value}%</Text>
+      <Text style={{ fontFamily: typography.headingXl.fontFamily, fontSize: 28, lineHeight: 30, color: color.text.onPrimary }}>
+        {unit ? value : `${value}%`}
+      </Text>
+      {unit && <Text style={[typography.tag, { color: color.text.onPrimaryMuted }]}>{unit}</Text>}
     </View>
   );
 }

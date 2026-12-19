@@ -4,6 +4,7 @@ import {
   STYLES,
   computeDna,
   computeStyleGap,
+  evolutionPlan,
   nextStep,
   pickExtraImages,
   pickQuizImages,
@@ -153,6 +154,47 @@ describe("Style Gap", () => {
     expect(nextStep(eight, desired, new Set([eight[2]!.id]))).toMatchObject({ kind: "WEAR_ITEM", itemId: eight[0]!.id });
     // Peça suja não é sugerida; sem alinhadas inéditas, o passo é o modo Ideal.
     expect(nextStep(eight, desired, new Set([eight[0]!.id, eight[2]!.id]))).toEqual({ kind: "GO_IDEAL" });
+  });
+
+  it("monta o plano de evolução com o ganho de cada ação", () => {
+    const desired = { SMART_CASUAL: 1 };
+    const items = [
+      item("TOP", "POLO", { SMART_CASUAL: 1 }),
+      item("TOP", "POLO", { SMART_CASUAL: 0.8 }),
+      item("TOP", "T_SHIRT", { SMART_CASUAL: 0.1 }),
+      item("TOP", "T_SHIRT", { SMART_CASUAL: 0.2 }),
+      item("TOP", "T_SHIRT", { SMART_CASUAL: 0.6 }),
+      item("BOTTOM", "CHINO", { SMART_CASUAL: 0.9 }),
+      item("BOTTOM", "JEANS", { SMART_CASUAL: 0.2 }),
+      item("FOOTWEAR", "LOAFER", { SMART_CASUAL: 0.6 }),
+    ];
+    // Soma 4,4 em 8 peças: 55 pontos.
+    const now = new Date("2026-12-19T12:00:00Z");
+    const worn = [
+      { wornAt: "2026-12-10T12:00:00Z", itemIds: [items[0]!.id, items[6]!.id] },
+      { wornAt: "2026-10-01T12:00:00Z", itemIds: [items[5]!.id] },
+    ];
+    const wishes = [
+      { id: "w1", name: "Blazer", attributes: { styleAffinities: { SMART_CASUAL: 1 } } },
+      { id: "w2", name: "Moletom", attributes: { styleAffinities: { SMART_CASUAL: 0.1 } } },
+    ];
+    const plan = evolutionPlan(items, desired, worn, wishes, now);
+    expect(plan.toAligned).toBe(20);
+    // Só o look dos últimos 30 dias: (1 + 0,2) / 2.
+    expect(plan).toMatchObject({ practice: 60, practiceLooks: 1 });
+    expect(plan.actions).toEqual([
+      // A mais alinhada que nunca foi usada (a polo de 1,0 e a chino já foram).
+      { kind: "WEAR_ITEM", itemId: items[1]!.id, name: "Peça" },
+      { kind: "BUY_WISH", wishId: "w1", name: "Blazer", gain: 5, result: 60 },
+      // Parte de baixo, calçado e casaco estão limitados; casaco não tem peça alguma.
+      { kind: "MISSING_PIECE", category: "OUTERWEAR", gain: 4, result: 59 },
+      // Só uma camiseta: tirar a segunda deixaria a parte de cima abaixo do mínimo,
+      // e o jeans fica porque a parte de baixo já está limitada.
+      { kind: "ARCHIVE_ITEMS", items: [{ id: items[2]!.id, name: "Peça" }], gain: 6, result: 61 },
+    ]);
+
+    expect(evolutionPlan(items, null, worn, wishes, now)).toEqual({ practice: null, practiceLooks: 0, toAligned: null, actions: [] });
+    expect(evolutionPlan(items, desired, [], [], now).practice).toBeNull();
   });
 
   it("ignora peças arquivadas", () => {
