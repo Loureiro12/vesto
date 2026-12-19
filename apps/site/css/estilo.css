@@ -64,13 +64,15 @@ footer a:focus-visible,#como-funciona a:focus-visible{outline-color:#D6C8B2}
 /* No celular o topo fixo quebra em duas ou três linhas e fica mais alto. */
 @media (max-width:640px){html{scroll-padding-top:164px}}
 
-/* Lista de espera e lojas "em breve" (não são links até o lançamento). */
+/* Botões das lojas e a caixa "Baixar" no fim da página. */
 .cta{align-self:flex-start;display:flex;align-items:center;min-height:56px;box-sizing:border-box;padding:0 28px;border-radius:16px;background:#34483A;color:#F5F3ED;font-size:17px;font-weight:600;text-decoration:none;transition:background .2s}
 .cta:hover{background:#202420;color:#F5F3ED}
-.em-breve{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px 24px;color:#4A524A}
-.em-breve li{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;line-height:1.25}
-.em-breve small{display:block;font-size:13px;font-weight:400}
-.em-breve.claro{color:#F5F3ED}.em-breve.claro small{color:#D6C8B2}
+.lojas{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px}
+.lojas a{display:flex;align-items:center;gap:12px;min-height:56px;box-sizing:border-box;padding:0 22px;border-radius:16px;background:#34483A;color:#F5F3ED;font-size:17px;font-weight:600;line-height:1.2;text-decoration:none;transition:background .2s}
+.lojas a:hover{background:#202420;color:#F5F3ED}
+.lojas small{display:block;font-size:12px;font-weight:400;color:#D9DED3}
+.lojas.claro a{background:#F5F3ED;color:#202420}.lojas.claro a:hover{background:#D6C8B2;color:#202420}.lojas.claro small{color:#4A524A}
+.lojas a:focus-visible{outline:3px solid #34483A;outline-offset:3px}.lojas.claro a:focus-visible{outline-color:#F5F3ED}
 .lista{max-width:1200px;margin:0 auto;padding:96px 24px}
 .lista-caixa{border-radius:32px;background:#34483A;color:#F5F3ED;padding:clamp(28px,6vw,72px);display:flex;flex-wrap:wrap;gap:48px;align-items:center}
 .lista-texto{flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:20px}
