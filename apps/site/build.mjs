@@ -2,6 +2,7 @@
 // - Copia só o que é do site.
 // - Em produção, para se ainda houver {{CAMPO}} sem preencher nas páginas.
 // - Completa o endereço canônico e a imagem de compartilhamento com o domínio do projeto.
+// - Na Vercel, inclui o script do Web Analytics em todas as páginas.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 
 const producao = process.env.VERCEL_ENV === "production";
@@ -38,6 +39,10 @@ for (const nome of paginas) {
     ];
     html = html.replace("</head>", `${tags.join("\n")}\n</head>`);
   }
+  // Web Analytics da Vercel: o script só existe no site publicado (/_vercel/...),
+  // por isso entra aqui e não nas páginas. Mede visitas sem cookies. Precisa
+  // estar ativado no painel do projeto (aba Analytics).
+  if (process.env.VERCEL) html = html.replace("</head>", `<script defer src="/_vercel/insights/script.js"></script>\n</head>`);
   writeFileSync(`public/${nome}`, html);
 }
 console.log(`Site pronto em public/ (${paginas.length} páginas).`);
