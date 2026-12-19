@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 PERFIL="$(mktemp -d)"
-for t in dna criar-look desejo desejo-lojas guarda-roupa look provador-look-em-voce; do
+# As outras telas são capturas reais do app: veja capturas.sh.
+for t in desejo-lojas provador-look-em-voce; do
   "$CHROME" --headless=new --hide-scrollbars --user-data-dir="$PERFIL" --allow-file-access-from-files \
     --force-device-scale-factor=2 --window-size=390,844 --virtual-time-budget=5000 \
     --screenshot="$PWD/../assets/telas/$t.png" "file://$PWD/telas.html?t=$t" 2>/dev/null

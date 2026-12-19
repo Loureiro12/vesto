@@ -1,0 +1,157 @@
+# Capturas para o site (apps/site/assets/telas), com a conta preenchida por e2e/demo/preencher.mjs.
+# maestro test -e EMAIL=... -e SENHA=... e2e/maestro/telas-site.yaml
+# Depois: node apps/site/fonte-telas/capturas.mjs <pasta das capturas>
+appId: host.exp.Exponent
+---
+- clearState
+- openLink: "exp://127.0.0.1:8081?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1"
+- tapOn:
+    text: "Open"
+    optional: true
+# No Android, o Expo Go apresenta o menu de desenvolvimento na primeira vez.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Continue"
+          timeout: 120000
+          optional: true
+      - tapOn:
+          text: "Continue"
+          optional: true
+      - waitForAnimationToEnd
+      - runFlow:
+          when:
+            visible: "Reload"
+          commands:
+            - back
+- extendedWaitUntil:
+    visible:
+      id: "go-login"
+    timeout: 180000
+- extendedWaitUntil:
+    notVisible:
+      id: "abertura"
+    timeout: 20000
+- tapOn:
+    id: "go-login"
+- tapOn:
+    id: "login-email"
+- inputText: ${EMAIL}
+- tapOn:
+    id: "login-password"
+- inputText: ${SENHA}
+- tapOn:
+    id: "login-submit"
+- extendedWaitUntil:
+    visible: "Agora Não"
+    timeout: 10000
+    optional: true
+- tapOn:
+    text: "Agora Não"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "home-greeting"
+    timeout: 60000
+# O roteiro de primeiros passos só aparece em conta recém-criada no aparelho.
+- runFlow:
+    when:
+      visible:
+        id: "tour-card"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "tour-skip"
+      - tapOn:
+          id: "tour-skip"
+      - tapOn: "Pular"
+- waitForAnimationToEnd
+- takeScreenshot: 1-inicio
+- tapOn:
+    id: "tab-wardrobe"
+- extendedWaitUntil:
+    visible: "12 peças"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 2-guarda-roupa
+- tapOn:
+    id: "wardrobe-wishlist"
+- tapOn:
+    id: "wish-READY"
+- extendedWaitUntil:
+    visible:
+      id: "wish-verdict"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 5-desejo
+- swipe:
+    start: "50%,70%"
+    end: "50%,35%"
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: 5b-parecer
+- tapOn:
+    id: "nav-back"
+- tapOn:
+    id: "nav-back"
+- tapOn:
+    id: "tab-looks"
+- extendedWaitUntil:
+    visible:
+      id: "looks-count"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 4-looks
+- tapOn:
+    id: "look-card"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "look-name"
+    timeout: 20000
+- tapOn:
+    id: "look-view-pieces"
+- waitForAnimationToEnd
+- takeScreenshot: 3-look
+- swipe:
+    start: "50%,75%"
+    end: "50%,35%"
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: 3b-look
+- tapOn:
+    id: "nav-back"
+- tapOn:
+    id: "tab-evolution"
+- extendedWaitUntil:
+    visible:
+      id: "gap-summary"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 6-evolucao
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "profile-dna-view"
+- waitForAnimationToEnd
+- takeScreenshot: 7-dna
+
+# Criar look em etapas: a primeira etapa, com a ocasião escolhida.
+- tapOn:
+    id: "nav-back"
+    optional: true
+- tapOn:
+    id: "tab-wardrobe"
+- tapOn:
+    id: "create-look"
+- extendedWaitUntil:
+    visible:
+      id: "step-title"
+    timeout: 20000
+- tapOn:
+    id: "occasion-RESTAURANT"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 8-criar-look
