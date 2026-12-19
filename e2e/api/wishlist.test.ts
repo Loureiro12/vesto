@@ -40,6 +40,8 @@ const analyze = (wishId: string, as = user) => as.call<AnalyzeWishResponse>("ana
 
 beforeAll(async () => {
   user = await TestUser.create();
+  // Este arquivo faz mais análises do que o plano Grátis permite no mês; os limites têm teste próprio em plans.test.ts.
+  await user.makePremium();
   for (const filename of ["polo.jpg", "chino.jpg", "jeans.jpg", "tenis.jpg"]) {
     const itemId = await user.uploadPhoto(filename);
     expect((await user.classify(itemId)).status).toBe(200);

@@ -20,6 +20,14 @@ const env = loadEnv();
 
 export type ApiResult<T> = { status: number; body: T };
 
+/** Cliente com a chave secreta do Supabase local, só para preparar e conferir cenários. */
+export function adminClient(): SupabaseClient {
+  if (!env.serviceKey) throw new Error("Sem a chave secreta do Supabase local (SERVICE_ROLE_KEY em `supabase status`).");
+  return createClient(env.url, env.serviceKey, { auth: { persistSession: false }, realtime: { transport: WebSocket as never } });
+}
+
+export const functionsUrl = (fn: string) => `${env.url}/functions/v1/${fn}`;
+
 /** Um usuário anônimo novo, com os mesmos passos que o app executa. */
 export class TestUser {
   private constructor(
@@ -66,6 +74,14 @@ export class TestUser {
       .from(WARDROBE_BUCKET)
       .upload(objectPath, await readFile(path.join(fixtures, filename)), { contentType: "image/jpeg", upsert: true });
     if (error) throw new Error(`upload: ${error.message}`);
+  }
+
+  /** Dá Premium ao usuário direto no banco, como o aviso do RevenueCat faria. */
+  async makePremium(): Promise<void> {
+    const { error } = await adminClient()
+      .from("subscriptions")
+      .upsert({ user_id: this.userId, plan: "PREMIUM", status: "ACTIVE", period_ends_at: new Date(Date.now() + 30 * 86400000).toISOString(), will_renew: true });
+    if (error) throw new Error(`Não foi possível dar Premium: ${error.message}`);
   }
 
   /** Chama uma Edge Function e devolve status e corpo, sem lançar em 4xx/5xx. */
