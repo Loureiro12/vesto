@@ -11,10 +11,12 @@ import {
   REFERENCE_SYSTEM,
   REFERENCE_USER,
   STORE_SEARCH_SYSTEM,
+  WARDROBE_ANALYSIS_SYSTEM,
   WISH_ITEM_SYSTEM,
   WISH_VERDICT_SYSTEM,
   buildLooksUserMessage,
   buildStoreSearchMessage,
+  buildWardrobeAnalysisMessage,
   buildWishItemText,
   buildWishVerdictMessage,
 } from "./prompts.ts";
@@ -22,6 +24,7 @@ import {
   AiError,
   type AiCallMeta,
   type AiProvider,
+  type AnalyzeWardrobeInput,
   type AssessWishInput,
   type ClassifyInput,
   type DescribeWishInput,
@@ -34,6 +37,7 @@ import {
   AiLooksSchema,
   AiPhotoCheckSchema,
   AiReferenceSchema,
+  AiWardrobeAnalysisSchema,
   AiWishItemSchema,
   AiWishVerdictSchema,
   type AiWishItem,
@@ -42,6 +46,7 @@ import {
   type AiLooks,
   type AiPhotoCheck,
   type AiReference,
+  type AiWardrobeAnalysis,
 } from "./schemas.ts";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -284,6 +289,31 @@ export class AnthropicProvider implements AiProvider {
       assertFinished(message);
       if (!message.parsed_output) {
         throw new AiError("AI_INVALID_OUTPUT", "O parecer não veio no formato esperado.");
+      }
+      return {
+        output: message.parsed_output,
+        model: message.model,
+        usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+      };
+    } catch (error) {
+      throw toAiError(error);
+    }
+  }
+
+  async analyzeWardrobe(input: AnalyzeWardrobeInput): Promise<AiCallMeta & { output: AiWardrobeAnalysis }> {
+    try {
+      const message = await this.client.beta.messages.parse({
+        model: this.looksModel,
+        max_tokens: 8000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: WARDROBE_ANALYSIS_SYSTEM,
+        output_config: { effort: this.looksEffort, format: betaZodOutputFormat(AiWardrobeAnalysisSchema) },
+        messages: [{ role: "user", content: buildWardrobeAnalysisMessage(input) }],
+      });
+      assertFinished(message);
+      if (!message.parsed_output) {
+        throw new AiError("AI_INVALID_OUTPUT", "A análise não veio no formato esperado.");
       }
       return {
         output: message.parsed_output,

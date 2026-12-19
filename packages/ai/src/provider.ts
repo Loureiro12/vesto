@@ -1,5 +1,5 @@
 import type { GenerateLooksRequest, ItemAttributes, LookContext, StoreOffer, StyleProfile, WardrobeItem, WishFit } from "@vesto/domain";
-import type { AiClassification, AiLooks, AiPhotoCheck, AiReference, AiWishItem, AiWishVerdict } from "./schemas.ts";
+import type { AiClassification, AiLooks, AiPhotoCheck, AiReference, AiWardrobeAnalysis, AiWishItem, AiWishVerdict } from "./schemas.ts";
 
 export type TokenUsage = { inputTokens: number; outputTokens: number };
 
@@ -55,6 +55,19 @@ export type AssessWishInput = {
   similarNames: string[];
 };
 
+export type AnalyzeWardrobeInput = {
+  /** Peças ativas do guarda-roupa (refs p1, p2...). */
+  items: Candidate[];
+  profile: StyleProfile | null;
+  preferences: { avoidedColors: string[]; restrictions: string[] };
+  /** Medidas calculadas por código; o diagnóstico não pode contradizê-las. */
+  alignment: number | null;
+  coverage: { category: string; count: number; good: boolean }[];
+  /** Peças que já estão na lista de desejos, para não sugerir de novo. */
+  wishNames: string[];
+  maxSuggestions: number;
+};
+
 export type FindStoresInput = {
   query: string;
   /** Resumo da peça em uma linha, para o modelo conferir os resultados. */
@@ -77,6 +90,8 @@ export interface AiProvider {
   describeWish(input: DescribeWishInput): Promise<AiCallMeta & { output: AiWishItem }>;
   /** Parecer sobre a compra e combinações com o guarda-roupa. */
   assessWish(input: AssessWishInput): Promise<AiCallMeta & { output: AiWishVerdict }>;
+  /** Diagnóstico do guarda-roupa e próximas compras sugeridas. */
+  analyzeWardrobe(input: AnalyzeWardrobeInput): Promise<AiCallMeta & { output: AiWardrobeAnalysis }>;
   /** Procura a peça em lojas, com busca na web. Só devolve endereços que a busca trouxe. */
   findStores(input: FindStoresInput): Promise<AiCallMeta & { output: StoreSearchOutput }>;
 }

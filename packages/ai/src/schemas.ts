@@ -204,6 +204,25 @@ export const AiWishVerdictSchema = z.object({
 });
 export type AiWishVerdict = z.infer<typeof AiWishVerdictSchema>;
 
+/**
+ * Diagnóstico do guarda-roupa. Cada sugestão vem com a mesma ficha do cadastro
+ * de peças, para o código medir o encaixe dela como mede o de um desejo.
+ */
+export const AiWardrobeAnalysisSchema = z.object({
+  headline: z.string().describe("Uma frase curta com o diagnóstico, falando com o usuário: 'Boa base casual, faltam peças que elevem o visual'"),
+  strengths: z.array(z.string()).describe("1 a 3 pontos fortes do guarda-roupa, uma frase curta cada, citando peças pelo nome"),
+  gaps: z.array(z.string()).describe("1 a 3 lacunas que afastam do estilo desejado, uma frase curta cada"),
+  suggestions: z.array(
+    AiClassificationSchema.omit({ usable: true, rejectionReason: true, rejectionDetail: true }).extend({
+      description: z
+        .string()
+        .describe("Descrição da peça como o usuário buscaria em uma loja, com tipo, cor e material: 'tênis de couro branco liso, cano baixo, masculino'"),
+      reason: z.string().describe("1 a 2 frases sobre por que esta peça é a próxima compra, citando peças dele com que ela combina"),
+    }),
+  ),
+});
+export type AiWardrobeAnalysis = z.infer<typeof AiWardrobeAnalysisSchema>;
+
 /** Saída da busca em lojas. Vem como JSON em texto, porque a busca na web não combina com structured output. */
 export const AiStoreSearchSchema = z.object({
   offers: z.array(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GenerateLooksRequestSchema, type WardrobeItem } from "@vesto/domain";
+import { GenerateLooksRequestSchema, computeStyleGap, type WardrobeItem } from "@vesto/domain";
 import {
   AiError,
   FakeProvider,
@@ -17,12 +17,15 @@ import {
   buildWishVerdictMessage,
   pickStoreOffers,
   readWish,
+  reviewWardrobe,
+  buildWardrobeAnalysisMessage,
   type AiLooks,
   type AiProvider,
   type ProposeLooksInput,
 } from "./index.ts";
 
 const fake = new FakeProvider();
+const computeGap = (items: WardrobeItem[]) => computeStyleGap(items, { SMART_CASUAL: 0.9 }).alignment;
 const image = { imageBase64: "", mediaType: "image/jpeg" as const };
 
 async function wardrobe(filenames: string[]): Promise<WardrobeItem[]> {
@@ -53,6 +56,7 @@ function scripted(responses: AiLooks[]): AiProvider & { calls: ProposeLooksInput
     analyzeReference: fake.analyzeReference.bind(fake),
     describeWish: fake.describeWish.bind(fake),
     assessWish: fake.assessWish.bind(fake),
+    analyzeWardrobe: fake.analyzeWardrobe.bind(fake),
     findStores: fake.findStores.bind(fake),
     async proposeLooks(input) {
       calls.push(input);
@@ -381,5 +385,50 @@ describe("lista de desejos", () => {
     ]);
     expect(result.note).toBe("Achei parecidas.");
     expect(pickStoreOffers("sem json", hits)).toEqual({ offers: [], note: null });
+  });
+});
+
+describe("análise do guarda-roupa", () => {
+  const context = { current: { CASUAL: 0.8 }, desired: { SMART_CASUAL: 0.9 }, avoidedColors: [] };
+  const base = { context, profile: null, preferences: { avoidedColors: [], restrictions: [] }, wishNames: [] };
+
+  it("mede cada sugestão e descarta o que ele já tem", async () => {
+    const items = await wardrobe(["camiseta.jpg", "chino.jpg"]);
+    const review = await reviewWardrobe(fake, { ...base, items });
+    expect(review.itemCount).toBe(2);
+    const names = review.analysis.suggestions.map((s) => s.name);
+    expect(names).not.toContain("Camiseta preta");
+    expect(names).not.toContain("Chino bege");
+    expect(review.analysis.suggestions.length).toBeGreaterThan(0);
+    for (const suggestion of review.analysis.suggestions) {
+      expect(suggestion.pairCount).toBeGreaterThan(0);
+      expect(suggestion.result! - suggestion.gain!).toBe(computeGap(items));
+    }
+  });
+
+  it("não sugere peça de cor que ele evita", async () => {
+    const items = await wardrobe(["camiseta.jpg", "chino.jpg"]);
+    const all = await reviewWardrobe(fake, { ...base, items });
+    const white = await reviewWardrobe(fake, { ...base, items, context: { ...context, avoidedColors: ["WHITE"] } });
+    expect(all.analysis.suggestions.some((s) => s.name === "Camisa de linho")).toBe(true);
+    expect(white.analysis.suggestions.some((s) => s.name === "Camisa de linho")).toBe(false);
+  });
+
+  it("leva as medidas e a lista de desejos para o prompt", async () => {
+    const items = await wardrobe(["camiseta.jpg"]);
+    const message = buildWardrobeAnalysisMessage({
+      items: items.map((item, index) => ({ ...item, ref: `p${index + 1}` })),
+      profile: null,
+      preferences: { avoidedColors: ["Amarelo"], restrictions: [] },
+      alignment: 42,
+      coverage: [{ category: "TOP", count: 1, good: false }],
+      wishNames: ["Blazer cinza"],
+      maxSuggestions: 5,
+    });
+    expect(message).toContain("42 de 100");
+    expect(message).toContain("Parte de cima: 1 disponíveis (pouca opção)");
+    expect(message).toContain("Blazer cinza");
+    expect(message).toContain("Cores que evita: Amarelo");
+    expect(message).toContain('"Camiseta preta"');
   });
 });

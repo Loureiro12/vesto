@@ -3,6 +3,7 @@ import { WISH_REF, storeNameFromUrl } from "@vesto/domain";
 import type {
   AiCallMeta,
   AiProvider,
+  AnalyzeWardrobeInput,
   AssessWishInput,
   Candidate,
   ClassifyInput,
@@ -11,7 +12,7 @@ import type {
   ProposeLooksInput,
   StoreSearchOutput,
 } from "./provider.ts";
-import type { AiClassification, AiLooks, AiPhotoCheck, AiReference, AiWishItem, AiWishVerdict } from "./schemas.ts";
+import type { AiClassification, AiLooks, AiPhotoCheck, AiReference, AiWardrobeAnalysis, AiWishItem, AiWishVerdict } from "./schemas.ts";
 
 // Provedor determinístico para testes e para rodar o app sem chave da
 // Anthropic. Ele NÃO olha a imagem: decide pela palavra-chave no nome do
@@ -191,6 +192,27 @@ export class FakeProvider implements AiProvider {
         reasons: [`Abre ${fit.outfitCount} looks novos.`],
         cautions: fit.similar.length > 0 ? [`Você já tem ${fit.similar[0]!.name}.`] : [],
         outfits,
+      },
+    };
+  }
+
+  /** Sugere os presets que o guarda-roupa ainda não tem, na ordem da lista. */
+  async analyzeWardrobe(input: AnalyzeWardrobeInput): Promise<AiCallMeta & { output: AiWardrobeAnalysis }> {
+    const owned = new Set(input.items.map((i) => `${i.subcategory}:${i.colorPrimary.family}`));
+    const suggestions = PRESETS.map(([, preset]) => preset)
+      .filter((preset) => !owned.has(`${preset.subcategory}:${preset.colorPrimary.family}`))
+      .slice(0, input.maxSuggestions)
+      .map((preset) => {
+        const { usable: _usable, rejectionReason: _reason, rejectionDetail: _detail, ...ficha } = fromPreset(preset);
+        return { ...ficha, description: `${preset.name.toLowerCase()} masculina`, reason: "Sugestão de exemplo do provedor fake." };
+      });
+    return {
+      ...META,
+      output: {
+        headline: `Seu guarda-roupa tem ${input.items.length} peças. (Texto do provedor fake.)`,
+        strengths: input.items[0] ? [`${input.items[0].name} é uma boa base.`] : [],
+        gaps: input.coverage.filter((c) => !c.good).map((c) => `Pouca opção em ${c.category}.`),
+        suggestions,
       },
     };
   }

@@ -16,7 +16,7 @@ import {
   subcategoryLabel,
   type Style,
 } from "@vesto/domain";
-import type { AssessWishInput, Candidate, DescribeWishInput, FindStoresInput, ProposeLooksInput } from "./provider.ts";
+import type { AnalyzeWardrobeInput, AssessWishInput, Candidate, DescribeWishInput, FindStoresInput, ProposeLooksInput } from "./provider.ts";
 
 const subcategoryGuide = Object.entries(SUBCATEGORY_LABELS)
   .map(
@@ -270,6 +270,57 @@ export function buildWishVerdictMessage(input: AssessWishInput): string {
     "",
     `Peças dele que podem dividir um look com ela (${candidates.length})`,
     ...(candidates.length > 0 ? candidates.map(describeCandidate) : ["- nenhuma"]),
+  );
+  return lines.join("\n");
+}
+
+export const WARDROBE_ANALYSIS_SYSTEM = `Você é o stylist do Vestory, um app de estilo masculino que acompanha a evolução de quem usa: do estilo que a pessoa tem hoje para o que ela quer ter. O usuário cadastrou as roupas dele e quer saber duas coisas: como o guarda-roupa está em relação ao estilo que ele quer, e o que comprar em seguida para chegar lá. Você recebe a lista das peças dele, o estilo atual e o desejado, e as medidas que o sistema já calculou (o alinhamento de 0 a 100 e quantas peças ele tem por categoria). Seu texto aparece no app ao lado desses números, então ele precisa concordar com eles.
+
+Diagnóstico
+Em headline, uma frase que resuma a situação. Em strengths, o que o guarda-roupa já tem de bom para o estilo desejado. Em gaps, o que impede de chegar lá: categoria com pouca opção, peças que puxam para outro estilo, falta de peças que elevem ou de base neutra. Cada ponto é uma frase curta com um fato concreto (uma peça pelo nome, uma cor, um número).
+
+Próximas compras
+Sugira as peças que mais aproximam o guarda-roupa do estilo desejado, da mais importante para a menos importante, até o máximo informado no pedido. O app existe para ele comprar menos e melhor, então cada sugestão precisa se pagar:
+- Ela combina com várias peças que ele já tem. O sistema conta quantas e mostra o número; uma peça que combina com quase nada perde o lugar.
+- Ela pertence ao estilo desejado e cobre uma lacuna real. Prefira a categoria com pouca opção antes de reforçar uma que já está boa.
+- Ela não repete algo que ele já tem (mesmo tipo e mesma cor), nem algo que já está na lista de desejos dele.
+- Ela respeita as cores que ele evita e as restrições de conforto.
+Sugira peças específicas e fáceis de achar (tipo, cor, material), sem marca, loja nem preço. Menos sugestões boas valem mais que a lista cheia: se o guarda-roupa já está bem resolvido, devolva uma ou duas, ou nenhuma, e diga isso no diagnóstico.
+
+Para cada sugestão, preencha a ficha da peça como se ela estivesse sendo cadastrada. O sistema usa a ficha para medir o encaixe, então ela precisa descrever a peça que você sugeriu de verdade: a subcategoria, a cor principal, a estampa, a faixa de formalidade de 1 a 5 (1 é a ocasião mais casual, 5 a mais formal), os climas e a afinidade de 0 a 1 com cada estilo. Como a peça ainda não existe, marque materialInferred e fitInferred como false e escolha o material e a modelagem que você recomenda.
+
+Subcategorias
+${subcategoryGuide}
+
+Estilos
+${styleGuide}
+
+Texto
+Português do Brasil, falando com ele por "você", direto e próximo, sem jargão de moda. Cite as peças dele pelo nome.`;
+
+export function buildWardrobeAnalysisMessage(input: AnalyzeWardrobeInput): string {
+  const styles = (list: Style[]) => list.map((s) => `${s} (${STYLE_LABELS[s]})`).join(", ");
+  const lines = [
+    "Estilo dele",
+    `- Estilo atual: ${input.profile ? styles(input.profile.current) : "não definido"}`,
+    `- Estilo desejado: ${input.profile ? styles(input.profile.desired) : "não definido"}`,
+  ];
+  if (input.preferences.avoidedColors.length > 0) lines.push(`- Cores que evita: ${input.preferences.avoidedColors.join(", ")}`);
+  if (input.preferences.restrictions.length > 0) lines.push(`- Conforto e restrições: ${input.preferences.restrictions.join("; ")}`);
+  lines.push(
+    "",
+    "Medidas calculadas pelo sistema",
+    `- Alinhamento do guarda-roupa com o estilo desejado: ${input.alignment === null ? "sem dado (ele ainda não fez o teste de estilo)" : `${input.alignment} de 100 (a partir de 75 está alinhado)`}`,
+    ...input.coverage.map(
+      (c) => `- ${CATEGORY_LABELS[c.category as keyof typeof CATEGORY_LABELS] ?? c.category}: ${c.count} disponíveis (${c.good ? "boa cobertura" : "pouca opção"})`,
+    ),
+    "",
+    `Já na lista de desejos dele: ${input.wishNames.length > 0 ? input.wishNames.join(", ") : "nada"}`,
+    "",
+    `Peças dele (${input.items.length})`,
+    ...input.items.map(describeCandidate),
+    "",
+    `Sugira no máximo ${input.maxSuggestions} peças.`,
   );
   return lines.join("\n");
 }

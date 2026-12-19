@@ -1,10 +1,22 @@
 import { router } from "expo-router";
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { ALIGNED_FROM, CATEGORY_LABELS, GAP_BAND_LABELS, PRACTICE_DAYS, STYLE_LABELS, type EvolutionAction } from "@vesto/domain";
+import { useState, type ReactNode } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ALIGNED_FROM,
+  ANALYSIS_LIMITS,
+  CATEGORY_LABELS,
+  GAP_BAND_LABELS,
+  PRACTICE_DAYS,
+  STYLE_LABELS,
+  analysisIsStale,
+  type EvolutionAction,
+  type WardrobeSuggestion,
+} from "@vesto/domain";
+import { useAddWish, useAnalysisUsage, useAnalyzeWardrobe, useWardrobeAnalysis } from "@/lib/api";
 import { useEvolutionPlan, useStyleGap } from "@/lib/wardrobe";
+import { ReportContent } from "@/ui/report";
 import { ProgressBar, ScoreRing, Tag } from "@/ui/forms";
-import { Button, Card, Screen } from "@/ui/kit";
+import { Button, Card, InfoBox, Screen } from "@/ui/kit";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -108,9 +120,160 @@ function Action({ action, target }: { action: EvolutionAction; target: string })
   }
 }
 
+function Bullets({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={[typography.overline, { color: color.text.secondary }]}>{title}</Text>
+      {items.map((item) => (
+        <View key={item} style={{ flexDirection: "row", gap: 8 }}>
+          <Text style={[typography.bodyMd, { color: color.text.secondary }]}>•</Text>
+          <Text style={[typography.bodyMd, { color: color.text.primary, flex: 1 }]}>{item}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Suggestion({ suggestion, index }: { suggestion: WardrobeSuggestion; index: number }) {
+  const add = useAddWish();
+  const [error, setError] = useState<string | null>(null);
+  const toWishlist = async () => {
+    setError(null);
+    try {
+      const id = await add.mutateAsync({ description: suggestion.description });
+      router.push({ pathname: "/wishlist/[id]", params: { id } });
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "Não foi possível salvar o desejo. Tente de novo.");
+    }
+  };
+  const pairs = suggestion.pairCount === 1 ? "Combina com 1 peça sua" : `Combina com ${suggestion.pairCount} peças suas`;
+  return (
+    <Card style={styles.action}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[typography.overline, { color: color.text.secondary }]}>
+            {index + 1}ª compra · {CATEGORY_LABELS[suggestion.category]}
+          </Text>
+          <Text testID={`suggestion-${index}`} style={[typography.titleSection, { color: color.text.primary }]}>
+            {suggestion.name}
+          </Text>
+        </View>
+        {suggestion.gain !== null && suggestion.gain > 0 && <Tag tone="dark" label={`+${points(suggestion.gain)}`} />}
+      </View>
+      <Text style={[typography.bodyMd, { color: color.text.secondary }]}>{suggestion.reason}</Text>
+      <Text style={[typography.bodySm, { color: color.text.primary }]}>
+        {pairs}
+        {suggestion.result !== null && suggestion.gain !== null && suggestion.gain > 0 ? ` · leva você a ${points(suggestion.result)}` : ""}
+      </Text>
+      {error && <InfoBox tone="error">{error}</InfoBox>}
+      <Button variant="secondary" label="Adicionar à lista de desejos" loading={add.isPending} onPress={() => void toWishlist()} />
+    </Card>
+  );
+}
+
+/** Diagnóstico e próximas compras, feitos pela IA a pedido do usuário. */
+function WardrobeAnalysisBlock({ itemCount }: { itemCount: number }) {
+  const saved = useWardrobeAnalysis();
+  const usage = useAnalysisUsage();
+  const analyze = useAnalyzeWardrobe();
+
+  const row = saved.data ?? null;
+  const analysis = row?.parsed ?? null;
+  const left = usage.data ? Math.max(0, usage.data.limit - usage.data.used) : null;
+  const header = (
+    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      <Text style={[typography.titleSection, { color: color.text.primary }]}>Análise do guarda-roupa</Text>
+      {left !== null && (
+        <Text style={[typography.bodySm, { color: color.text.secondary }]}>
+          {left} de {usage.data!.limit} no mês
+        </Text>
+      )}
+    </View>
+  );
+
+  if (itemCount < ANALYSIS_LIMITS.minItems) {
+    const missing = ANALYSIS_LIMITS.minItems - itemCount;
+    return (
+      <>
+        {header}
+        <Card style={styles.action}>
+          <Text testID="analysis-locked" style={[typography.bodyMd, { color: color.text.secondary }]}>
+            Cadastre mais {missing} {missing === 1 ? "peça" : "peças"} para liberar a análise do seu guarda-roupa, com as próximas compras que mais aproximam você do seu estilo.
+          </Text>
+          <Button variant="secondary" label="Cadastrar peças" onPress={() => router.push("/capture")} />
+        </Card>
+      </>
+    );
+  }
+
+  const failure = analyze.error ? analyze.error.message : row?.status === "FAILED" ? row.failure_reason : null;
+  const stale = row !== null && analysis !== null && analysisIsStale(row, itemCount);
+
+  return (
+    <>
+      {header}
+      {analyze.isPending ? (
+        <Card style={[styles.action, { alignItems: "center" }]}>
+          <ActivityIndicator color={color.brand.primary} />
+          <Text testID="analysis-running" style={[typography.bodyMd, { color: color.text.secondary, textAlign: "center" }]}>
+            Analisando suas {itemCount} peças. Isso leva alguns segundos.
+          </Text>
+        </Card>
+      ) : (
+        <>
+          {failure && <InfoBox tone="error">{failure}</InfoBox>}
+          {analysis ? (
+            <Card style={styles.action}>
+              <Text testID="analysis-headline" style={[typography.titleSection, { color: color.text.primary }]}>
+                {analysis.headline}
+              </Text>
+              <Bullets title="O que já funciona" items={analysis.strengths} />
+              <Bullets title="O que falta" items={analysis.gaps} />
+              {stale && (
+                <Text style={[typography.bodySm, { color: color.feedback.warningInline }]}>Seu guarda-roupa mudou desde esta análise.</Text>
+              )}
+              <Button
+                variant={stale ? "secondary" : "text"}
+                testID="analysis-refresh"
+                label="Atualizar análise"
+                disabled={left === 0}
+                onPress={() => analyze.mutate()}
+              />
+              <ReportContent target="WARDROBE_ANALYSIS" targetId={row!.id} label="Denunciar esta análise" />
+            </Card>
+          ) : (
+            <Card style={styles.action}>
+              <Text style={[typography.bodyMd, { color: color.text.secondary }]}>
+                A IA lê a ficha das suas peças e diz o que já funciona, o que falta e quais compras mais aproximam você do seu estilo. As fotos não são enviadas.
+              </Text>
+              <Button testID="analysis-start" label="Analisar meu guarda-roupa" disabled={left === 0} onPress={() => analyze.mutate()} />
+            </Card>
+          )}
+          {left === 0 && (
+            <Text style={[typography.bodySm, { color: color.text.secondary }]}>Você já usou as análises deste mês. Elas voltam no dia 1º.</Text>
+          )}
+          {analysis && analysis.suggestions.length > 0 && (
+            <>
+              <Text style={[typography.titleSection, { color: color.text.primary }]}>Próximas compras</Text>
+              {analysis.suggestions.map((suggestion, index) => (
+                <Suggestion key={suggestion.name} suggestion={suggestion} index={index} />
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 export default function Evolution() {
   const gap = useStyleGap();
   const plan = useEvolutionPlan();
+  const saved = useWardrobeAnalysis();
+  // Com sugestões da IA na tela, o cartão genérico "Peça que falta" sai.
+  const hasSuggestions = (saved.data?.parsed?.suggestions.length ?? 0) > 0;
+  const actions = plan.actions.filter((action) => !(hasSuggestions && action.kind === "MISSING_PIECE"));
   const target = gap.targetStyle ? STYLE_LABELS[gap.targetStyle].toLowerCase() : null;
 
   return (
@@ -202,19 +365,21 @@ export default function Evolution() {
         </Card>
       )}
 
-      {target && plan.actions.length > 0 && (
+      {target && actions.length > 0 && (
         <>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Text style={[typography.titleSection, { color: color.text.primary }]}>Como evoluir</Text>
             <Text style={[typography.bodySm, { color: color.text.secondary }]}>
-              {plan.actions.length} {plan.actions.length === 1 ? "ação" : "ações"}
+              {actions.length} {actions.length === 1 ? "ação" : "ações"}
             </Text>
           </View>
-          {plan.actions.map((action) => (
+          {actions.map((action) => (
             <Action key={action.kind} action={action} target={target} />
           ))}
         </>
       )}
+
+      {gap.itemCount > 0 && <WardrobeAnalysisBlock itemCount={gap.itemCount} />}
 
       {gap.inventory.length > 0 && (
         <Card style={{ paddingVertical: 16, gap: 12 }}>

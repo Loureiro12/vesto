@@ -6,6 +6,7 @@ export * from "./provider.ts";
 export * from "./schemas.ts";
 export * from "./pipeline.ts";
 export * from "./wish.ts";
+export * from "./wardrobe-analysis.ts";
 export * from "./stores.ts";
 export * from "./prompts.ts";
 export * from "./image.ts";

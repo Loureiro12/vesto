@@ -2,6 +2,12 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
+  ANALYSIS_LIMITS,
+  WARDROBE_ANALYSIS_COLUMNS,
+  parseWardrobeAnalysis,
+  type AnalyzeWardrobeResponse,
+  type WardrobeAnalysis,
+  type WardrobeAnalysisRow,
   ITEM_COLUMNS,
   LIMITS,
   WARDROBE_BUCKET,
@@ -93,6 +99,8 @@ export const keys = {
   references: ["references"] as const,
   wishes: ["wishes"] as const,
   storeUsage: ["store-usage"] as const,
+  wardrobeAnalysis: ["wardrobe-analysis"] as const,
+  analysisUsage: ["analysis-usage"] as const,
 };
 
 /** Todas as peças do usuário. Faz polling enquanto houver peça em processamento. */
@@ -928,6 +936,46 @@ export function useBuyWish() {
     onSuccess: () => {
       client.invalidateQueries({ queryKey: keys.wishes });
       client.invalidateQueries({ queryKey: keys.items });
+    },
+  });
+}
+
+export type SavedWardrobeAnalysis = WardrobeAnalysisRow & { parsed: WardrobeAnalysis | null };
+
+/** A análise do guarda-roupa mais recente, ou null se nunca foi feita. */
+export function useWardrobeAnalysis() {
+  return useQuery({
+    queryKey: keys.wardrobeAnalysis,
+    queryFn: async (): Promise<SavedWardrobeAnalysis | null> => {
+      const { data, error } = await supabase.from("wardrobe_analyses").select(WARDROBE_ANALYSIS_COLUMNS).maybeSingle<WardrobeAnalysisRow>();
+      if (error) throw new Error(error.message);
+      return data ? { ...data, parsed: parseWardrobeAnalysis(data) } : null;
+    },
+  });
+}
+
+export function useAnalysisUsage() {
+  return useQuery({
+    queryKey: keys.analysisUsage,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("wardrobe_analysis_runs")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", monthStartIso());
+      if (error) throw new Error(error.message);
+      return { used: count ?? 0, limit: ANALYSIS_LIMITS.perMonth };
+    },
+  });
+}
+
+/** "Analisar meu guarda-roupa": a IA faz o diagnóstico e sugere as próximas compras. Demora alguns segundos. */
+export function useAnalyzeWardrobe() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => invoke<AnalyzeWardrobeResponse>("analyze-wardrobe", {}),
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: keys.wardrobeAnalysis });
+      client.invalidateQueries({ queryKey: keys.analysisUsage });
     },
   });
 }

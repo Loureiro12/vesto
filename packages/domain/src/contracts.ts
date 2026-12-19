@@ -199,7 +199,7 @@ export const TRYON_CONSENT_ACCEPTED: readonly string[] = ["2026-12-01", TRYON_CO
 export const AI_CONSENT_VERSION = "2026-12-15";
 
 /** Denúncia de conteúdo gerado por IA. Os valores estão no check da tabela content_reports. */
-export type ReportTarget = "LOOK" | "TRYON_PREVIEW" | "WISH";
+export type ReportTarget = "LOOK" | "TRYON_PREVIEW" | "WISH" | "WARDROBE_ANALYSIS";
 export const REPORT_REASONS = ["OFFENSIVE", "SEXUAL", "WRONG", "OTHER"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
