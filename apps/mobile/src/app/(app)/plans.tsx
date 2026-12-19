@@ -27,6 +27,15 @@ const COMPARISON: { label: string; value: (limits: PlanLimits) => string }[] = [
   { label: "Provador virtual", value: (l) => (l.previewsPerMonth === null ? `${l.previewsTrial} para experimentar` : perMonth(l.previewsPerMonth)) },
 ];
 
+/** Teste grátis da loja para o pacote, em dias ("7 dias grátis"), se houver. */
+function freeTrial(option: PurchasesPackage): string | null {
+  const intro = option.product.introPrice;
+  if (!intro || intro.price !== 0) return null;
+  const perUnit: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
+  const days = (perUnit[intro.periodUnit] ?? 0) * intro.periodNumberOfUnits * Math.max(1, intro.cycles);
+  return days > 0 ? `${days} dias grátis` : null;
+}
+
 const date = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
 export default function Plans() {
@@ -107,6 +116,7 @@ export default function Plans() {
             if (!option) return null;
             const active = option === selected;
             const monthly = key === "annual" ? option.product.pricePerMonthString : null;
+            const trial = freeTrial(option);
             return (
               <Pressable
                 key={key}
@@ -126,6 +136,11 @@ export default function Plans() {
                       ? `${option.product.priceString} por ano${monthly ? ` (${monthly} por mês)` : ""}`
                       : `${option.product.priceString} por mês`}
                   </Text>
+                  {trial && (
+                    <Text testID={`plans-${key}-trial`} style={[typography.bodySm, styles.strong]}>
+                      {trial} para novos assinantes
+                    </Text>
+                  )}
                 </View>
                 <View style={[styles.radio, active && styles.radioActive]} />
               </Pressable>
@@ -133,11 +148,12 @@ export default function Plans() {
           })}
           <Button
             testID="plans-subscribe"
-            label="Assinar o Premium"
+            label={freeTrial(selected) ? `Começar ${freeTrial(selected)}` : "Assinar o Premium"}
             loading={purchase.isPending}
             onPress={() => run(() => buyPackage(selected), "Seu Premium já está ativo.")}
           />
           <Text style={[typography.bodySm, { color: color.text.secondary }]}>
+            {freeTrial(selected) ? `Depois do teste, ${selected.product.priceString} são cobrados automaticamente, se você não cancelar antes. ` : ""}
             A assinatura renova automaticamente pelo mesmo valor até você cancelar. Cancele quando quiser na sua conta da loja, até 24 horas antes
             da renovação.
           </Text>
