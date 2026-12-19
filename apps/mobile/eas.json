@@ -20,7 +20,11 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_dZmIaeMVVwASR44uY_UfoQ_dww6R-jM",
         "EXPO_PUBLIC_AUTH_PROVIDERS": "apple,google",
         "EXPO_PUBLIC_PRIVACY_URL": "https://www.appvesto.com.br/privacidade",
-        "EXPO_PUBLIC_TERMS_URL": "https://www.appvesto.com.br/termos"
+        "EXPO_PUBLIC_TERMS_URL": "https://www.appvesto.com.br/termos",
+        "EXPO_PUBLIC_META_APP_ID": "1246789731340711",
+        "EXPO_PUBLIC_META_CLIENT_TOKEN": "7086798b52ca68c12b0528c2e93596c2",
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_CaKDpCAGhRObfHHkSvprDcZbLRy",
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "goog_FEWXnxADGQcKPAcxgsTDFmoyBnn"
       }
     }
   },
