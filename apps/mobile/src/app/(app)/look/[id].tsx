@@ -38,6 +38,7 @@ import {
 import { Checkbox, Sheet, Tag } from "@/ui/forms";
 import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen, Segmented } from "@/ui/kit";
 import { ReportContent } from "@/ui/report";
+import { TryonLoading } from "@/ui/tryon-loading";
 import { PLAN_LIMITS } from "@vesto/domain";
 import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
@@ -177,7 +178,13 @@ function Outfits({
         />
       )}
       {view === "tryon" ? (
-        <TryOn key={look.id} look={look} generationId={data.id} autogen={autogen && look.id === initialLook} />
+        <TryOn
+          key={look.id}
+          look={look}
+          generationId={data.id}
+          autogen={autogen && look.id === initialLook}
+          pieces={pieces.map((p) => urls[cutoutOf(p.item) ?? ""]).filter((uri): uri is string => Boolean(uri))}
+        />
       ) : (
         <View style={{ flexDirection: "row", gap: 10 }}>
           {hero && tile(hero, true)}
@@ -339,7 +346,7 @@ function DismissSheet({ visible, look, generationId, onClose }: { visible: boole
 }
 
 /** "Em você": a prévia mais recente do look, ou o caminho para gerar uma. */
-function TryOn({ look, generationId, autogen }: { look: SavedLook; generationId: string; autogen: boolean }) {
+function TryOn({ look, generationId, autogen, pieces }: { look: SavedLook; generationId: string; autogen: boolean; pieces: string[] }) {
   const profile = useTryonProfile();
   const generate = useGenerateTryon(look.id);
   const preview = useLatestPreview(look.id, generate.isPending);
@@ -398,13 +405,7 @@ function TryOn({ look, generationId, autogen }: { look: SavedLook; generationId:
   return (
     <View style={{ gap: 12 }}>
       {working ? (
-        <View testID="tryon-working" style={[styles.tryonBox, { padding: 20, gap: 12 }]}>
-          <ActivityIndicator size="large" color={color.brand.primary} />
-          <Text style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Montando a sua prévia</Text>
-          <Text style={[typography.bodyMd, { color: color.text.secondary, textAlign: "center" }]}>
-            Pode levar um pouco. Você pode sair desta tela: ela fica salva junto do look.
-          </Text>
-        </View>
+        <TryonLoading pieces={pieces} />
       ) : ready ? (
         <View>
           <Photo loader fit="contain" uri={urls[ready.image_path!]} label={`Prévia de ${look.name} em você`} style={styles.tryonImage} />
