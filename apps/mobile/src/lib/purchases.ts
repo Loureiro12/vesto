@@ -137,3 +137,19 @@ export async function managementUrl(): Promise<string | null> {
     return null;
   }
 }
+
+/** Quanto o anual economiza em relação a doze meses do mensal, em % inteiro. */
+export function annualSaving(annual: PurchasesPackage | null, monthly: PurchasesPackage | null): number | null {
+  if (!annual || !monthly || monthly.product.price <= 0) return null;
+  const saving = Math.round((1 - annual.product.price / (monthly.product.price * 12)) * 100);
+  return saving >= 5 ? saving : null;
+}
+
+/** Teste grátis da loja para o pacote, em dias ("7 dias grátis"), se houver. */
+export function freeTrial(option: PurchasesPackage): string | null {
+  const intro = option.product.introPrice;
+  if (!intro || intro.price !== 0) return null;
+  const perUnit: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
+  const days = (perUnit[intro.periodUnit] ?? 0) * intro.periodNumberOfUnits * Math.max(1, intro.cycles);
+  return days > 0 ? `${days} dias grátis` : null;
+}

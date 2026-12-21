@@ -2,13 +2,14 @@ import { router } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CLIMATE_LABELS, LIMITS, occasionTitle, STYLE_LABELS, greetingName, nextStep, thumbnailOf, type NextStep } from "@vesto/domain";
-import { useItems, useLooks, useSignedUrls } from "@/lib/api";
+import { useGenerationUsage, useItems, useLooks, useSignedUrls } from "@/lib/api";
 import { consumeLanding } from "@/lib/landing";
 import { useSession } from "@/lib/session";
 import { useTour } from "@/lib/tour";
 import { useReadyItems, useStyleGap } from "@/lib/wardrobe";
 import { useWeather } from "@/lib/weather";
 import { Button, Photo, Screen } from "@/ui/kit";
+import { LimitNudge, PremiumStrip } from "@/ui/premium";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -59,6 +60,9 @@ export default function Home() {
   const ready = useReadyItems();
   const gap = useStyleGap();
   const weather = useWeather();
+  const generations = useGenerationUsage().data;
+  // No Grátis o uso do mês aparece junto do look de hoje; no Premium a folga é grande e o número só atrapalha.
+  const monthUse = generations?.plan === "FREE" ? ` · ${Math.min(generations.used, generations.limit)} de ${generations.limit} looks no mês` : "";
   const name = greetingName(profile?.first_name);
   const forecast = weather.status === "ready" ? weather.weather : null;
 
@@ -173,7 +177,7 @@ export default function Home() {
               ? "Cadastre suas primeiras peças"
               : `Com as suas ${ready.length} ${ready.length === 1 ? "peça" : "peças"}${
                   forecast ? ` · ${forecast.temperatureC}° ${CLIMATE_LABELS[forecast.climate].toLowerCase()}` : ""
-                }`}
+                }${monthUse}`}
           </Text>
         </View>
         <Button
@@ -183,6 +187,8 @@ export default function Home() {
           style={styles.todayButton}
         />
       </View>
+
+      <PremiumStrip />
 
       <Pressable
         testID="home-wishlist"
@@ -244,6 +250,8 @@ export default function Home() {
           {recent.length === 1 && <View style={{ flex: 1 }} />}
         </View>
       )}
+      {/* Só depois dos primeiros passos, para os dois não disputarem a tela. */}
+      {tour.loaded && !tour.active && <LimitNudge />}
     </Screen>
   );
 }

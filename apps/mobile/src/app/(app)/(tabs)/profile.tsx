@@ -7,6 +7,7 @@ import { useSession } from "@/lib/session";
 import { useTour } from "@/lib/tour";
 import { ProgressBar, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
+import { PremiumCard, PremiumTag } from "@/ui/premium";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -69,9 +70,12 @@ export default function Profile() {
           <Text style={[typography.headingMd, { color: color.text.primary }]}>{(profile?.first_name ?? email ?? "V").charAt(0).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text testID="profile-name" numberOfLines={1} style={[typography.headingMd, { color: color.text.primary }]}>
-            {profile?.first_name ?? "Seu perfil"}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text testID="profile-name" numberOfLines={1} style={[typography.headingMd, { color: color.text.primary, flexShrink: 1 }]}>
+              {profile?.first_name ?? "Seu perfil"}
+            </Text>
+            {plan.data && (premium ? <PremiumTag /> : <Tag label="Grátis" />)}
+          </View>
           <Text testID="profile-email" numberOfLines={1} style={[typography.bodySm, { color: color.text.secondary }]}>
             {email ?? "Conta de teste"}
           </Text>
@@ -79,6 +83,8 @@ export default function Profile() {
       </View>
 
       <TourCard tab="profile" />
+
+      <PremiumCard />
 
       <View style={styles.dna}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -98,10 +104,7 @@ export default function Profile() {
       </View>
 
       <Card style={{ paddingVertical: 16, gap: 14 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu uso</Text>
-          {plan.data && <Tag label={premium ? "Premium" : "Grátis"} tone={premium ? "dark" : "neutral"} />}
-        </View>
+        <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu uso</Text>
         {itemLimit === null ? (
           // Sem limite de peças, só a contagem.
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -123,7 +126,8 @@ export default function Profile() {
       </Card>
 
       <Card>
-        <Row testID="profile-plan" label="Planos e assinatura" value={plan.data ? (premium ? "Premium" : "Conhecer o Premium") : ""} onPress={() => router.push("/plans")} />
+        {/* Com o plano carregado, o cartão do topo leva aos planos; sem ele (sem conexão), fica este atalho. */}
+        {!plan.data && <Row testID="profile-plan" label="Planos e assinatura" value="" onPress={() => router.push("/plans")} />}
         <Row testID="profile-edit-name" label="Nome" value={profile?.first_name ?? "Adicionar"} onPress={() => router.push("/profile/name")} />
         <Row testID="profile-goal" label="Objetivo e rotina" value="" onPress={() => router.push("/profile/goal")} />
         <Row testID="profile-preferences" label="Preferências e restrições" value="" onPress={() => router.push("/profile/preferences")} />

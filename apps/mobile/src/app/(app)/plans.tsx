@@ -5,7 +5,7 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native"
 import type { PurchasesPackage } from "react-native-purchases";
 import { PLAN_LIMITS } from "@vesto/domain";
 import { usePlanUsage, usePurchase } from "@/lib/api";
-import { buyPackage, buyProduct, loadStore, managementUrl, purchasesAvailable, restorePurchases } from "@/lib/purchases";
+import { annualSaving, buyPackage, buyProduct, freeTrial, loadStore, managementUrl, purchasesAvailable, restorePurchases } from "@/lib/purchases";
 import { Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen, Skeleton } from "@/ui/kit";
 import { color, radius, typography } from "@/ui/theme";
@@ -33,28 +33,12 @@ const BENEFITS: { title: string; detail?: string; free: string }[] = [
   { title: `${P.wardrobeAnalysesPerMonth} análises do guarda-roupa por mês`, detail: "O que falta e o que comprar em seguida.", free: `${F.wardrobeAnalysesPerMonth} por mês` },
 ];
 
-/** Quanto o anual economiza em relação a doze meses do mensal, em % inteiro. */
-function annualSaving(annual: PurchasesPackage | null, monthly: PurchasesPackage | null): number | null {
-  if (!annual || !monthly || monthly.product.price <= 0) return null;
-  const saving = Math.round((1 - annual.product.price / (monthly.product.price * 12)) * 100);
-  return saving >= 5 ? saving : null;
-}
-
 function money(value: number, currency: string): string | null {
   try {
     return value.toLocaleString("pt-BR", { style: "currency", currency });
   } catch {
     return null;
   }
-}
-
-/** Teste grátis da loja para o pacote, em dias ("7 dias grátis"), se houver. */
-function freeTrial(option: PurchasesPackage): string | null {
-  const intro = option.product.introPrice;
-  if (!intro || intro.price !== 0) return null;
-  const perUnit: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
-  const days = (perUnit[intro.periodUnit] ?? 0) * intro.periodNumberOfUnits * Math.max(1, intro.cycles);
-  return days > 0 ? `${days} dias grátis` : null;
 }
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
