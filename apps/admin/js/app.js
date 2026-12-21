@@ -57,6 +57,9 @@ const EVENTS = {
   TRANSFER: "Transferência",
 };
 
+const PLATFORMS = { IOS: "iPhone", ANDROID: "Android" };
+const PLATFORM_SOURCES = { APP: "informado pelo app", SESSION: "deduzido pelo último login", STORE: "deduzido pela loja da compra" };
+
 const planTag = (plan) => h("span", { class: `tag ${plan === "PREMIUM" ? "tag-forte" : ""}` }, plan === "PREMIUM" ? "Premium" : "Grátis");
 
 function table(headers, rows, empty = "Nada por aqui ainda.") {
@@ -266,21 +269,28 @@ const PAGE = 50;
 async function clients(params) {
   const search = params.get("q") ?? "";
   const plan = params.get("plano") ?? "";
+  const platform = params.get("aparelho") ?? "";
   const page = Math.max(0, Number(params.get("p") ?? 0));
-  const rows = await rpc("admin_users", { p_search: search || null, p_plan: plan || null, p_limit: PAGE, p_offset: page * PAGE });
+  const rows = await rpc("admin_users", { p_search: search || null, p_plan: plan || null, p_limit: PAGE, p_offset: page * PAGE, p_platform: platform || null });
   const total = rows[0]?.total ?? 0;
   const go = (next) => {
     const query = new URLSearchParams();
     if (next.q) query.set("q", next.q);
     if (next.plano) query.set("plano", next.plano);
+    if (next.aparelho) query.set("aparelho", next.aparelho);
     if (next.p) query.set("p", String(next.p));
     location.hash = `#/clientes${query.size ? `?${query}` : ""}`;
   };
   const input = h("input", { type: "search", placeholder: "Buscar por e-mail ou nome", value: search, "aria-label": "Buscar cliente" });
   const select = h(
     "select",
-    { "aria-label": "Plano", onchange: () => go({ q: input.value.trim(), plano: select.value }) },
+    { "aria-label": "Plano", onchange: () => go({ q: input.value.trim(), plano: select.value, aparelho: device.value }) },
     [["", "Todos os planos"], ["PREMIUM", "Premium"], ["FREE", "Grátis"]].map(([value, label]) => h("option", { value, selected: value === plan }, label)),
+  );
+  const device = h(
+    "select",
+    { "aria-label": "Aparelho", onchange: () => go({ q: input.value.trim(), plano: select.value, aparelho: device.value }) },
+    [["", "Todos os aparelhos"], ["IOS", "iPhone"], ["ANDROID", "Android"], ["UNKNOWN", "Não identificado"]].map(([value, label]) => h("option", { value, selected: value === platform }, label)),
   );
   shell(
     "#/clientes",
@@ -292,22 +302,24 @@ async function clients(params) {
           class: "filtros",
           onsubmit: (event) => {
             event.preventDefault();
-            go({ q: input.value.trim(), plano: select.value });
+            go({ q: input.value.trim(), plano: select.value, aparelho: device.value });
           },
         },
         input,
         select,
+        device,
         h("button", { class: "botao", type: "submit" }, "Buscar"),
       ),
       h("p", { class: "apoio" }, `${int.format(total)} ${total === 1 ? "cliente" : "clientes"}`),
       table(
-        [{ label: "Cliente" }, { label: "Plano" }, { label: "Cadastro" }, { label: "Última atividade" }, { label: "Peças", num: true }, { label: "Looks", num: true }, { label: "Usos em 30 dias", num: true }, { label: "Custo em 30 dias", num: true }, { label: "Custo total", num: true }],
+        [{ label: "Cliente" }, { label: "Plano" }, { label: "Aparelho" }, { label: "Cadastro" }, { label: "Última atividade" }, { label: "Peças", num: true }, { label: "Looks", num: true }, { label: "Usos em 30 dias", num: true }, { label: "Custo em 30 dias", num: true }, { label: "Custo total", num: true }],
         rows.map((row) =>
           h(
             "tr",
             {},
             h("td", {}, h("a", { href: `#/cliente/${row.user_id}` }, row.email ?? "(sem e-mail)"), row.first_name ? h("small", {}, row.first_name) : null),
             h("td", {}, planTag(row.plan), row.plan === "PREMIUM" && row.subscription_status ? h("small", {}, STATUS[row.subscription_status] ?? row.subscription_status) : null),
+            h("td", {}, PLATFORMS[row.platform] ?? "–"),
             h("td", {}, day(row.created_at)),
             h("td", {}, day(row.last_activity_at ?? row.last_sign_in_at)),
             h("td", { class: "num" }, int.format(row.items)),
@@ -322,17 +334,18 @@ async function clients(params) {
       h(
         "div",
         { class: "paginas" },
-        h("button", { class: "botao-texto", disabled: page === 0, onclick: () => go({ q: search, plano: plan, p: page - 1 }) }, "‹ Anterior"),
+        h("button", { class: "botao-texto", disabled: page === 0, onclick: () => go({ q: search, plano: plan, aparelho: platform, p: page - 1 }) }, "‹ Anterior"),
         h("span", {}, `Página ${page + 1} de ${Math.max(1, Math.ceil(total / PAGE))}`),
-        h("button", { class: "botao-texto", disabled: (page + 1) * PAGE >= total, onclick: () => go({ q: search, plano: plan, p: page + 1 }) }, "Próxima ›"),
+        h("button", { class: "botao-texto", disabled: (page + 1) * PAGE >= total, onclick: () => go({ q: search, plano: plan, aparelho: platform, p: page + 1 }) }, "Próxima ›"),
       ),
     ],
   );
 }
 
 async function client(id) {
-  const [data, referral] = await Promise.all([
+  const [data, referral, device] = await Promise.all([
     rpc("admin_user", { p_user: id }),
+    rpc("admin_user_platform", { p_user: id }).catch(() => null),
     // Se a função ainda não existir no banco, a ficha abre sem a indicação.
     rpc("admin_user_referral", { p_user: id }).catch(() => null),
   ]);
@@ -367,6 +380,7 @@ async function client(id) {
           fact("Cadastro", day(data.created_at)),
           fact("Último acesso", dayTime(data.last_sign_in_at)),
           fact("Entrou com", (data.providers ?? []).join(", ") || "–"),
+          fact("Aparelho", device ? [PLATFORMS[device.platform] ?? device.platform, device.app_version ? ` · versão ${device.app_version}` : "", h("small", {}, PLATFORM_SOURCES[device.source] ?? "")] : "Não identificado"),
           fact("Onboarding", data.profile?.onboarding_completed_at ? `Concluído em ${day(data.profile.onboarding_completed_at)}` : "Não concluído"),
           fact("Estilo atual → desejado", `${data.profile?.primary_current ?? "–"} → ${data.profile?.primary_desired ?? "–"}`),
           fact(

@@ -1,6 +1,8 @@
 import type { Session } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as Application from "expo-application";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Platform } from "react-native";
 import { computeDna, normalizeName, type Affinities, type OnboardingAnswers, type Style } from "@vesto/domain";
 import { redeemPendingReferral } from "./referral";
 import { identifyBuyer } from "./purchases";
@@ -161,6 +163,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void identifyBuyer(userId);
     // Código de indicação guardado no aparelho antes de a conta existir.
     if (userId && !anonymous) void redeemPendingReferral();
+    // Informa ao painel de qual aparelho é a conta (iPhone ou Android). Se falhar, tenta no próximo login.
+    if (userId && (Platform.OS === "ios" || Platform.OS === "android")) {
+      void supabase
+        .rpc("report_platform", { p_platform: Platform.OS === "ios" ? "IOS" : "ANDROID", p_app_version: Application.nativeApplicationVersion })
+        .then(() => undefined, () => undefined);
+    }
   }, [userId, anonymous]);
   const profile = useQuery({
     queryKey: [...profileKey, userId],
