@@ -279,6 +279,14 @@ describe("provador", () => {
     expect(prompt).toContain('- Image 3: the shoes ("Loafer marrom")');
   });
 
+  it("a prévia tira a pessoa do cenário da foto e a coloca em estúdio, sem mudar a pessoa", () => {
+    const prompt = buildTryOnPrompt([{ base64: "", mediaType: "image/jpeg", slot: "TOP", name: "Polo" }]);
+    expect(prompt).toContain("plain photo studio");
+    expect(prompt).toContain("Remove the room");
+    expect(prompt).not.toContain("Keep the background");
+    expect(prompt).toContain("Do not slim, enlarge, retouch or beautify them");
+  });
+
   it("a preparação da foto pede fidelidade à peça e fundo branco", async () => {
     expect(PREPARE_GARMENT_PROMPT).toContain("pure white background");
     expect(PREPARE_GARMENT_PROMPT).toContain("Do not restyle, recolour or idealise");

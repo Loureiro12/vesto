@@ -53,8 +53,10 @@ Image 1 is the user's own full-body photo. The other images are product-style ph
 ${list}
 
 Edit image 1 so the person is wearing exactly these garments and nothing else from the original outfit. The result is only useful if the user recognises themselves and their own clothes, so:
-- Keep the person's face, hair, skin tone, body shape, proportions and pose exactly as in image 1. Do not slim, enlarge, retouch or beautify them.
-- Keep the background, framing and lighting of image 1.
+- Keep the person's face, hair, skin tone, body shape, proportions and pose exactly as in image 1. Do not slim, enlarge, retouch or beautify them. If they are holding something, such as a phone, keep it in their hand.
+- Take the person out of the place where the photo was taken and put them in a plain photo studio: a seamless, light warm-grey backdrop that curves into the floor, with nothing else in the scene. Remove the room, mirror frame, furniture, objects, other people and any text or watermark from image 1.
+- Light the scene like a simple studio portrait: soft, even, neutral light from the front, with a faint natural shadow on the floor under the feet. Relight the person to match, without changing their skin tone or the colours of the garments.
+- Frame it as a vertical full-body portrait: the person standing upright, centred, whole body visible from head to shoes, with a small margin above the head and below the feet. If image 1 is tilted or cropped at the edges, straighten it and complete only the missing background, never the person.
 - Reproduce each garment faithfully: same colour, pattern, fabric texture, collar, buttons and length as in its photo. Do not restyle it or add logos, text or accessories that are not in the list.
 - Fit the garments naturally to the person's body and pose, with realistic folds and shadows. Show the whole body, from head to shoes.
 
@@ -93,7 +95,8 @@ export class GeminiImageProvider implements ImageProvider {
   }
 
   generateTryOn(input: TryOnInput): Promise<TryOnOutput> {
-    return this.generate(buildTryOnPrompt(input.garments), [input.person, ...input.garments]);
+    // Sempre retrato 3:4 em estúdio, qualquer que seja o formato e o cenário da foto enviada.
+    return this.generate(buildTryOnPrompt(input.garments), [input.person, ...input.garments], "3:4");
   }
 
   prepareGarment(photo: ImageInput): Promise<TryOnOutput> {
