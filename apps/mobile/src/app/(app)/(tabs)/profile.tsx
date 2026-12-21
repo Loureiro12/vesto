@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { STYLES, STYLE_LABELS } from "@vesto/domain";
 import { deleteAccount, useGenerationUsage, usePlanUsage, useItems, useLooks, usePreviewUsage, useReferences, useTryonProfile } from "@/lib/api";
+import { useMyReferral } from "@/lib/referral";
 import { useSession } from "@/lib/session";
 import { useTour } from "@/lib/tour";
 import { ProgressBar, Tag } from "@/ui/forms";
@@ -35,6 +36,7 @@ export default function Profile() {
     : [];
 
   const tour = useTour();
+  const referral = useMyReferral();
   const plan = usePlanUsage();
   const premium = plan.data?.plan === "PREMIUM";
   const itemLimit = plan.data?.limits.items ?? null;
@@ -145,6 +147,7 @@ export default function Profile() {
           onPress={() => router.push("/tryon/manage")}
         />
         <Row testID="profile-looks" label="Meus looks" value={`${lookCount} ${lookCount === 1 ? "salvo" : "salvos"}`} onPress={() => router.push("/looks")} />
+        <Row testID="profile-referral" label="Código de indicação" value={referral.data ?? (referral.isSuccess ? "Adicionar" : "")} onPress={() => router.push("/profile/referral")} />
         <Row testID="profile-privacy" label="Privacidade e meus dados" value="" onPress={() => router.push("/profile/privacy")} />
         <Row testID="profile-tour" label="Rever os primeiros passos" value="" onPress={tour.restart} />
         <Pressable testID="profile-delete" accessibilityRole="button" disabled={deleting} onPress={confirmDelete} style={styles.destructive}>

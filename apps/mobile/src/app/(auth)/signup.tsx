@@ -1,10 +1,11 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { Linking, Text } from "react-native";
+import { useEffect, useState } from "react";
+import { Linking, Pressable, Text } from "react-native";
 import { EMAIL_PATTERN as EMAIL, authMessage } from "@/lib/auth";
 import { useFinishAuth } from "@/lib/finish-auth";
 import { NAME_MAX_LENGTH, normalizeName } from "@vesto/domain";
 import { completeAnswers, updateOnboarding, useOnboarding } from "@/lib/onboarding-store";
+import { REFERRAL_MAX_LENGTH, getPendingReferral, installReferrerReady, normalizeReferralCode, referralCodeValid, setPendingReferral } from "@/lib/referral";
 import { supabase } from "@/lib/supabase";
 import { StepShell } from "@/features/onboarding";
 import { TextField } from "@/ui/forms";
@@ -29,6 +30,29 @@ export default function Signup() {
   const [password, setPassword] = useState("");
   // "email": só o e-mail e os logins sociais. "details": nome e senha.
   const [stage, setStage] = useState<"email" | "details">("email");
+  // Código de indicação, opcional. Fica guardado no aparelho e é vinculado à
+  // conta depois do login, seja por e-mail, Apple ou Google. Se o app foi
+  // instalado pelo link de um parceiro (Android), o campo já vem preenchido.
+  const [referral, setReferral] = useState("");
+  const [referralOpen, setReferralOpen] = useState(false);
+  const [referralError, setReferralError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void installReferrerReady.then(getPendingReferral).then((pending) => {
+      if (cancelled || !pending) return;
+      setReferral(pending.code);
+      setReferralOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const changeReferral = (text: string) => {
+    const code = normalizeReferralCode(text);
+    setReferral(code);
+    setReferralError(null);
+    void setPendingReferral(code, "CODE");
+  };
   const [emailTouched, setEmailTouched] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,6 +81,14 @@ export default function Signup() {
     }
     setBusy(true);
     try {
+      if (referral) {
+        // Um código errado não impede a conta: a pessoa corrige ou apaga o campo.
+        const valid = await referralCodeValid(referral).catch(() => true);
+        if (!valid) {
+          setReferralError("Código não encontrado. Confira ou deixe em branco.");
+          return;
+        }
+      }
       // Instalações antigas do beta tinham uma sessão anônima, que não pode
       // virar conta sem passar pela verificação de e-mail. Ela é descartada.
       const { data: current } = await supabase.auth.getSession();
@@ -139,6 +171,23 @@ export default function Signup() {
             error={passwordError}
           />
         </>
+      )}
+      {referralOpen ? (
+        <TextField
+          testID="signup-referral"
+          label="Código de indicação (opcional)"
+          value={referral}
+          onChangeText={changeReferral}
+          placeholder="Ex.: JOAO10"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={REFERRAL_MAX_LENGTH}
+          error={referralError}
+        />
+      ) : (
+        <Pressable testID="signup-referral-open" accessibilityRole="button" hitSlop={8} onPress={() => setReferralOpen(true)} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={[typography.bodyMd, { color: color.brand.primary, fontFamily: typography.button.fontFamily }]}>Tenho um código de indicação</Text>
+        </Pressable>
       )}
       <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
         Ao criar a conta, você confirma que tem 18 anos ou mais e aceita os{" "}

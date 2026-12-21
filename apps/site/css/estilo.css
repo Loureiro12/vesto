@@ -119,3 +119,12 @@ footer a:focus-visible,#como-funciona a:focus-visible{outline-color:#D6C8B2}
 .texto th{font-weight:600;color:#202420}
 .texto .cta{display:inline-flex;max-width:100%;overflow-wrap:anywhere}
 .texto a:focus-visible,.texto-tabela:focus-visible{outline:3px solid #34483A;outline-offset:3px}
+.convite{display:flex;flex-direction:column;gap:20px;min-height:60vh}
+.convite h1,.convite p,.convite ol{margin:0}
+.convite-selo{align-self:flex-start;padding:4px 12px;border-radius:999px;background:#E9ECE3;color:#2A3A2F;font-size:13px;font-weight:600;letter-spacing:.6px;text-transform:uppercase}
+.convite-codigo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:22px;border-radius:20px;background:#202420;color:#C9CEC3;font-size:15px}
+.convite-codigo strong{font-family:'Space Grotesk',sans-serif;font-size:clamp(28px,8vw,40px);font-weight:700;letter-spacing:3px;color:#F5F3ED;overflow-wrap:anywhere}
+.convite-codigo button{font:inherit;font-weight:600;border:0;border-radius:12px;min-height:44px;padding:0 18px;background:#D6C8B2;color:#202420;cursor:pointer}
+.convite-codigo button:focus-visible{outline:3px solid #F5F3ED;outline-offset:3px}
+.convite-aviso{min-height:1.4em;font-size:14px}
+.convite [hidden]{display:none}

@@ -67,4 +67,12 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .acoes>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .acoes input[type=number]{width:96px}
 .entrar{max-width:380px;margin:12vh auto 0;display:flex;flex-direction:column;gap:12px}
+.formulario{display:flex;flex-direction:column;gap:14px;max-width:560px}
+.campo{display:flex;flex-direction:column;gap:6px}
+.campo>span{font-size:13.5px;font-weight:500}
+.codigo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.codigo input{flex:1;min-width:160px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1px}
+.marcar{display:flex;gap:10px;align-items:center}
+.marcar input{min-height:0;width:18px;height:18px}
+a.botao{text-decoration:none;display:inline-flex;align-items:center}
 @media (max-width:640px){main{padding:20px 14px 48px}.topo{padding:12px 14px;gap:10px}}

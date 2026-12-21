@@ -1,4 +1,4 @@
-// Painel do Vestory: visão geral, lista de clientes e ficha de cada cliente.
+// Painel do Vestory: visão geral, clientes e influenciadores (lista e ficha de cada um).
 // Página única com rotas por #. Todo texto vindo do banco entra por
 // textContent (função h), nunca por innerHTML.
 import { ApiError, currentEmail, rpc, signIn, signOut, signedIn } from "./api.js";
@@ -136,7 +136,7 @@ function shell(active, content) {
       "header",
       { class: "topo" },
       h("strong", { class: "marca" }, "Vestory · Painel"),
-      h("nav", {}, link("#/", "Visão geral"), link("#/clientes", "Clientes")),
+      h("nav", {}, link("#/", "Visão geral"), link("#/clientes", "Clientes"), link("#/influenciadores", "Influenciadores")),
       h(
         "div",
         { class: "conta" },
@@ -331,7 +331,11 @@ async function clients(params) {
 }
 
 async function client(id) {
-  const data = await rpc("admin_user", { p_user: id });
+  const [data, referral] = await Promise.all([
+    rpc("admin_user", { p_user: id }),
+    // Se a função ainda não existir no banco, a ficha abre sem a indicação.
+    rpc("admin_user_referral", { p_user: id }).catch(() => null),
+  ]);
   const sub = data.subscription;
   const months = [...new Set(data.usage_by_month.map((row) => row.month))].sort().reverse();
   const fact = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value));
@@ -365,6 +369,10 @@ async function client(id) {
           fact("Entrou com", (data.providers ?? []).join(", ") || "–"),
           fact("Onboarding", data.profile?.onboarding_completed_at ? `Concluído em ${day(data.profile.onboarding_completed_at)}` : "Não concluído"),
           fact("Estilo atual → desejado", `${data.profile?.primary_current ?? "–"} → ${data.profile?.primary_desired ?? "–"}`),
+          fact(
+            "Indicado por",
+            referral ? h("a", { href: `#/influenciador/${referral.influencer_id}` }, `${referral.name} (${referral.code})`) : "–",
+          ),
         ),
       ),
       h("h2", {}, "Assinatura"),
@@ -473,6 +481,248 @@ async function client(id) {
   );
 }
 
+// ---------- influenciadores
+
+const LINK_BASE = "https://www.appvesto.com.br/i/";
+const money = (byCurrency, factor = 1) =>
+  Object.entries(byCurrency ?? {})
+    .map(([currency, total]) => `${currency} ${(Number(total) * factor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+    .join(" · ") || "–";
+
+/** Código aleatório de 8 caracteres, sem letras e números que se confundem (0/O, 1/I). */
+function randomCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return [...crypto.getRandomValues(new Uint8Array(8))].map((n) => alphabet[n % alphabet.length]).join("");
+}
+
+function copyButton(text, label = "Copiar link") {
+  const button = h(
+    "button",
+    {
+      class: "botao-texto",
+      type: "button",
+      onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          button.textContent = "Copiado";
+        } catch {
+          prompt("Copie o link:", text);
+        }
+        setTimeout(() => (button.textContent = label), 1600);
+      },
+    },
+    label,
+  );
+  return button;
+}
+
+const PERIODS = [["30", "30 dias"], ["90", "90 dias"], ["", "Desde o início"]];
+function periodFilter(current, go) {
+  return h(
+    "div",
+    { class: "filtro", role: "group", "aria-label": "Período" },
+    PERIODS.map(([value, label]) => h("button", { class: value === current ? "ativo" : "", onclick: () => go(value) }, label)),
+  );
+}
+
+async function influencers(params) {
+  const period = params.get("d") ?? "30";
+  const rows = await rpc("admin_influencers", { p_days: period ? Number(period) : null });
+  const sum = (key) => rows.reduce((total, row) => total + Number(row[key]), 0);
+  const revenue = {};
+  const commission = {};
+  for (const row of rows) {
+    for (const [currency, total] of Object.entries(row.revenue ?? {})) {
+      revenue[currency] = (revenue[currency] ?? 0) + Number(total);
+      commission[currency] = (commission[currency] ?? 0) + (Number(total) * Number(row.commission_percent)) / 100;
+    }
+  }
+  shell("#/influenciadores", [
+    h("div", { class: "linha-titulo" }, h("h1", {}, "Influenciadores"), h("a", { class: "botao", href: "#/influenciador/novo" }, "Novo influenciador")),
+    h("div", { class: "linha-titulo" }, h("p", { class: "apoio" }, `${int.format(rows.length)} ${rows.length === 1 ? "parceiro" : "parceiros"}`), periodFilter(period, (value) => (location.hash = `#/influenciadores${value === "30" ? "" : `?d=${value}`}`))),
+    h(
+      "section",
+      { class: "numeros" },
+      tile("Visitas aos links", int.format(sum("visits"))),
+      tile("Idas à loja", int.format(sum("store_clicks")), `${pct(sum("store_clicks"), sum("visits"))} das visitas`),
+      tile("Cadastros", int.format(sum("signups")), `${pct(sum("signups"), sum("visits"))} das visitas`),
+      tile("Assinantes", int.format(sum("subscribers")), `${int.format(sum("trials"))} começaram teste grátis`),
+      tile("Receita", money(revenue), "Bruta, antes da taxa das lojas"),
+      tile("Comissão estimada", money(commission), "Pelo percentual de cada parceiro"),
+    ),
+    table(
+      [{ label: "Influenciador" }, { label: "Código" }, { label: "Visitas", num: true }, { label: "Idas à loja", num: true }, { label: "Cadastros", num: true }, { label: "Testes", num: true }, { label: "Assinantes", num: true }, { label: "Premium hoje", num: true }, { label: "Receita", num: true }, { label: "Comissão", num: true }, { label: "Link" }],
+      rows.map((row) =>
+        h(
+          "tr",
+          {},
+          h("td", {}, h("a", { href: `#/influenciador/${row.id}` }, row.name), row.handle ? h("small", {}, row.handle) : null),
+          h("td", {}, row.code, row.active ? null : h("small", {}, "Pausado")),
+          h("td", { class: "num" }, int.format(row.visits)),
+          h("td", { class: "num" }, int.format(row.store_clicks)),
+          h("td", { class: "num" }, int.format(row.signups)),
+          h("td", { class: "num" }, int.format(row.trials)),
+          h("td", { class: "num" }, int.format(row.subscribers)),
+          h("td", { class: "num" }, int.format(row.premium_now)),
+          h("td", { class: "num" }, money(row.revenue)),
+          h("td", { class: "num" }, Number(row.commission_percent) > 0 ? money(row.revenue, Number(row.commission_percent) / 100) : "–"),
+          h("td", {}, copyButton(LINK_BASE + row.code)),
+        ),
+      ),
+      "Nenhum influenciador cadastrado. Clique em “Novo influenciador” para começar.",
+    ),
+    h("p", { class: "apoio" }, "Visitas e idas à loja vêm do link de cada parceiro. Cadastros são contas vinculadas ao código (automático no Android, digitado no iPhone). Assinantes e receita contam só compras reais, não as de teste. “Premium hoje” não depende do período."),
+  ]);
+}
+
+const SAVE_ERRORS = {
+  INVALID_NAME: "Informe o nome, com 2 a 80 caracteres.",
+  INVALID_CODE: "O código precisa ter de 4 a 20 letras ou números, sem espaços.",
+  INVALID_COMMISSION: "A comissão deve ficar entre 0 e 100%.",
+  CODE_TAKEN: "Este código já é de outro influenciador.",
+};
+
+/** Formulário de cadastro (current nulo) ou de edição. */
+function influencerFields(current) {
+  const name = h("input", { type: "text", required: true, maxlength: "80", value: current?.name ?? "", placeholder: "Nome do influenciador" });
+  const handle = h("input", { type: "text", maxlength: "80", value: current?.handle ?? "", placeholder: "@perfil ou link (opcional)" });
+  const code = h("input", { type: "text", required: true, maxlength: "20", value: current?.code ?? "", placeholder: "Ex.: JOAO10", autocapitalize: "characters", spellcheck: "false" });
+  const commission = h("input", { type: "number", min: "0", max: "100", step: "0.5", value: String(Number(current?.commission_percent ?? 0)), "aria-label": "Comissão em %" });
+  const notes = h("input", { type: "text", maxlength: "1000", value: current?.notes ?? "", placeholder: "Combinados, contato, prazo (opcional)" });
+  const active = h("input", { type: "checkbox", checked: current ? current.active : true });
+  const preview = h("small", {}, "");
+  const sync = () => {
+    code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    preview.textContent = code.value ? `Link: ${LINK_BASE}${code.value}` : "O link do parceiro aparece aqui.";
+  };
+  code.addEventListener("input", sync);
+  sync();
+  const error = h("p", { class: "erro", role: "alert" }, "");
+  const button = h("button", { class: "botao", type: "submit" }, current ? "Salvar alterações" : "Cadastrar");
+  const field = (label, ...controls) => h("label", { class: "campo" }, h("span", {}, label), ...controls);
+  return h(
+    "form",
+    {
+      class: "cartao formulario",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        if (current && code.value !== current.code && !confirm(`Trocar o código de ${current.code} para ${code.value}? O link antigo para de funcionar.`)) return;
+        button.disabled = true;
+        error.textContent = "";
+        try {
+          const id = await rpc("admin_save_influencer", {
+            p_id: current?.id ?? null,
+            p_name: name.value,
+            p_code: code.value,
+            p_handle: handle.value,
+            p_commission: Number(commission.value || 0),
+            p_notes: notes.value,
+            p_active: active.checked,
+          });
+          if (location.hash === `#/influenciador/${id}`) await route();
+          else location.hash = `#/influenciador/${id}`;
+        } catch (e) {
+          if (e instanceof ApiError && e.code === "SIGNED_OUT") return route();
+          error.textContent = SAVE_ERRORS[e.message] ?? e.message;
+          button.disabled = false;
+        }
+      },
+    },
+    field("Nome", name),
+    field("Perfil", handle),
+    field(
+      "Código (um por influenciador)",
+      h("div", { class: "codigo" }, code, h("button", { class: "botao-texto", type: "button", onclick: () => { code.value = randomCode(); sync(); } }, "Gerar código aleatório")),
+      preview,
+    ),
+    field("Comissão sobre a receita (%)", commission),
+    field("Observações", notes),
+    h("label", { class: "marcar" }, active, h("span", {}, "Parceria ativa (desmarque para pausar o link e o código)")),
+    h("div", {}, button),
+    error,
+  );
+}
+
+function influencerForm() {
+  shell("#/influenciadores", [h("p", {}, h("a", { href: "#/influenciadores" }, "‹ Influenciadores")), h("h1", {}, "Novo influenciador"), influencerFields(null)]);
+}
+
+async function influencer(id, params) {
+  const days = Number(params.get("d") ?? 30) === 90 ? 90 : 30;
+  const [data, list] = await Promise.all([rpc("admin_influencer", { p_id: id, p_days: days }), rpc("admin_influencers", { p_days: days })]);
+  const info = data.influencer;
+  const totals = list.find((row) => row.id === id) ?? {};
+  const link = LINK_BASE + info.code;
+  const fact = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value));
+  const short = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const series = (key) => data.daily.map((row) => ({ day: short(row.day), value: Number(row[key]) }));
+  const platforms = data.platforms ?? {};
+  const visitsAll = Object.values(platforms).reduce((total, n) => total + Number(n), 0);
+  shell("#/influenciadores", [
+    h("p", {}, h("a", { href: "#/influenciadores" }, "‹ Influenciadores")),
+    h("div", { class: "linha-titulo" }, h("h1", {}, info.name), h("span", { class: `tag ${info.active ? "tag-forte" : ""}` }, info.active ? "Ativo" : "Pausado")),
+    h(
+      "section",
+      { class: "cartao" },
+      h(
+        "dl",
+        { class: "fatos" },
+        fact("Código", info.code),
+        fact("Link", h("span", {}, h("a", { href: link, target: "_blank", rel: "noopener" }, link), " ", copyButton(link))),
+        fact("Perfil", info.handle ?? "–"),
+        fact("Comissão", Number(info.commission_percent) > 0 ? `${Number(info.commission_percent).toLocaleString("pt-BR")}% da receita` : "Não definida"),
+        fact("Parceiro desde", day(info.created_at)),
+        fact("Observações", info.notes ?? "–"),
+      ),
+    ),
+    h(
+      "div",
+      { class: "linha-titulo" },
+      h("h2", {}, "Resultado"),
+      h(
+        "div",
+        { class: "filtro", role: "group", "aria-label": "Período" },
+        [30, 90].map((n) => h("button", { class: n === days ? "ativo" : "", onclick: () => (location.hash = `#/influenciador/${id}${n === 30 ? "" : "?d=90"}`) }, `${n} dias`)),
+      ),
+    ),
+    h(
+      "section",
+      { class: "numeros" },
+      tile("Visitas ao link", int.format(totals.visits ?? 0)),
+      tile("Idas à loja", int.format(totals.store_clicks ?? 0), `${pct(totals.store_clicks, totals.visits)} das visitas`),
+      tile("Cadastros", int.format(totals.signups ?? 0), `${pct(totals.signups, totals.visits)} das visitas`),
+      tile("Testes grátis", int.format(totals.trials ?? 0), `${pct(totals.trials, totals.signups)} dos cadastros`),
+      tile("Assinantes", int.format(totals.subscribers ?? 0), `${pct(totals.subscribers, totals.signups)} dos cadastros · ${int.format(totals.premium_now ?? 0)} Premium hoje`),
+      tile("Receita", money(totals.revenue), Number(info.commission_percent) > 0 ? `Comissão estimada: ${money(totals.revenue, Number(info.commission_percent) / 100)}` : "Bruta, antes da taxa das lojas"),
+    ),
+    h(
+      "div",
+      { class: "graficos" },
+      barChart(series("visits"), { label: "Visitas ao link", format: (v) => int.format(v) }),
+      barChart(series("store_clicks"), { label: "Idas à loja", format: (v) => int.format(v) }),
+      barChart(series("signups"), { label: "Cadastros com o código", format: (v) => int.format(v) }),
+    ),
+    h("p", { class: "apoio" }, visitsAll > 0 ? `Visitas desde o início: ${int.format(platforms.IOS ?? 0)} de iPhone, ${int.format(platforms.ANDROID ?? 0)} de Android e ${int.format(platforms.OTHER ?? 0)} de computador ou outros.` : "O link ainda não recebeu visitas."),
+    h("h2", {}, "Contas vinculadas"),
+    table(
+      [{ label: "Cliente" }, { label: "Vínculo" }, { label: "Como" }, { label: "Plano" }, { label: "Receita", num: true }],
+      data.users.map((user) =>
+        h(
+          "tr",
+          {},
+          h("td", {}, user.user_id ? h("a", { href: `#/cliente/${user.user_id}` }, user.email ?? "(sem e-mail)") : "(conta excluída)"),
+          h("td", {}, day(user.linked_at)),
+          h("td", {}, user.source === "LINK" ? "Pelo link" : "Digitou o código"),
+          h("td", {}, user.plan ? planTag(user.plan) : "–", user.plan === "PREMIUM" && user.subscription_status ? h("small", {}, STATUS[user.subscription_status] ?? user.subscription_status) : null),
+          h("td", { class: "num" }, Number(user.revenue) !== 0 ? Number(user.revenue).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "–"),
+        ),
+      ),
+      "Nenhuma conta usou este código ainda.",
+    ),
+    h("details", {}, h("summary", {}, "Editar cadastro"), h("div", {}, influencerFields(info))),
+  ]);
+}
+
 // ---------- rotas
 
 async function route() {
@@ -481,6 +731,9 @@ async function route() {
   const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
   try {
     if (path.startsWith("/cliente/")) await client(path.slice("/cliente/".length));
+    else if (path === "/influenciadores") await influencers(new URLSearchParams(query));
+    else if (path === "/influenciador/novo") influencerForm(null);
+    else if (path.startsWith("/influenciador/")) await influencer(path.slice("/influenciador/".length), new URLSearchParams(query));
     else if (path === "/clientes") await clients(new URLSearchParams(query));
     else await overview();
   } catch (error) {
@@ -489,7 +742,7 @@ async function route() {
       await signOut();
       return loginScreen("Esta conta não tem acesso ao painel.");
     }
-    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
+    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : location.hash.startsWith("#/influenciador") ? "#/influenciadores" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
   }
 }
 

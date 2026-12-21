@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seu convite para o Vestory</title>
+<meta name="description" content="Você recebeu um convite para o Vestory, o app de estilo masculino que monta looks com as roupas que você já tem.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#34483A">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<div class="topo-fixo">
+<header style="max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<a href="/" aria-label="Vestory, início" style="display: flex"><img src="/assets/img/logo-vestory.svg" alt="vestory." width="123" height="28" style="height: 28px; width: 123px"></a>
+<nav aria-label="Principal" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; font-size: 15px; font-weight: 500">
+<a href="/#como-funciona" style="text-decoration: none; color: #202420">Como funciona</a>
+<a href="/#recursos" style="text-decoration: none; color: #202420">Recursos</a>
+<a href="/#perguntas" style="text-decoration: none; color: #202420">Perguntas</a>
+<a href="/#baixar" style="text-decoration: none; display: flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: #34483A; color: #F5F3ED">Baixar o app</a>
+</nav>
+</header>
+</div>
+
+<main class="texto convite">
+<p class="convite-selo" id="convite-selo">Convite</p>
+<h1>Você foi convidado para o Vestory</h1>
+<p class="texto-abertura">O app de estilo masculino que descobre o seu estilo, monta looks com as roupas que você já tem e mostra o que vale comprar.</p>
+
+<div class="convite-codigo" id="convite-caixa" hidden>
+<p>Seu código de indicação</p>
+<strong id="convite-codigo"></strong>
+<button type="button" id="convite-copiar">Copiar código</button>
+<p class="convite-aviso" id="convite-aviso" role="status" aria-live="polite"></p>
+</div>
+
+<ul class="lojas" id="convite-lojas">
+<li data-loja="IOS"><a href="https://apps.apple.com/br/app/vestory-seu-estilo-masculino/id6841213807" rel="noopener"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg><span><small>Baixar na</small>App Store</span></a></li>
+<li data-loja="ANDROID"><a href="https://play.google.com/store/apps/details?id=br.com.appvesto" rel="noopener"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg><span><small>Baixar no</small>Google Play</span></a></li>
+</ul>
+
+<section id="convite-passos" hidden>
+<h2>Como usar o código</h2>
+<ol>
+<li>Baixe o Vestory e faça o teste de estilo.</li>
+<li>Ao criar a conta, toque em “Tenho um código de indicação”.</li>
+<li>Informe o código acima. No Android, ele costuma vir preenchido.</li>
+</ol>
+<p>Já tem conta? Informe o código em Perfil, “Código de indicação”.</p>
+</section>
+</main>
+
+<script src="/js/convite.js" defer></script>
+<footer style="background: #202420; color: #F5F3ED">
+<div style="max-width: 1200px; margin: 0 auto; padding: 56px 24px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<img src="/assets/img/logo-vestory-claro.svg" alt="vestory." width="115" height="26" loading="lazy" style="height: 26px; width: 115px">
+<p style="margin: 0; font-size: 15px; color: #C9C6BC">Seu estilo tem história.</p>
+</div>
+<nav aria-label="Rodapé" style="display: flex; flex-wrap: wrap; gap: 12px 32px; font-size: 15px">
+<a href="/#como-funciona" style="color: #F5F3ED; text-decoration: none">Como funciona</a>
+<a href="/#recursos" style="color: #F5F3ED; text-decoration: none">Recursos</a>
+<a href="/#perguntas" style="color: #F5F3ED; text-decoration: none">Perguntas</a>
+<a href="/privacidade" style="color: #F5F3ED; text-decoration: none">Privacidade</a>
+<a href="/termos" style="color: #F5F3ED; text-decoration: none">Termos de uso</a>
+<a href="/contato" style="color: #F5F3ED; text-decoration: none">Contato</a>
+</nav>
+<p style="margin: 0; width: 100%; padding-top: 24px; border-top: 1px solid #3A403A; font-size: 13px; color: #A9A79F">© 2026 Vestory. Todos os direitos reservados.</p>
+</div>
+</footer>
+</body>
+</html>
