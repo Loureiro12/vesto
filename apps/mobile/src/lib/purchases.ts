@@ -1,6 +1,7 @@
 import { NativeModules, Platform } from "react-native";
 import type { PurchasesPackage, PurchasesStoreProduct } from "react-native-purchases";
 import { BILLING } from "@vesto/domain";
+import { metaAnonymousId } from "./meta";
 
 // Compras dentro do app pelo RevenueCat (assinatura Premium e créditos do
 // provador), que fala com a App Store e o Google Play.
@@ -48,9 +49,30 @@ export function identifyBuyer(userId: string | null): Promise<void> {
       if (identified === null) sdk.configure({ apiKey: API_KEY!, appUserID: userId });
       else await sdk.logIn(userId);
       identified = userId;
+      await shareAdIdentifiers();
     })
     .catch(() => undefined);
   return pending;
+}
+
+/**
+ * Passa ao RevenueCat os identificadores de anúncio deste aparelho, para a
+ * integração dele com a Meta avisar teste grátis, assinatura e renovação. O
+ * identificador de publicidade só vai se a pessoa permitiu o rastreamento.
+ * É chamada ao identificar o comprador e quando o SDK da Meta liga: o que
+ * acontecer por último completa o envio.
+ */
+export async function shareAdIdentifiers(): Promise<void> {
+  try {
+    const sdk = loadSdk();
+    if (!sdk || identified === null) return;
+    const anonymousId = await metaAnonymousId();
+    if (!anonymousId) return;
+    await sdk.collectDeviceIdentifiers();
+    await sdk.setFBAnonymousID(anonymousId);
+  } catch {
+    // Medição de anúncios nunca atrapalha a compra.
+  }
 }
 
 export type Store = {

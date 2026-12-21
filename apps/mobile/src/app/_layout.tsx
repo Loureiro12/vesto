@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { startMeta } from "@/lib/meta";
+import { shareAdIdentifiers } from "@/lib/purchases";
 import { persister, queryClient, shouldPersist } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
 import { AiConsentSheet } from "@/ui/ai-consent";
@@ -68,7 +69,7 @@ function App({ fontsLoaded }: { fontsLoaded: boolean }) {
             openingPlayed = true;
             setOpening(false);
             // Depois da abertura, para o pedido de rastreamento do iOS não cobrir a animação.
-            void startMeta();
+            void startMeta().then(shareAdIdentifiers);
           }}
         />
       )}

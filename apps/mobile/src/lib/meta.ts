@@ -49,6 +49,19 @@ export function startMeta(): Promise<Sdk | null> {
   return started;
 }
 
+/**
+ * Identificador anônimo que a Meta dá a esta instalação, ou nulo se o SDK ainda
+ * não foi ligado. Não liga o SDK, para não adiantar o pedido de rastreamento.
+ */
+export async function metaAnonymousId(): Promise<string | null> {
+  try {
+    const sdk = await (started ?? null);
+    return sdk ? await sdk.AppEventsLogger.getAnonymousID() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Conta criada: evento padrão "Complete Registration" da Meta. */
 export function logRegistration(method: string): void {
   void startMeta().then((sdk) => {
