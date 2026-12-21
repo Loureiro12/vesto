@@ -1,9 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { completeAnswers, useOnboarding } from "@/lib/onboarding-store";
+import { QUIZ_ASSETS } from "@/lib/quiz-assets";
 import { profileKey, saveProfile, useSession } from "@/lib/session";
 import { Button, Centered, InfoBox } from "@/ui/kit";
 import { color, radius, space, typography } from "@/ui/theme";
@@ -63,10 +65,11 @@ export default function Welcome() {
     <View style={{ flex: 1, backgroundColor: color.background.primary, paddingTop: insets.top + 24, paddingHorizontal: space.screenX }}>
       <Text accessibilityRole="header" style={[typography.wordmark, { color: color.brand.primary }]}>vestory.</Text>
       <View style={styles.collage} accessible={false} importantForAccessibility="no-hide-descendants">
-        <View style={[styles.block, { flex: 1, backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default }]} />
+        <Image source={QUIZ_ASSETS["OLD_MONEY-5"]} contentFit="cover" style={styles.block} />
         <View style={{ flex: 1, gap: 12 }}>
-          <View style={[styles.block, { flex: 1, backgroundColor: color.brand.accent }]} />
-          <View style={[styles.block, { flex: 1, backgroundColor: color.brand.primary }]} />
+          {/* Nos blocos deitados o recorte sobe um pouco, para mostrar a parte de cima do look. */}
+          <Image source={QUIZ_ASSETS["WORKWEAR-3"]} contentFit="cover" contentPosition={CROP} style={styles.block} />
+          <Image source={QUIZ_ASSETS["CLASSIC_FORMAL-2"]} contentFit="cover" contentPosition={CROP} style={styles.block} />
         </View>
       </View>
       <Text style={[typography.headingXl, { color: color.text.primary, fontSize: 32, lineHeight: 38 }]}>
@@ -92,7 +95,9 @@ export default function Welcome() {
   );
 }
 
+const CROP = { left: "50%", top: "30%" } as const;
+
 const styles = StyleSheet.create({
   collage: { flexDirection: "row", gap: 12, height: 250, marginVertical: 28 },
-  block: { borderRadius: radius.cardLg },
+  block: { flex: 1, borderRadius: radius.cardLg, backgroundColor: color.surface.placeholder },
 });
