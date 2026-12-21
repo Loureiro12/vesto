@@ -10,7 +10,7 @@ import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { startMeta } from "@/lib/meta";
 import { shareAdIdentifiers } from "@/lib/purchases";
-import { persister, queryClient, shouldPersist } from "@/lib/query";
+import { persistOptions, queryClient, shouldPersist } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
 import { AiConsentSheet } from "@/ui/ai-consent";
 import { AberturaAnimada } from "@/ui/AberturaAnimada";
@@ -90,8 +90,7 @@ export default function RootLayout() {
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{
-          persister,
-          maxAge: 7 * 24 * 60 * 60 * 1000,
+          ...persistOptions,
           dehydrateOptions: { shouldDehydrateQuery: (query) => query.state.status === "success" && shouldPersist(query.queryKey) },
         }}
       >

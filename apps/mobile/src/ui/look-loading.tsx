@@ -1,4 +1,6 @@
 import { Image } from "expo-image";
+import { imageSource } from "@/lib/signed";
+import { Preload } from "./kit";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { color, radius, typography } from "./theme";
@@ -96,11 +98,6 @@ function Tile({
   const [index, setIndex] = useState(0);
   const [float] = useState(() => new Animated.Value(0));
 
-  useEffect(() => {
-    if (count > 1) void Image.prefetch(list);
-    // Só refaz quando a lista de fotos muda.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.join("|")]);
 
   useEffect(() => {
     if (still || count < 2) return;
@@ -133,7 +130,9 @@ function Tile({
 
   return (
     <Animated.View style={[styles.tile, style, { transform: [{ translateY }] }]}>
-      {uri && <Image source={{ uri }} contentFit="contain" transition={still ? 0 : 320} style={styles.tileImage} accessible={false} />}
+      {uri && <Image source={imageSource(uri)} contentFit="contain" transition={still ? 0 : 320} style={styles.tileImage} accessible={false} />}
+      {/* As próximas fotos do rodízio já ficam no cache, com a mesma chave das outras telas. */}
+      {count > 1 && <Preload uris={list} />}
     </Animated.View>
   );
 }

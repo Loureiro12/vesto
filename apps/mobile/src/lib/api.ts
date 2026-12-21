@@ -55,6 +55,7 @@ import {
 } from "@vesto/domain";
 import { appleAuthorizationCode } from "./auth";
 import { ensureAiConsent } from "./ai-consent";
+import { SIGNED_TTL_MS, clearImageCache, entryKey, lookupSigned, rememberSigned, signedOnDisk, useSignedEpoch } from "./signed";
 import { ensureSession, supabase } from "./supabase";
 
 export const IN_FLIGHT = ["UPLOADING", "QUEUED", "PROCESSING"] as const;
@@ -129,51 +130,79 @@ export function useItems() {
   });
 }
 
-/** URLs assinadas de curta duração para as fotos do bucket privado. */
-// Endereços assinados já obtidos, por caminho. Duram uma hora no servidor;
-// aqui valem 50 minutos. Guardar por caminho (e não por lista) faz a foto de
-// uma peça aparecer na hora quando outra tela já pediu o mesmo arquivo.
-const SIGNED_TTL_MS = 50 * 60 * 1000;
-const signedCache = new Map<string, { url: string; expires: number }>();
+// Ao sair da conta (ou apagá-la), as fotos guardadas no aparelho também saem.
+supabase.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") void clearImageCache();
+});
 
-function cachedUrl(path: string, version: string): string | undefined {
-  const entry = signedCache.get(`${version}|${path}`);
-  return entry && entry.expires > Date.now() ? entry.url : undefined;
+/** Versão da imagem de cada peça: muda quando a foto é reprocessada no mesmo caminho. */
+const versionsByRows = new WeakMap<WardrobeItemRow[], Map<string, string>>();
+function itemImageVersions(rows: WardrobeItemRow[] | undefined): Map<string, string> | undefined {
+  if (!rows) return undefined;
+  let versions = versionsByRows.get(rows);
+  if (!versions) {
+    versions = new Map();
+    for (const row of rows) {
+      for (const path of [row.cutout_path, row.thumbnail_path]) if (path && row.classified_at) versions.set(path, row.classified_at);
+    }
+    versionsByRows.set(rows, versions);
+  }
+  return versions;
 }
 
+/**
+ * Endereços das fotos do bucket privado, por caminho. O endereço guardado no
+ * aparelho aparece na hora; um novo só é pedido para a foto que ainda não
+ * está no cache em disco (ver signed.ts). Sem rede, o que já foi visto abre.
+ */
 export function useSignedUrls(paths: (string | null | undefined)[], version = "") {
+  const epoch = useSignedEpoch();
+  const versions = itemImageVersions(useItems().data);
   const wanted = [...new Set(paths.filter((p): p is string => Boolean(p)))].sort();
-  const missing = wanted.filter((path) => !cachedUrl(path, version));
+  // `version` (ou a data de processamento da peça) troca a chave quando o arquivo muda no mesmo caminho.
+  const keyed = wanted.map((path) => ({ path, key: entryKey(path, version || versions?.get(path) || "") }));
+  const unsettled = epoch === 0 ? [] : keyed.filter(({ key }) => !lookupSigned(key)?.settled);
   const query = useQuery({
-    // `version` força uma URL nova quando o arquivo é trocado no mesmo caminho.
-    queryKey: [...keys.signed(missing), version],
-    enabled: missing.length > 0,
+    queryKey: keys.signed(unsettled.map(({ key }) => key)),
+    enabled: unsettled.length > 0,
+    // Roda mesmo sem rede: conferir o que já está em disco não depende dela.
+    networkMode: "always",
     staleTime: SIGNED_TTL_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.storage.from(WARDROBE_BUCKET).createSignedUrls(missing, 60 * 60);
-      if (error) throw new Error(error.message);
-      const expires = Date.now() + SIGNED_TTL_MS;
-      for (const entry of data) {
-        if (entry.path && entry.signedUrl) signedCache.set(`${version}|${entry.path}`, { url: entry.signedUrl, expires });
+      const missing: typeof unsettled = [];
+      await Promise.all(
+        unsettled.map(async (entry) => {
+          // Endereço vencido com a foto em disco: nada a pedir.
+          if (lookupSigned(entry.key) && (await signedOnDisk(entry.key))) return;
+          missing.push(entry);
+        }),
+      );
+      if (missing.length > 0) {
+        const { data, error } = await supabase.storage.from(WARDROBE_BUCKET).createSignedUrls(missing.map(({ path }) => path), 60 * 60);
+        if (error) throw new Error(error.message);
+        const keyOf = new Map(missing.map(({ path, key }) => [path, key]));
+        for (const entry of data) {
+          const key = entry.path ? keyOf.get(entry.path) : undefined;
+          if (key && entry.signedUrl) rememberSigned(key, entry.signedUrl);
+        }
       }
-      return expires;
+      return missing.length;
     },
   });
-  const key = wanted.join("|");
-  const missingKey = missing.join("|");
-  // Recalcula quando a lista muda ou quando chegam (ou vencem) endereços. Depende
-  // do que ainda falta, e não do horário da busca: assim que os endereços chegam,
-  // `missing` esvazia, a consulta troca de chave e o horário dela volta a zero,
-  // o que deixava a lista sem atualizar e as fotos carregando para sempre.
+  const wantedKey = keyed.map(({ key }) => key).join("|");
+  const unsettledKey = unsettled.map(({ key }) => key).join("|");
+  // Recalcula quando a lista muda ou quando chegam endereços. Depende do que
+  // ainda falta, e não só do horário da busca: assim que os endereços chegam,
+  // a consulta troca de chave e o horário dela volta a zero.
   return useMemo(() => {
     const urls: Record<string, string> = {};
-    for (const path of wanted) {
-      const url = cachedUrl(path, version);
+    for (const { path, key } of keyed) {
+      const url = lookupSigned(key)?.url;
       if (url) urls[path] = url;
     }
     return urls;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version, missingKey, query.dataUpdatedAt]);
+  }, [wantedKey, unsettledKey, epoch, query.dataUpdatedAt, query.errorUpdatedAt]);
 }
 
 export async function classify(itemId: string): Promise<void> {
@@ -307,6 +336,8 @@ export function itemLimitMessage(message: string): string {
 export function usePlanUsage() {
   return useQuery({
     queryKey: keys.plan,
+    // O uso do mês muda no servidor a cada recurso de IA usado: confere com mais frequência.
+    staleTime: 15_000,
     queryFn: async (): Promise<PlanUsage> => {
       const [subscription, events, tryonEver, ledger, items] = await Promise.all([
         supabase.from("subscriptions").select(SUBSCRIPTION_COLUMNS).maybeSingle<SubscriptionRow>(),
@@ -589,7 +620,8 @@ export function useDeleteTryonData() {
       const profile = await supabase.from("tryon_profiles").delete().eq("user_id", userId);
       if (profile.error) throw new Error(profile.error.message);
     },
-    onSuccess: () => client.invalidateQueries(),
+    // A foto de corpo e as prévias também saem do cache de imagens do aparelho.
+    onSuccess: () => clearImageCache().then(() => client.invalidateQueries()),
   });
 }
 

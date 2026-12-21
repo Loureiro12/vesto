@@ -17,6 +17,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useOnline } from "@/lib/query";
+import { imageFailed, imageSource } from "@/lib/signed";
 import { FieldScrollContext, useFieldScroll } from "./field-scroll";
 import { color, radius, size, space, typography } from "./theme";
 
@@ -87,6 +89,7 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, sub
   const background = dark ? color.dark.background : color.background.primary;
   const foreground = dark ? color.dark.text : color.text.primary;
   const field = useFieldScroll();
+  const online = useOnline();
   const body = scroll ? (
     <FieldScrollContext.Provider value={field.reveal}>
       <ScrollView ref={field.scroll} onScroll={field.onScroll} onLayout={field.onLayout} scrollEventThrottle={32} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -103,6 +106,15 @@ export function Screen({ title, leading, onLeading, trailing, centeredTitle, sub
     >
       {/* Em tela escura (captura de peça), relógio e ícones do sistema ficam claros. */}
       {dark && <StatusBar style="light" />}
+      {/* Sem rede, as telas seguem com o que já está no aparelho; a faixa avisa. */}
+      {!online && !dark && (
+        <View testID="offline-strip" accessibilityRole="alert" style={styles.offline}>
+          <Text style={[typography.bodySm, { color: color.dark.text, fontFamily: typography.button.fontFamily }]}>Sem conexão</Text>
+          <Text numberOfLines={1} style={[typography.bodySm, { color: color.dark.textMuted, flexShrink: 1 }]}>
+            Mostrando o que já está no aparelho
+          </Text>
+        </View>
+      )}
       {(title || leading || trailing) && (
         <View style={styles.header}>
           {leading && (
@@ -271,12 +283,15 @@ export function Photo({ uri, style, label, fit = "cover", loader }: PhotoProps) 
     <View style={[styles.photo, style]}>
       {uri && (
         <Image
-          source={{ uri }}
+          source={imageSource(uri)}
           accessibilityLabel={label}
           contentFit={fit}
           transition={150}
           onLoad={() => setSettled(uri)}
-          onError={() => setSettled(uri)}
+          onError={() => {
+            setSettled(uri);
+            imageFailed(uri);
+          }}
           style={StyleSheet.absoluteFill}
         />
       )}
@@ -285,6 +300,18 @@ export function Photo({ uri, style, label, fit = "cover", loader }: PhotoProps) 
           <ActivityIndicator color={color.brand.primary} />
         </View>
       )}
+    </View>
+  );
+}
+
+/**
+ * Deixa fotos prontas no cache antes de aparecerem, com a mesma chave que a
+ * tela vai usar depois. Não ocupa espaço nem é lido por leitores de tela.
+ */
+export function Preload({ uris }: { uris: (string | undefined)[] }) {
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.preload}>
+      {uris.map((uri) => uri && <Image key={uri} source={imageSource(uri)} style={styles.preloadImage} onError={() => imageFailed(uri)} />)}
     </View>
   );
 }
@@ -392,6 +419,9 @@ export function Centered({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  offline: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: color.dark.background, borderRadius: radius.input, paddingHorizontal: 14, paddingVertical: 8, marginHorizontal: space.screenX, marginBottom: 10 },
+  preload: { position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" },
+  preloadImage: { width: 1, height: 1 },
   button: { minHeight: size.buttonPrimary, borderRadius: radius.control, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   buttonPrimary: { backgroundColor: color.brand.primary },
   buttonSecondary: { minHeight: size.buttonSecondary, borderWidth: 1.5, borderColor: color.brand.primary, backgroundColor: color.background.surface },

@@ -1,5 +1,4 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Image } from "expo-image";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -34,7 +33,7 @@ import {
 } from "@vesto/domain";
 import { useConfirmItem, useDeleteItem, useItems, useRevertItemImage, useSignedUrls } from "@/lib/api";
 import { Tag } from "@/ui/forms";
-import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Row, Screen } from "@/ui/kit";
+import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Preload, Row, Screen } from "@/ui/kit";
 import { TourHint } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -137,9 +136,6 @@ function Review({ id }: { id: string }) {
   const upcoming = (items.data ?? []).find((i) => i.status === "REVIEW_REQUIRED" && i.id !== id);
   const urls = useSignedUrls([cutoutOf(item), cutoutOf(upcoming)]);
   const upcomingUrl = urls[cutoutOf(upcoming) ?? ""];
-  useEffect(() => {
-    if (upcomingUrl) void Image.prefetch(upcomingUrl);
-  }, [upcomingUrl]);
 
   // Com as peças já em memória o rascunho nasce pronto, sem passar pela tela de espera.
   const [draft, setDraft] = useState<Draft | null>(() => (item ? initialDraft(item) : null));
@@ -265,6 +261,7 @@ function Review({ id }: { id: string }) {
         </>
       }
     >
+      <Preload uris={[upcomingUrl]} />
       {item.status !== "READY" && (
         <TourHint>
           Isto é o que o app identificou na foto. Confira nome, categoria, cores e clima, corrija o que estiver errado e toque em “Confirmar e salvar”.

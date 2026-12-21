@@ -201,6 +201,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     if (session === undefined) return { ...base, status: stalled ? "error" : "loading" };
     if (session === null || onHold) return { ...base, status: "signedOut" };
+    // Sem conexão a consulta fica em espera; sem perfil guardado, não há o que mostrar.
+    if (profile.isPending && profile.isPaused) return { ...base, status: "error" };
     if (profile.isPending) return { ...base, status: "loading" };
     // Sem rede e sem cache do perfil: não dá para decidir entre onboarding e app.
     if (profile.isError && !profile.data) return { ...base, status: "error" };

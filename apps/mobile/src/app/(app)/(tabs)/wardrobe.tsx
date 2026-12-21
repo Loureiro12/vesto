@@ -3,6 +3,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { AVAILABILITY_LABELS, LIMITS, thumbnailOf, type Category, type WardrobeItemRow } from "@vesto/domain";
 import { useItems, useSignedUrls, usePlanUsage } from "@/lib/api";
+import { useOnline } from "@/lib/query";
 import { Button, Centered, Chip, Photo, Screen, Skeleton } from "@/ui/kit";
 import { TourCard } from "@/ui/tour";
 import { OfflineBanner } from "@/ui/offline";
@@ -27,6 +28,7 @@ const FILTERS: { value: Category | "ALL"; label: string }[] = [
 
 export default function Wardrobe() {
   const items = useItems();
+  const online = useOnline();
   const [filter, setFilter] = useState<Category | "ALL">("ALL");
 
   const all = items.data ?? [];
@@ -85,7 +87,8 @@ export default function Wardrobe() {
     );
   }
   // Com erro mas com dados em cache, a tela segue com a faixa "Sem conexão".
-  const offline = items.isError && items.data !== undefined;
+  // Sem conexão de fato, a faixa do topo da tela já avisa; esta cobre a rede que não responde.
+  const offline = items.isError && items.data !== undefined && online;
   if (items.isError && !offline) {
     return (
       <Screen title="Guarda-roupa" scroll={false}>
