@@ -28,7 +28,8 @@ import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItem
 import { useWeather } from "@/lib/weather";
 import { LookLoading } from "@/ui/look-loading";
 import { OfflineScreen } from "@/ui/offline";
-import { Button, Card, InfoBox, OptionSheet, Row, Screen, Segmented } from "@/ui/kit";
+import { Button, Card, InfoBox, Photo, Screen, Segmented } from "@/ui/kit";
+import { ItemPicker } from "@/ui/item-picker";
 import { TextField } from "@/ui/forms";
 import { ChoiceIcon, type ChoiceIconName } from "@/ui/icons";
 import { TourHint } from "@/ui/tour";
@@ -39,6 +40,8 @@ import { color, radius, typography } from "@/ui/theme";
 // Tela 19 (Criar look), uma pergunta por etapa: ocasião, quando, estilo e
 // conferência. Com a localização permitida, o clima vem preenchido pela
 // temperatura do momento; a escolha manual continua valendo sempre.
+// A peça que o usuário faz questão de usar pode ser escolhida logo na primeira
+// etapa (ou na conferência) e entra em todos os looks gerados.
 
 type Step = "occasion" | "custom" | "when" | "style" | "review";
 
@@ -99,6 +102,7 @@ export default function CreateLook() {
     (i) => i.status === "READY" && i.availability === "AVAILABLE" && i.category !== "FULL_BODY",
   );
   const required = available.find((i) => i.id === requiredItemId);
+  const requiredName = required ? (required.name ?? "a peça escolhida") : null;
   // Fotos das peças que se revezam na espera da geração.
   const urls = useSignedUrls(available.map(thumbnailOf));
   const photosOf = (category: string) =>
@@ -207,7 +211,7 @@ export default function CreateLook() {
         {gesture}
         <LookLoading
           pieces={{ top: photosOf("TOP"), bottom: photosOf("BOTTOM"), footwear: photosOf("FOOTWEAR") }}
-          summary={[occasionName, whenText, styleText].join(" · ")}
+          summary={[occasionName, whenText, styleText, ...(requiredName ? [`com ${requiredName}`] : [])].join(" · ")}
         />
       </Screen>
     );
@@ -274,7 +278,16 @@ export default function CreateLook() {
           )}
           {remaining === 0 && <InfoBox tone="warning">Você já usou as {usage.data!.limit} gerações deste mês.</InfoBox>}
           {remaining === 0 && <UpgradeHint>{`No Premium são ${PLAN_LIMITS.PREMIUM.generationsPerMonth} gerações de looks por mês.`}</UpgradeHint>}
-          {required && !editing && <InfoBox>O look vai usar: {required.name ?? "a peça escolhida"}.</InfoBox>}
+          {!editing && available.length > 0 && (
+            <PieceChoice
+              outlined
+              testID="required-item-start"
+              name={requiredName}
+              photo={urls[thumbnailOf(required) ?? ""]}
+              onPress={() => setPicking(true)}
+              onClear={() => setRequiredItemId(null)}
+            />
+          )}
           <View style={styles.grid}>
             {OCCASIONS.filter((value) => value !== "OTHER").map((value) => (
               <View key={value} style={styles.half}>
@@ -414,7 +427,13 @@ export default function CreateLook() {
             Quer pedir algo a mais? <Text style={{ fontFamily: typography.bodyLg.fontFamily, color: color.text.secondary }}>(opcional)</Text>
           </Text>
           <Card>
-            <Row testID="required-item" label="Usar uma peça específica" value={required?.name ?? "Escolher"} onPress={() => setPicking(true)} />
+            <PieceChoice
+              testID="required-item"
+              name={requiredName}
+              photo={urls[thumbnailOf(required) ?? ""]}
+              onPress={() => setPicking(true)}
+              onClear={() => setRequiredItemId(null)}
+            />
             <View style={styles.switchRow}>
               <Text style={[typography.bodyLg, { color: color.text.secondary, flex: 1 }]}>Ver o look em mim</Text>
               <Switch
@@ -427,19 +446,21 @@ export default function CreateLook() {
             </View>
           </Card>
           <TextField testID="note" label="Algo a considerar?" value={note} onChangeText={setNote} placeholder="Ex.: vou andar bastante" maxLength={LIMITS.noteMaxLength} returnKeyType="done" />
-          <OptionSheet
-            visible={picking}
-            title="Usar uma peça específica"
-            selected={required ? [required.id] : ["NONE"]}
-            options={[{ value: "NONE", label: "Nenhuma" }, ...available.map((i) => ({ value: i.id, label: i.name ?? "Peça" }))]}
-            onSelect={(value: string) => {
-              setRequiredItemId(value === "NONE" ? null : value);
-              setPicking(false);
-            }}
-            onClose={() => setPicking(false)}
-          />
         </>
       )}
+
+      <ItemPicker
+        visible={picking}
+        title="Qual peça você quer usar?"
+        items={available}
+        urls={urls}
+        selectedId={required?.id ?? null}
+        onSelect={(id) => {
+          setRequiredItemId(id);
+          setPicking(false);
+        }}
+        onClose={() => setPicking(false)}
+      />
     </Screen>
   );
 }
@@ -459,6 +480,47 @@ function Heading({ title, subtitle }: { title: string; subtitle: string }) {
     <View style={{ gap: 8, marginBottom: 4 }}>
       <Text testID="step-title" accessibilityRole="header" style={[typography.headingXl, { color: color.text.primary }]}>{title}</Text>
       <Text style={[typography.bodyLg, { color: color.text.secondary }]}>{subtitle}</Text>
+    </View>
+  );
+}
+
+/**
+ * Peça obrigatória do look: convida a escolher uma ou mostra a escolhida, com
+ * a foto, e deixa trocar ou tirar.
+ */
+function PieceChoice({ name, photo, onPress, onClear, testID, outlined }: { name: string | null; photo?: string; onPress: () => void; onClear: () => void; testID: string; outlined?: boolean }) {
+  return (
+    <View style={[styles.piece, outlined ? [styles.choice, styles.pieceOutlined] : styles.divider, outlined && name !== null && styles.choiceOn]}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={name ? `O look vai usar ${name}. Trocar a peça` : "Usar uma peça específica, opcional. Escolher"}
+        onPress={onPress}
+        style={styles.pieceMain}
+      >
+        {name ? (
+          <Photo fit="contain" uri={photo} style={styles.pieceThumb} />
+        ) : (
+          <View style={[styles.pieceThumb, styles.pieceEmpty]}>
+            <Text style={{ fontSize: 24, lineHeight: 28, color: color.brand.primary }}>+</Text>
+          </View>
+        )}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[typography.bodySm, { color: color.text.secondary }]}>{name ? "O look vai usar" : "Opcional"}</Text>
+          <Text numberOfLines={2} style={styles.choiceLabel}>
+            {name ?? "Usar uma peça específica"}
+          </Text>
+          {!name && outlined && (
+            <Text style={[typography.bodySm, { color: color.text.secondary }]}>Escolha uma peça e o look é montado em volta dela.</Text>
+          )}
+        </View>
+        <Text style={[typography.button, { fontSize: 14, color: color.brand.primary }]}>{name ? "Trocar" : "Escolher"}</Text>
+      </Pressable>
+      {name && (
+        <Pressable testID={`${testID}-clear`} accessibilityRole="button" accessibilityLabel={`Não usar ${name}`} hitSlop={8} onPress={onClear} style={styles.pieceClear}>
+          <Text style={{ fontSize: 20, lineHeight: 22, color: color.text.secondary }}>×</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -511,5 +573,11 @@ const styles = StyleSheet.create({
   pill: { minHeight: 44, borderRadius: radius.pill, paddingHorizontal: 13, alignItems: "center", justifyContent: "center" },
   summary: { minHeight: 64, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 12 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
+  piece: { flexDirection: "row", alignItems: "center", gap: 4 },
+  pieceOutlined: { paddingHorizontal: 12, paddingVertical: 10 },
+  pieceMain: { flex: 1, minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 },
+  pieceThumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: color.background.surface },
+  pieceEmpty: { borderWidth: 1.5, borderStyle: "dashed", borderColor: color.brand.secondary, alignItems: "center", justifyContent: "center" },
+  pieceClear: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
   switchRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12 },
 });
