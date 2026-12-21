@@ -9,7 +9,7 @@ import { useTour } from "@/lib/tour";
 import { useReadyItems, useStyleGap } from "@/lib/wardrobe";
 import { useWeather } from "@/lib/weather";
 import { Button, Photo, Screen } from "@/ui/kit";
-import { LimitNudge, PremiumStrip } from "@/ui/premium";
+import { LimitNudge, PremiumMark, PremiumStrip, PremiumTag } from "@/ui/premium";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -61,8 +61,14 @@ export default function Home() {
   const gap = useStyleGap();
   const weather = useWeather();
   const generations = useGenerationUsage().data;
-  // No Grátis o uso do mês aparece junto do look de hoje; no Premium a folga é grande e o número só atrapalha.
-  const monthUse = generations?.plan === "FREE" ? ` · ${Math.min(generations.used, generations.limit)} de ${generations.limit} looks no mês` : "";
+  // O uso do mês aparece junto do look de hoje: o que já foi no Grátis, o que ainda resta no Premium.
+  const premium = generations?.plan === "PREMIUM";
+  const left = generations ? Math.max(0, generations.limit - generations.used) : 0;
+  const monthUse = !generations
+    ? ""
+    : premium
+      ? ` · ${left} ${left === 1 ? "look livre" : "looks livres"} no mês`
+      : ` · ${Math.min(generations.used, generations.limit)} de ${generations.limit} looks no mês`;
   const name = greetingName(profile?.first_name);
   const forecast = weather.status === "ready" ? weather.weather : null;
 
@@ -115,9 +121,12 @@ export default function Home() {
           {name ? (
             <>
               <Text style={[typography.bodyLg, { color: color.text.secondary }]}>{greeting()},</Text>
-              <Text testID="home-name" numberOfLines={1} style={[typography.headingLg, { color: color.text.primary }]}>
-                {name}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text testID="home-name" numberOfLines={1} style={[typography.headingLg, { color: color.text.primary, flexShrink: 1 }]}>
+                  {name}
+                </Text>
+                {premium && <PremiumMark />}
+              </View>
             </>
           ) : (
             <Text style={[typography.headingMd, { color: color.text.primary }]}>{greeting()}</Text>
@@ -171,7 +180,10 @@ export default function Home() {
 
       <View style={styles.today}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[typography.titleSection, { color: color.text.primary }]}>Look de hoje</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text style={[typography.titleSection, { color: color.text.primary }]}>Look de hoje</Text>
+            {premium && <PremiumTag />}
+          </View>
           <Text testID="home-today" style={[typography.bodySm, { color: color.text.secondary }]}>
             {ready.length === 0
               ? "Cadastre suas primeiras peças"

@@ -56,10 +56,13 @@ export default function Plans() {
   const packages = store.data ? { annual: store.data.annual, monthly: store.data.monthly } : null;
   const selected: PurchasesPackage | null = packages ? (packages[choice] ?? packages.annual ?? packages.monthly) : null;
 
-  const run = (action: () => Promise<boolean | void>, done: string) =>
+  /** `done` é o texto do aviso ou, na assinatura, a ida para a tela de boas-vindas. */
+  const run = (action: () => Promise<boolean | void>, done: string | (() => void)) =>
     purchase.mutate(action, {
       onSuccess: (bought) => {
-        if (bought) Alert.alert("Tudo certo", done);
+        if (!bought) return;
+        if (typeof done === "string") Alert.alert("Tudo certo", done);
+        else done();
       },
     });
 
@@ -107,7 +110,7 @@ export default function Plans() {
               testID="plans-subscribe"
               label={trial ? `Começar ${trial}` : "Assinar o Premium"}
               loading={purchase.isPending}
-              onPress={() => run(() => buyPackage(selected), "Seu Premium já está ativo.")}
+              onPress={() => run(() => buyPackage(selected), () => router.push("/premium-welcome"))}
             />
             <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
               {trial ? `Depois, ${selectedPrice}. ` : `${selectedPrice}. `}Cancele quando quiser.

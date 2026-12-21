@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { PLAN_LIMITS } from "@vesto/domain";
+import { PLAN_LIMITS, type SubscriptionRow } from "@vesto/domain";
 import { useGenerationUsage, usePlanUsage } from "@/lib/api";
 import { annualSaving, freeTrial, loadStore, purchasesAvailable } from "@/lib/purchases";
 import { useSession } from "@/lib/session";
@@ -199,24 +199,92 @@ export function PremiumTag({ label = "Premium" }: { label?: string }) {
   );
 }
 
+const day = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+
+/** Situação da assinatura em uma linha curta, para o cartão do assinante. */
+function memberLine(subscription: SubscriptionRow | null): string {
+  if (!subscription?.period_ends_at || (subscription.plan !== "PREMIUM" && subscription.courtesy_until)) {
+    return subscription?.courtesy_until ? `Cortesia até ${day(subscription.courtesy_until)}` : "Assinatura ativa";
+  }
+  const end = day(subscription.period_ends_at);
+  if (subscription.status === "GRACE") return `Pagamento pendente. Atualize na loja até ${end}`;
+  if (subscription.status === "TRIAL" && subscription.will_renew) return `Teste grátis até ${end}`;
+  return subscription.will_renew ? `Renova em ${end}` : `Premium até ${end}`;
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={{ flex: 1, gap: 2 }} accessible accessibilityLabel={`${value} ${label}`}>
+      <Text style={[typography.headingSm, { color: color.text.onPrimary }]}>{value}</Text>
+      <Text style={[typography.tag, { color: color.dark.textMuted, fontFamily: typography.bodySm.fontFamily }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** Avatar do Perfil: no Premium fica escuro, com aro bege e o diamante no canto. */
+export function Avatar({ letter, premium }: { letter: string; premium: boolean }) {
+  return (
+    <View style={{ width: 60, height: 60 }}>
+      <View style={[styles.avatar, premium && styles.avatarPremium]}>
+        <Text style={[typography.headingMd, { color: premium ? color.brand.accent : color.text.primary }]}>{letter}</Text>
+      </View>
+      {premium && (
+        <View style={styles.avatarBadge}>
+          <DiamondIcon size={12} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Diamante em um círculo escuro: marca discreta do assinante ao lado do nome. */
+export function PremiumMark({ size = 26 }: { size?: number }) {
+  return (
+    <View accessible accessibilityLabel="Assinante Premium" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.dark.background, alignItems: "center", justifyContent: "center" }}>
+      <DiamondIcon size={size / 2} />
+    </View>
+  );
+}
+
 /** Cartão do Perfil: a oferta no plano Grátis, o estado da assinatura no Premium. */
 export function PremiumCard() {
-  const plan = usePlanUsage().data?.plan;
+  const usage = usePlanUsage().data;
   const { trial, perMonth } = useOffer();
-  if (!plan) return null;
+  if (!usage) return null;
 
-  if (plan === "PREMIUM") {
+  if (usage?.plan === "PREMIUM") {
+    const looks = Math.max(0, usage.limits.generationsPerMonth - usage.used.GENERATION);
+    const previews = Math.max(0, usage.tryon.included.limit - usage.tryon.included.used);
     return (
-      <Pressable testID="profile-plan" accessibilityRole="button" accessibilityLabel="Você é Premium. Gerenciar assinatura" onPress={openPlans} style={({ pressed }) => [styles.strip, pressed && styles.pressed]}>
-        <View style={styles.badge}>
-          <DiamondIcon />
+      <View testID="premium-member" style={[styles.card, { gap: 16 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <DiamondIcon size={16} />
+            <Text style={[typography.overline, styles.over]}>Vestory Premium</Text>
+          </View>
+          <Pressable testID="profile-plan" accessibilityRole="button" accessibilityLabel="Gerenciar assinatura" hitSlop={12} onPress={openPlans}>
+            <Text style={[typography.bodyMd, styles.strong, { color: color.brand.accent }]}>Gerenciar ›</Text>
+          </Pressable>
         </View>
-        <View style={styles.main}>
-          <Text style={styles.title}>Você é Premium</Text>
-          <Text style={[typography.bodySm, { color: color.dark.textMuted }]}>Veja o seu plano e os créditos do provador</Text>
+        <View style={{ gap: 4 }}>
+          <Text accessibilityRole="header" style={[typography.headingSm, { color: color.text.onPrimary, lineHeight: 27 }]}>
+            Você é Premium
+          </Text>
+          <Text testID="premium-member-status" style={[typography.bodySm, { color: color.dark.textMuted }]}>
+            {memberLine(usage.subscription)}
+          </Text>
         </View>
-        <Text style={[typography.bodyMd, styles.strong, { color: color.brand.accent }]}>Gerenciar ›</Text>
-      </Pressable>
+        <View style={styles.rule} />
+        <Text style={[typography.overline, { color: color.dark.textMuted }]}>Disponível neste mês</Text>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <Stat value={String(looks)} label={`looks de ${usage.limits.generationsPerMonth}`} />
+          <Stat value={String(previews)} label={`prévias de ${usage.tryon.included.limit}`} />
+          <Stat value="Livre" label="peças sem limite" />
+        </View>
+        {usage.tryon.credits > 0 && (
+          <Text style={[typography.bodySm, { color: color.dark.textMuted }]}>Créditos do provador: {usage.tryon.credits}</Text>
+        )}
+      </View>
     );
   }
 
@@ -270,6 +338,10 @@ const styles = StyleSheet.create({
   price: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: color.background.surface, borderRadius: radius.control, padding: 16 },
   saving: { backgroundColor: color.surface.selected, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 6 },
   tag: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: color.dark.background, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  rule: { height: 1, backgroundColor: "rgba(214,200,178,0.24)" },
+  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: color.brand.accent, alignItems: "center", justifyContent: "center" },
+  avatarPremium: { backgroundColor: color.dark.background, borderWidth: 2, borderColor: color.brand.accent },
+  avatarBadge: { position: "absolute", right: -4, bottom: -4, width: 24, height: 24, borderRadius: 12, backgroundColor: color.dark.background, borderWidth: 2, borderColor: color.background.primary, alignItems: "center", justifyContent: "center" },
   card: { backgroundColor: color.dark.background, borderRadius: radius.cardLg, padding: 20, gap: 14 },
   cardButton: { minHeight: 52, borderRadius: radius.control, backgroundColor: color.brand.accent, alignItems: "center", justifyContent: "center" },
 });

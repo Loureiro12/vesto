@@ -11,6 +11,10 @@ export default function GroupLayout() {
         name="capture"
         options={{ contentStyle: { backgroundColor: color.dark.background }, ...darkScreen }}
       />
+      <Stack.Screen
+        name="premium-welcome"
+        options={{ contentStyle: { backgroundColor: color.dark.background }, ...darkScreen, gestureEnabled: false }}
+      />
     </Stack>
     </TourProvider>
   );

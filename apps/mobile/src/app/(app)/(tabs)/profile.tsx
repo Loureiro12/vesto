@@ -7,7 +7,7 @@ import { useSession } from "@/lib/session";
 import { useTour } from "@/lib/tour";
 import { ProgressBar, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
-import { PremiumCard, PremiumTag } from "@/ui/premium";
+import { Avatar, PremiumCard, PremiumTag } from "@/ui/premium";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -66,9 +66,7 @@ export default function Profile() {
   return (
     <Screen>
       <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={[typography.headingMd, { color: color.text.primary }]}>{(profile?.first_name ?? email ?? "V").charAt(0).toUpperCase()}</Text>
-        </View>
+        <Avatar letter={(profile?.first_name ?? email ?? "V").charAt(0).toUpperCase()} premium={premium} />
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text testID="profile-name" numberOfLines={1} style={[typography.headingMd, { color: color.text.primary, flexShrink: 1 }]}>
@@ -103,6 +101,8 @@ export default function Profile() {
         </Pressable>
       </View>
 
+      {/* No Premium o uso do mês fica dentro do cartão do assinante. */}
+      {!premium && (
       <Card style={{ paddingVertical: 16, gap: 14 }}>
         <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu uso</Text>
         {itemLimit === null ? (
@@ -124,6 +124,7 @@ export default function Profile() {
           <Text style={[typography.bodySm, { color: color.text.secondary }]}>Créditos do provador: {previews.data.credits}</Text>
         )}
       </Card>
+      )}
 
       <Card>
         {/* Com o plano carregado, o cartão do topo leva aos planos; sem ele (sem conexão), fica este atalho. */}
@@ -174,7 +175,6 @@ function Usage({ label, used, limit }: { label: string; used: number; limit: num
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 14 },
-  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: color.brand.accent, alignItems: "center", justifyContent: "center" },
   dna: { backgroundColor: color.brand.primary, borderRadius: radius.card, padding: 18, flexDirection: "row", alignItems: "center", gap: 12 },
   dnaButton: { minHeight: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: radius.segment, backgroundColor: color.background.primary, alignItems: "center", justifyContent: "center" },
   destructive: { minHeight: 46, justifyContent: "center" },
