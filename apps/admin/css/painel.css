@@ -75,4 +75,8 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .marcar{display:flex;gap:10px;align-items:center}
 .marcar input{min-height:0;width:18px;height:18px}
 a.botao{text-decoration:none;display:inline-flex;align-items:center}
+.datas{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.datas label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--apoio)}
+.filtro{flex-wrap:wrap}
+.numero small a{color:inherit}
 @media (max-width:640px){main{padding:20px 14px 48px}.topo{padding:12px 14px;gap:10px}}

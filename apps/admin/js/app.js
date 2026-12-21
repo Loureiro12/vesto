@@ -1,4 +1,4 @@
-// Painel do Vestory: visão geral, clientes e influenciadores (lista e ficha de cada um).
+// Painel do Vestory: visão geral, faturamento, clientes e influenciadores (lista e ficha de cada um).
 // Página única com rotas por #. Todo texto vindo do banco entra por
 // textContent (função h), nunca por innerHTML.
 import { ApiError, currentEmail, rpc, signIn, signOut, signedIn } from "./api.js";
@@ -136,7 +136,7 @@ function shell(active, content) {
       "header",
       { class: "topo" },
       h("strong", { class: "marca" }, "Vestory · Painel"),
-      h("nav", {}, link("#/", "Visão geral"), link("#/clientes", "Clientes"), link("#/influenciadores", "Influenciadores")),
+      h("nav", {}, link("#/", "Visão geral"), link("#/faturamento", "Faturamento"), link("#/clientes", "Clientes"), link("#/influenciadores", "Influenciadores")),
       h(
         "div",
         { class: "conta" },
@@ -243,7 +243,7 @@ async function overview() {
         tile("Ativados", int.format(data.activated), `${pct(data.activated, data.users)} da base tem 8 peças ou mais`),
         tile("Ativos em 30 dias", int.format(data.active_30d), `${pct(data.active_30d, data.users)} da base usou a IA`),
         tile("Assinantes pagantes", int.format(data.premium_paying), `${int.format(data.trials)} em teste · ${int.format(data.cancelling)} cancelando`),
-        tile("Receita em 30 dias", revenue || "–", "Bruta, antes da taxa das lojas"),
+        tile("Receita em 30 dias", revenue || "–", h("a", { href: "#/faturamento" }, "Bruta. Ver faturamento e líquido")),
         tile("Custo de IA em 30 dias", usd(data.cost_30d), data.active_30d > 0 ? `${usd(data.cost_30d / data.active_30d)} por cliente ativo` : "Estimado por chamada"),
       ),
       h("div", { class: "linha-titulo" }, h("h2", {}, "Evolução diária"), range),
@@ -723,6 +723,199 @@ async function influencer(id, params) {
   ]);
 }
 
+// ---------- faturamento
+
+const REVENUE_KINDS = { NEW: "Novas assinaturas", RENEWAL: "Renovações", CREDITS: "Créditos do provador", REFUND: "Reembolsos" };
+const PRODUCTS = {
+  vestory_premium_mensal: "Premium mensal",
+  vestory_premium_anual: "Premium anual",
+  "vestory_premium:mensal": "Premium mensal",
+  "vestory_premium:anual": "Premium anual",
+  vestory_provador_10: "Provador, 10 créditos",
+  vestory_provador_30: "Provador, 30 créditos",
+};
+const STORES = { APP_STORE: "App Store", PLAY_STORE: "Google Play", MAC_APP_STORE: "Mac App Store", STRIPE: "Stripe", PROMOTIONAL: "Cortesia" };
+
+const cash = (currency, value) => {
+  const number = Number(value ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${currency === "BRL" ? "R$" : currency} ${number}`;
+};
+const isoDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const fromIso = (iso) => new Date(`${iso}T12:00:00`);
+
+/** Períodos prontos: devolvem [de, até] em AAAA-MM-DD; "tudo" não tem início. */
+const REVENUE_PERIODS = [
+  ["7", "7 dias"],
+  ["30", "30 dias"],
+  ["90", "90 dias"],
+  ["mes", "Este mês"],
+  ["mes-passado", "Mês passado"],
+  ["ano", "Este ano"],
+  ["tudo", "Desde o início"],
+];
+function periodRange(key) {
+  const today = new Date();
+  const back = (days) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + 1);
+  if (key === "mes") return [isoDay(new Date(today.getFullYear(), today.getMonth(), 1)), isoDay(today)];
+  if (key === "mes-passado") return [isoDay(new Date(today.getFullYear(), today.getMonth() - 1, 1)), isoDay(new Date(today.getFullYear(), today.getMonth(), 0))];
+  if (key === "ano") return [isoDay(new Date(today.getFullYear(), 0, 1)), isoDay(today)];
+  if (key === "tudo") return [null, isoDay(today)];
+  return [isoDay(back(Number(key) || 30)), isoDay(today)];
+}
+
+async function revenue(params) {
+  const ISO = /^\d{4}-\d{2}-\d{2}$/;
+  const custom = ISO.test(params.get("de") ?? "") && ISO.test(params.get("ate") ?? "");
+  const preset = custom ? null : REVENUE_PERIODS.some(([key]) => key === params.get("p")) ? params.get("p") : "30";
+  const [from, to] = custom ? [params.get("de"), params.get("ate")] : periodRange(preset);
+  const data = await rpc("admin_revenue", { p_from: from, p_to: to });
+
+  // A tela trabalha com uma moeda principal (a de maior faturamento); as outras aparecem numa nota.
+  const currencies = Object.keys(data.totals).sort((a, b) => Number(data.totals[b].gross) - Number(data.totals[a].gross));
+  const main = currencies[0] ?? "BRL";
+  const total = data.totals[main] ?? { sales: 0, refunds: 0, gross: 0, net: 0, purchases: 0, refund_count: 0, buyers: 0, estimated: 0 };
+  const gross = Number(total.gross);
+  const net = Number(total.net);
+  const before = data.previous[main];
+  const versus = (now, then) => {
+    if (!from || !before || Number(then) <= 0) return null;
+    const change = Math.round(((now - Number(then)) / Number(then)) * 100);
+    return `${change > 0 ? "+" : ""}${change}% sobre o período anterior (${cash(main, then)})`;
+  };
+
+  // Série sem buracos: um ponto por dia, ou por mês em períodos longos.
+  const monthly = data.granularity === "month";
+  const byBucket = new Map(data.series.filter((row) => row.currency === main).map((row) => [row.bucket, row]));
+  const points = [];
+  const end = fromIso(data.to);
+  for (let cursor = fromIso(data.from); cursor <= end; ) {
+    const bucket = monthly ? isoDay(cursor).slice(0, 7) : isoDay(cursor);
+    const row = byBucket.get(bucket);
+    points.push({
+      label: monthly ? cursor.toLocaleDateString("pt-BR", { month: "2-digit", year: "2-digit" }) : cursor.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      full: monthly ? cursor.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : day(cursor.toISOString()),
+      gross: Number(row?.gross ?? 0),
+      net: Number(row?.net ?? 0),
+    });
+    if (monthly) cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1, 12);
+    else cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1, 12);
+  }
+
+  const go = (query) => (location.hash = `#/faturamento${query ? `?${query}` : ""}`);
+  const inputFrom = h("input", { type: "date", value: data.from, max: isoDay(new Date()), "aria-label": "De" });
+  const inputTo = h("input", { type: "date", value: data.to, max: isoDay(new Date()), "aria-label": "Até" });
+  const rangeError = h("p", { class: "erro" });
+  const share = (part) => (gross > 0 ? `${Math.round((Number(part) / gross) * 100)}%` : "–");
+  const breakdown = (title, rows, name) => [
+    h("h2", {}, title),
+    table(
+      [{ label: title.replace("Por ", "").replace(/^./, (c) => c.toUpperCase()) }, { label: "Compras", num: true }, { label: "Bruto", num: true }, { label: "Líquido", num: true }, { label: "Parte do bruto", num: true }],
+      // Junta linhas com o mesmo nome (o mesmo plano tem um id em cada loja).
+      [...rows
+        .filter((row) => row.currency === main)
+        .reduce((groups, row) => {
+          const key = name(row);
+          const group = groups.get(key) ?? { ...row, count: 0, gross: 0, net: 0 };
+          groups.set(key, { ...group, count: Number(group.count) + Number(row.count), gross: Number(group.gross) + Number(row.gross), net: Number(group.net) + Number(row.net) });
+          return groups;
+        }, new Map())
+        .values()]
+        .sort((x, y) => y.gross - x.gross)
+        .map((row) => h("tr", {}, h("td", {}, name(row)), h("td", { class: "num" }, int.format(row.count)), h("td", { class: "num" }, cash(main, row.gross)), h("td", { class: "num" }, cash(main, row.net)), h("td", { class: "num" }, Number(row.gross) > 0 ? share(row.gross) : "–"))),
+      "Nenhuma compra no período.",
+    ),
+  ];
+  const others = currencies.slice(1).map((currency) => `${cash(currency, data.totals[currency].gross)} bruto e ${cash(currency, data.totals[currency].net)} líquido`);
+
+  shell("#/faturamento", [
+    h("h1", {}, "Faturamento"),
+    h(
+      "div",
+      { class: "linha-titulo" },
+      h(
+        "div",
+        { class: "filtro", role: "group", "aria-label": "Período" },
+        REVENUE_PERIODS.map(([key, label]) => h("button", { class: key === preset ? "ativo" : "", onclick: () => go(key === "30" ? "" : `p=${key}`) }, label)),
+      ),
+      h(
+        "form",
+        {
+          class: "datas",
+          onsubmit: (event) => {
+            event.preventDefault();
+            if (!inputFrom.value || !inputTo.value) return (rangeError.textContent = "Escolha as duas datas.");
+            if (inputFrom.value > inputTo.value) return (rangeError.textContent = "A data inicial precisa vir antes da final.");
+            go(`de=${inputFrom.value}&ate=${inputTo.value}`);
+          },
+        },
+        h("label", {}, "De", inputFrom),
+        h("label", {}, "Até", inputTo),
+        h("button", { class: "botao", type: "submit" }, "Aplicar"),
+      ),
+    ),
+    rangeError,
+    h("p", { class: "apoio" }, `${day(fromIso(data.from).toISOString())} a ${day(fromIso(data.to).toISOString())}${custom ? " · período escolhido" : ""}`),
+    h(
+      "section",
+      { class: "numeros" },
+      tile("Faturamento bruto", cash(main, gross), versus(gross, before?.gross) ?? "O que os clientes pagaram, já sem os reembolsos"),
+      tile("Líquido estimado", cash(main, net), versus(net, before?.net) ?? `${gross > 0 ? `${Math.round((net / gross) * 100)}% do bruto, ` : ""}depois das lojas e impostos`),
+      tile("Lojas e impostos", cash(main, gross - net), gross > 0 ? `${Math.round(((gross - net) / gross) * 100)}% do bruto` : "Comissão das lojas e impostos"),
+      tile("Reembolsos", cash(main, total.refunds), `${int.format(total.refund_count)} ${Number(total.refund_count) === 1 ? "devolução" : "devoluções"} no período`),
+      tile("Compras", int.format(total.purchases), `${int.format(total.buyers)} ${Number(total.buyers) === 1 ? "cliente" : "clientes"} · ${cash(main, Number(total.purchases) > 0 ? Number(total.sales) / Number(total.purchases) : 0)} por compra`),
+      tile("Custo de IA", usd(data.ai_cost_usd), "No mesmo período, em dólar"),
+    ),
+    others.length > 0 ? h("p", { class: "apoio" }, `Também houve vendas em outras moedas, fora dos números acima: ${others.join("; ")}.`) : null,
+    h(
+      "div",
+      { class: "graficos" },
+      barChart(points.map((point) => ({ day: point.label, value: point.gross })), { label: monthly ? "Faturamento bruto por mês" : "Faturamento bruto", format: (v) => cash(main, v) }),
+      barChart(points.map((point) => ({ day: point.label, value: point.net })), { label: monthly ? "Líquido estimado por mês" : "Líquido estimado", format: (v) => cash(main, v) }),
+    ),
+    h(
+      "details",
+      {},
+      h("summary", {}, `Ver os números por ${monthly ? "mês" : "dia"} em tabela`),
+      h(
+        "div",
+        {},
+        table(
+          [{ label: monthly ? "Mês" : "Dia" }, { label: "Bruto", num: true }, { label: "Líquido", num: true }],
+          [...points].reverse().map((point) => h("tr", {}, h("td", {}, point.full), h("td", { class: "num" }, cash(main, point.gross)), h("td", { class: "num" }, cash(main, point.net)))),
+        ),
+      ),
+    ),
+    ...breakdown("Por tipo de compra", data.by_kind, (row) => REVENUE_KINDS[row.kind] ?? row.kind),
+    ...breakdown("Por produto", data.by_product, (row) => PRODUCTS[row.product_id] ?? row.product_id),
+    ...breakdown("Por loja", data.by_store, (row) => STORES[row.store] ?? row.store),
+    h("h2", {}, "Últimas transações do período"),
+    table(
+      [{ label: "Data" }, { label: "Cliente" }, { label: "Tipo" }, { label: "Produto" }, { label: "Loja" }, { label: "Bruto", num: true }, { label: "Líquido", num: true }],
+      data.transactions.map((row) =>
+        h(
+          "tr",
+          {},
+          h("td", {}, dayTime(row.at)),
+          h("td", {}, row.user_id ? h("a", { href: `#/cliente/${row.user_id}` }, row.email ?? "(sem e-mail)") : "(conta excluída)"),
+          h("td", {}, REVENUE_KINDS[row.kind] ?? row.kind),
+          h("td", {}, PRODUCTS[row.product_id] ?? row.product_id),
+          h("td", {}, STORES[row.store] ?? row.store),
+          h("td", { class: "num" }, cash(row.currency, row.gross)),
+          h("td", { class: "num" }, cash(row.currency, row.net), row.estimated ? h("small", {}, "estimado em 70%") : null),
+        ),
+      ),
+      "Nenhuma compra no período.",
+    ),
+    data.transactions.length === 100 ? h("p", { class: "apoio" }, "A lista mostra as 100 transações mais recentes; os totais acima consideram todas.") : null,
+    h(
+      "p",
+      { class: "apoio" },
+      "Bruto é o valor pago pelos clientes, menos reembolsos. Líquido desconta a comissão da loja e os impostos que o RevenueCat informa em cada compra; é uma estimativa, e o extrato da App Store e do Google Play é a referência para o que cai na conta. Só entram compras reais, não as de teste, e o teste grátis não conta até a primeira cobrança.",
+      Number(total.estimated) > 0 ? ` ${int.format(total.estimated)} ${Number(total.estimated) === 1 ? "transação veio" : "transações vieram"} sem a taxa informada e ${Number(total.estimated) === 1 ? "foi calculada" : "foram calculadas"} com 30% de comissão.` : "",
+    ),
+  ]);
+}
+
 // ---------- rotas
 
 async function route() {
@@ -734,6 +927,7 @@ async function route() {
     else if (path === "/influenciadores") await influencers(new URLSearchParams(query));
     else if (path === "/influenciador/novo") influencerForm(null);
     else if (path.startsWith("/influenciador/")) await influencer(path.slice("/influenciador/".length), new URLSearchParams(query));
+    else if (path === "/faturamento") await revenue(new URLSearchParams(query));
     else if (path === "/clientes") await clients(new URLSearchParams(query));
     else await overview();
   } catch (error) {
@@ -742,7 +936,7 @@ async function route() {
       await signOut();
       return loginScreen("Esta conta não tem acesso ao painel.");
     }
-    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : location.hash.startsWith("#/influenciador") ? "#/influenciadores" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
+    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : location.hash.startsWith("#/influenciador") ? "#/influenciadores" : location.hash.startsWith("#/faturamento") ? "#/faturamento" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
   }
 }
 
