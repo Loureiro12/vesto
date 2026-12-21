@@ -1,7 +1,7 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { useRevealField, type InputInstance } from "./field-scroll";
 import { color, radius, typography } from "./theme";
 
@@ -10,24 +10,55 @@ export function TextField({
   error,
   onFocus,
   style,
+  secureTextEntry,
+  testID,
   ...input
 }: TextInputProps & { label: string; error?: string | null }) {
   const ref = useRef<InputInstance>(null);
   const reveal = useRevealField();
+  // Campos de senha ganham o olhinho para conferir o que foi digitado.
+  const [shown, setShown] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text style={[typography.bodyMd, { fontFamily: typography.titleSection.fontFamily, color: color.text.primary }]}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        ref={ref}
-        placeholderTextColor={color.text.secondary}
-        {...input}
-        onFocus={(event) => {
-          if (ref.current) reveal?.(ref.current);
-          onFocus?.(event);
-        }}
-        style={[typography.bodyLg, styles.input, input.multiline ? { paddingTop: 12, paddingBottom: 12 } : null, error ? { borderColor: color.feedback.error } : null, style]}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          ref={ref}
+          testID={testID}
+          placeholderTextColor={color.text.secondary}
+          {...input}
+          secureTextEntry={secureTextEntry && !shown}
+          onFocus={(event) => {
+            if (ref.current) reveal?.(ref.current);
+            onFocus?.(event);
+          }}
+          style={[
+            typography.bodyLg,
+            styles.input,
+            input.multiline ? { paddingTop: 12, paddingBottom: 12 } : null,
+            secureTextEntry ? { paddingRight: 52 } : null,
+            error ? { borderColor: color.feedback.error } : null,
+            style,
+          ]}
+        />
+        {secureTextEntry && (
+          <Pressable
+            testID={testID ? `${testID}-toggle` : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={shown ? "Ocultar senha" : "Mostrar senha"}
+            hitSlop={4}
+            onPress={() => setShown((value) => !value)}
+            style={styles.eye}
+          >
+            <Svg width={22} height={22} viewBox="0 0 24 24" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7Z" stroke={color.text.secondary} fill="none" />
+              <Circle cx={12} cy={12} r={3} stroke={color.text.secondary} fill="none" />
+              {shown && <Path d="M4 4l16 16" stroke={color.text.secondary} fill="none" />}
+            </Svg>
+          </Pressable>
+        )}
+      </View>
       {error ? (
         <Text accessibilityRole="alert" style={[typography.bodySm, { color: color.feedback.error }]}>
           {error}
@@ -146,6 +177,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
 
 const styles = StyleSheet.create({
   input: { minHeight: 52, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface, paddingHorizontal: 14, color: color.text.primary },
+  eye: { position: "absolute", right: 4, top: 4, bottom: 4, width: 44, alignItems: "center", justifyContent: "center" },
   selectCard: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.control, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, paddingHorizontal: 16, paddingVertical: 10 },
   selectCardOn: { borderWidth: 2, borderColor: color.brand.primary, backgroundColor: color.surface.selected, paddingHorizontal: 15 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: color.border.input, alignItems: "center", justifyContent: "center" },
