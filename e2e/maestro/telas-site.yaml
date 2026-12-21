@@ -111,8 +111,6 @@ appId: host.exp.Exponent
     visible:
       id: "look-name"
     timeout: 20000
-- tapOn:
-    id: "look-view-pieces"
 - waitForAnimationToEnd
 - takeScreenshot: 3-look
 - swipe:

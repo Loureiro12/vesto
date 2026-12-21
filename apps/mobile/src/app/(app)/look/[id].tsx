@@ -36,7 +36,7 @@ import {
   type SavedLook,
 } from "@/lib/api";
 import { Checkbox, Sheet, Tag } from "@/ui/forms";
-import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen, Segmented } from "@/ui/kit";
+import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen } from "@/ui/kit";
 import { ReportContent } from "@/ui/report";
 import { TryonLoading } from "@/ui/tryon-loading";
 import { PLAN_LIMITS } from "@vesto/domain";
@@ -45,6 +45,7 @@ import { color, radius, typography } from "@/ui/theme";
 
 // Telas 20 (Look), 31 (Look em você) e 23 (Look sem peças). O conteúdo vem do que a função
 // gravou no banco, então a tela também abre um look antigo.
+// O look aparece como uma prancha: todas as peças juntas, com a lista delas logo abaixo.
 
 export default function Look() {
   const { id, look, view, autogen } = useLocalSearchParams<{ id: string; look?: string; view?: string; autogen?: string }>();
@@ -105,22 +106,18 @@ function Outfits({
     .sort((a, b) => a.position - b.position)
     .map((li) => ({ ...li, item: items.data?.find((i) => i.id === li.item_id) }));
   const urls = useSignedUrls(pieces.map((p) => cutoutOf(p.item)));
-  const [hero, ...rest] = pieces;
-
-  const tile = (piece: (typeof pieces)[number], big: boolean) => (
-    <View key={piece.item_id} testID={`look-item-${piece.slot}`} style={[styles.piece, big && { flex: 1 }]}>
-      <Photo
-        loader={Boolean(cutoutOf(piece.item))}
-        uri={urls[cutoutOf(piece.item) ?? ""]}
-        label={piece.item?.name ?? undefined}
-        fit="contain"
-        style={big ? styles.heroPhoto : styles.smallPhoto}
-      />
-      <Text numberOfLines={2} style={[typography.bodySm, { color: color.text.primary, textAlign: "center", fontFamily: typography.tag.fontFamily }]}>
-        {piece.item?.name ?? "Peça removida"}
-      </Text>
-    </View>
-  );
+  const uriOf = (piece?: (typeof pieces)[number]) => (piece ? urls[cutoutOf(piece.item) ?? ""] : undefined);
+  // Na prancha, a peça de cima é a mais externa: o casaco, quando o look tem um.
+  const upper = pieces.find((p) => p.slot === "OUTERWEAR") ?? pieces.find((p) => p.slot === "TOP") ?? pieces[0];
+  const lower = pieces.find((p) => p.slot === "BOTTOM" && p !== upper);
+  const feet = pieces.find((p) => p.slot === "FOOTWEAR" && p !== upper);
+  const extras = pieces.filter((p) => p !== upper && p !== lower && p !== feet);
+  const onBoard = (piece: (typeof pieces)[number] | undefined, style: object) =>
+    piece && (
+      <View key={piece.item_id} testID={`look-item-${piece.slot}`} style={style}>
+        <Photo loader={Boolean(cutoutOf(piece.item))} uri={uriOf(piece)} label={piece.item?.name ?? undefined} fit="contain" style={styles.boardPhoto} />
+      </View>
+    );
 
   return (
     <Screen
@@ -160,52 +157,73 @@ function Outfits({
         </View>
       }
     >
-      <Segmented
-        testID="look-view"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "pieces", label: "Peças" },
-          { value: "tryon", label: "Em você" },
-        ]}
-      />
+      <Text testID="look-name" style={[typography.headingLg, { color: color.text.primary }]}>
+        {look.name}
+      </Text>
       {looks.length > 1 && (
-        <Segmented
-          testID="alternative"
-          value={look.type}
-          onChange={setSelected}
-          options={looks.map((l) => ({ value: l.type, label: OUTFIT_TYPE_LABELS[l.type] }))}
-        />
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {looks.map((l) => {
+            const on = l.type === look.type;
+            return (
+              <Pressable
+                key={l.type}
+                testID={`alternative-${l.type}`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => setSelected(l.type)}
+                style={[styles.tab, on && styles.tabOn]}
+              >
+                <Text style={[typography.bodyLg, { fontSize: 15, fontFamily: on ? typography.button.fontFamily : typography.tag.fontFamily, color: on ? color.text.primary : color.text.secondary }]}>
+                  {OUTFIT_TYPE_LABELS[l.type]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       )}
       {view === "tryon" ? (
-        <TryOn
-          key={look.id}
-          look={look}
-          generationId={data.id}
-          autogen={autogen && look.id === initialLook}
-          pieces={pieces.map((p) => urls[cutoutOf(p.item) ?? ""]).filter((uri): uri is string => Boolean(uri))}
-        />
+        <>
+          <Pressable testID="look-view-pieces" accessibilityRole="button" onPress={() => setView("pieces")} style={[styles.viewPill, styles.viewPillLight]}>
+            <Text style={[typography.bodySm, { color: color.text.primary, fontFamily: typography.button.fontFamily }]}>‹ Ver peças</Text>
+          </Pressable>
+          <TryOn
+            key={look.id}
+            look={look}
+            generationId={data.id}
+            autogen={autogen && look.id === initialLook}
+            pieces={pieces.map((p) => uriOf(p)).filter((uri): uri is string => Boolean(uri))}
+          />
+        </>
       ) : (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {hero && tile(hero, true)}
-          <View style={{ flex: 1, gap: 10 }}>{rest.map((piece) => tile(piece, false))}</View>
+        <View style={styles.board}>
+          <View style={styles.boardLeft}>
+            {onBoard(upper, { flex: 1 })}
+            <View style={styles.boardSmall}>
+              {onBoard(feet, { flex: 1.6 })}
+              {extras.slice(0, 2).map((piece) => onBoard(piece, { flex: 1 }))}
+            </View>
+          </View>
+          {/* A base da coluna direita fica livre para o botão. */}
+          <View style={styles.boardRight}>{onBoard(lower, { flex: 1 })}</View>
+          <Pressable testID="look-view-tryon" accessibilityRole="button" accessibilityLabel={`Ver ${look.name} em você`} onPress={() => setView("tryon")} style={[styles.viewPill, styles.viewPillDark]}>
+            <View style={{ alignItems: "center" }}>
+              <View style={styles.personHead} />
+              <View style={styles.personBody} />
+            </View>
+            <Text style={[typography.bodySm, { color: color.dark.text, fontFamily: typography.button.fontFamily }]}>Ver em você</Text>
+          </Pressable>
         </View>
       )}
-      <View style={{ gap: 6 }}>
-        <Text testID="look-name" style={[typography.headingSm, { color: color.text.primary }]}>
-          {look.name}
-        </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          {look.look_category_links.map((link) => {
-            const name = categories.data?.find((c) => c.id === link.category_id)?.name;
-            return name ? <Tag key={link.category_id} label={name} /> : null;
-          })}
-          <Pressable testID="categorize-look" accessibilityRole="button" hitSlop={10} onPress={() => setSheet("categorize")}>
-            <Text style={[typography.bodySm, { color: color.brand.primary, fontFamily: typography.button.fontFamily }]}>+ Categorizar</Text>
-          </Pressable>
-          <View style={{ flex: 1 }} />
-          <Text style={[typography.bodySm, { color: color.text.secondary }]}>Salvo em Looks</Text>
-        </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        {look.look_category_links.map((link) => {
+          const name = categories.data?.find((c) => c.id === link.category_id)?.name;
+          return name ? <Tag key={link.category_id} label={name} /> : null;
+        })}
+        <Pressable testID="categorize-look" accessibilityRole="button" hitSlop={10} onPress={() => setSheet("categorize")}>
+          <Text style={[typography.bodySm, { color: color.brand.primary, fontFamily: typography.button.fontFamily }]}>+ Categorizar</Text>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        <Text style={[typography.bodySm, { color: color.text.secondary }]}>Salvo em Looks</Text>
       </View>
       {(data.request.occasionText || data.request.style) && (
         <Text testID="look-request" style={[typography.bodySm, { color: color.text.secondary }]}>
@@ -215,6 +233,18 @@ function Outfits({
       <Text testID="look-explanation" style={[typography.bodyLg, { color: color.text.tertiary }]}>
         {look.explanation}
       </Text>
+      <Text style={[typography.overline, { color: color.text.secondary }]}>Peças do look</Text>
+      <Card>
+        {pieces.map((piece, index) => (
+          <View key={piece.item_id} style={[styles.pieceRow, index > 0 && styles.pieceRowLine]}>
+            <Photo uri={uriOf(piece)} fit="contain" style={styles.pieceThumb} />
+            <Text numberOfLines={2} style={[typography.bodyMd, { flex: 1, color: color.text.primary, fontFamily: typography.tag.fontFamily }]}>
+              {piece.item?.name ?? "Peça removida"}
+            </Text>
+            <Text style={[typography.bodySm, { color: color.text.secondary }]}>{CATEGORY_LABELS[piece.slot]}</Text>
+          </View>
+        ))}
+      </Card>
       {look.styling_tips.map((tip) => (
         <InfoBox key={tip}>✦ {tip}</InfoBox>
       ))}
@@ -512,9 +542,22 @@ function Missing({ data, context }: { data: SavedGeneration; context: string }) 
 }
 
 const styles = StyleSheet.create({
-  piece: { backgroundColor: color.background.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.border.default, padding: 10, gap: 8 },
-  heroPhoto: { flex: 1, minHeight: 200, borderRadius: 12, backgroundColor: color.background.surface },
-  smallPhoto: { height: 96, borderRadius: 12, backgroundColor: color.background.surface },
+  tabs: { flexDirection: "row", gap: 22, borderBottomWidth: 1, borderBottomColor: color.border.default },
+  tab: { minHeight: 44, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent", marginBottom: -1 },
+  tabOn: { borderBottomColor: color.brand.primary },
+  board: { height: 320, flexDirection: "row", gap: 10, padding: 16, borderRadius: radius.cardLg, backgroundColor: color.surface.track, overflow: "hidden" },
+  boardLeft: { flex: 1.25, gap: 10 },
+  boardRight: { flex: 1, paddingTop: 12, paddingBottom: 52 },
+  boardSmall: { height: 62, flexDirection: "row", gap: 8 },
+  boardPhoto: { flex: 1, backgroundColor: "transparent", borderRadius: 0 },
+  viewPill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, flexDirection: "row", alignItems: "center", gap: 8 },
+  viewPillDark: { position: "absolute", right: 12, bottom: 12, backgroundColor: color.dark.background },
+  viewPillLight: { alignSelf: "flex-start", backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default },
+  personHead: { width: 7, height: 7, borderRadius: 4, borderWidth: 1.5, borderColor: color.dark.text, marginBottom: 2 },
+  personBody: { width: 13, height: 10, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1.5, borderColor: color.dark.text },
+  pieceRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  pieceRowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border.default },
+  pieceThumb: { width: 40, height: 40, borderRadius: 10, backgroundColor: color.surface.track },
   tryonBox: { minHeight: 300, borderRadius: radius.cardLg, backgroundColor: color.surface.placeholder, alignItems: "center", justifyContent: "center" },
   tryonImage: { height: 396, borderRadius: radius.cardLg },
   aiBadge: { position: "absolute", top: 12, left: 12, backgroundColor: color.dark.background, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
