@@ -128,3 +128,12 @@ footer a:focus-visible,#como-funciona a:focus-visible{outline-color:#D6C8B2}
 .convite-codigo button:focus-visible{outline:3px solid #F5F3ED;outline-offset:3px}
 .convite-aviso{min-height:1.4em;font-size:14px}
 .convite [hidden]{display:none}
+
+/* Faixa "Baixar o app" no topo, só em celular (js/faixa-app.js). */
+.faixa-app{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 6px;background:#FFFFFF;border-bottom:1px solid #DDDCD5;font-family:Inter,system-ui,sans-serif}
+.faixa-app-fechar{flex:none;width:36px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;color:#626B62;cursor:pointer}
+.faixa-app-icone{flex:none;width:44px;height:44px;border-radius:11px}
+.faixa-app-texto{flex:1;min-width:0;display:flex;flex-direction:column}
+.faixa-app-texto strong{font-size:15px;font-weight:600;color:#202420}
+.faixa-app-texto span{font-size:12.5px;color:#626B62}
+.faixa-app-baixar{flex:none;min-height:44px;padding:0 20px;border-radius:22px;background:#34483A;color:#F5F3ED;font-size:14px;font-weight:600;display:flex;align-items:center;text-decoration:none}
