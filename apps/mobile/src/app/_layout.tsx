@@ -2,12 +2,13 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-goog
 import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { trackScreen } from "@/lib/analytics";
 import { startMeta } from "@/lib/meta";
 import { shareAdIdentifiers } from "@/lib/purchases";
 import { persistOptions, queryClient, shouldPersist } from "@/lib/query";
@@ -27,6 +28,11 @@ let openingPlayed = false;
 
 function Routes() {
   const { status, retry, signOut } = useSession();
+  // Nome da tela para a análise de uso: a rota sem os grupos, como "look/[id]".
+  const screen = useSegments().filter((segment) => !segment.startsWith("(")).join("/") || "inicio";
+  useEffect(() => {
+    if (status !== "loading" && status !== "error") trackScreen(screen);
+  }, [screen, status]);
   if (status === "loading") return null;
   if (status === "error") {
     return (

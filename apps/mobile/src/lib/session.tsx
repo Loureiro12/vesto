@@ -4,6 +4,7 @@ import * as Application from "expo-application";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { computeDna, normalizeName, type Affinities, type OnboardingAnswers, type Style } from "@vesto/domain";
+import { identifyAnalytics } from "./analytics";
 import { redeemPendingReferral } from "./referral";
 import { identifyBuyer } from "./purchases";
 import { clearOnboarding, loadOnboarding } from "./onboarding-store";
@@ -159,8 +160,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id ?? null;
   // As compras são sempre de um usuário logado: o SDK é ligado com o id dele.
   const anonymous = session?.user.is_anonymous ?? false;
+  // Enquanto a sessão ainda carrega, não há o que identificar nem apagar na análise de uso.
+  const sessionLoaded = session !== undefined;
   useEffect(() => {
     void identifyBuyer(userId);
+    if (sessionLoaded) identifyAnalytics(userId);
     // Código de indicação guardado no aparelho antes de a conta existir.
     if (userId && !anonymous) void redeemPendingReferral();
     // Informa ao painel de qual aparelho é a conta (iPhone ou Android). Se falhar, tenta no próximo login.
@@ -169,7 +173,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         .rpc("report_platform", { p_platform: Platform.OS === "ios" ? "IOS" : "ANDROID", p_app_version: Application.nativeApplicationVersion })
         .then(() => undefined, () => undefined);
     }
-  }, [userId, anonymous]);
+  }, [userId, anonymous, sessionLoaded]);
   const profile = useQuery({
     queryKey: [...profileKey, userId],
     enabled: userId !== null,

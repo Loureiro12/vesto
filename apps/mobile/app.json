@@ -68,7 +68,8 @@
           "locationFullAccuracyPermission": "O Vestory só precisa da sua localização aproximada.",
           "motionUsagePermission": "O Vestory não usa os seus dados de movimento."
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "scheme": "vestory",
     "extra": {

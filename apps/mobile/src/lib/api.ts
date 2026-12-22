@@ -56,6 +56,7 @@ import {
 import { appleAuthorizationCode } from "./auth";
 import { ensureAiConsent } from "./ai-consent";
 import { SIGNED_TTL_MS, clearImageCache, entryKey, lookupSigned, rememberSigned, signedOnDisk, useSignedEpoch } from "./signed";
+import { track } from "./analytics";
 import { ensureSession, supabase } from "./supabase";
 
 export const IN_FLIGHT = ["UPLOADING", "QUEUED", "PROCESSING"] as const;
@@ -82,16 +83,38 @@ export async function requireAiConsent(): Promise<void> {
   if (!accepted) throw new ApiError("AI_CONSENT_REQUIRED", "Este recurso só funciona com a sua permissão para o envio dos dados.");
 }
 
+// Ações que passam pelo servidor e interessam à análise de uso (src/lib/analytics.ts).
+const TRACKED: Record<string, string> = {
+  "classify-item": "peca_classificada",
+  "generate-looks": "look_gerado",
+  "generate-tryon": "previa_gerada",
+  "tryon-photo": "foto_provador_enviada",
+  "analyze-wish": "desejo_analisado",
+  "find-wish-stores": "lojas_buscadas",
+  "analyze-wardrobe": "guarda_roupa_analisado",
+  "analyze-reference": "referencia_analisada",
+  "delete-account": "conta_excluida",
+};
+
 async function invoke<T>(fn: string, body: unknown): Promise<T> {
   if (!WITHOUT_AI.has(fn)) await requireAiConsent();
+  const event = TRACKED[fn];
+  // O código do erro mostra, por exemplo, quantas pessoas batem no limite do plano.
+  const fail = (error: ApiError): never => {
+    if (event) track("acao_falhou", { acao: event, codigo: error.code });
+    throw error;
+  };
   const { data, error } = await supabase.functions.invoke<T>(fn, { body: body as Record<string, unknown> });
-  if (!error) return data as T;
+  if (!error) {
+    if (event) track(event);
+    return data as T;
+  }
   if (error instanceof FunctionsHttpError) {
     const response = error.context as Response;
     const payload = (await response.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
-    throw new ApiError(payload?.error?.code ?? "HTTP_ERROR", payload?.error?.message ?? "Erro no servidor.", response.status);
+    return fail(new ApiError(payload?.error?.code ?? "HTTP_ERROR", payload?.error?.message ?? "Erro no servidor.", response.status));
   }
-  throw new ApiError("NETWORK", "Sem conexão com o servidor. Verifique a rede e tente de novo.");
+  return fail(new ApiError("NETWORK", "Sem conexão com o servidor. Verifique a rede e tente de novo."));
 }
 
 export const keys = {
@@ -437,7 +460,9 @@ export function useUpdateLook(generationId: string) {
       const { error } = await supabase.from("looks").update(patch).eq("id", id);
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => {
+    onSuccess: (_data, { patch }) => {
+      if (patch.worn_at) track("look_usado");
+      if (patch.favorited) track("look_favoritado");
       client.invalidateQueries({ queryKey: keys.generation(generationId) });
       client.invalidateQueries({ queryKey: keys.looks });
     },
@@ -491,7 +516,10 @@ export function useToggleFavorite() {
       const { error } = await supabase.from("looks").update({ favorited }).eq("id", id);
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.looks }),
+    onSuccess: (_data, { favorited }) => {
+      if (favorited) track("look_favoritado");
+      return client.invalidateQueries({ queryKey: keys.looks });
+    },
   });
 }
 
@@ -815,7 +843,11 @@ export function usePurchase() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (action: () => Promise<boolean | void>): Promise<boolean> => {
-      if ((await action()) === false) return false;
+      if ((await action()) === false) {
+        track("compra_desistida");
+        return false;
+      }
+      track("compra_concluida");
       await invoke("sync-subscription", {});
       return true;
     },
