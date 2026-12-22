@@ -18,7 +18,25 @@ let client: PostHog | null = null;
 function posthog(): PostHog | null {
   if (!KEY || Platform.OS === "web") return null;
   try {
-    client ??= new PostHog(KEY, { host: HOST, captureAppLifecycleEvents: true });
+    client ??= new PostHog(KEY, {
+      host: HOST,
+      captureAppLifecycleEvents: true,
+      // Gravação de sessão: mostra a navegação e os toques, não o conteúdo da
+      // pessoa. Textos, campos e todas as imagens (peças, foto do provador,
+      // prévias) saem cobertos. Precisa do @posthog/react-native-plugin, que só
+      // existe nos builds nativos; no Expo Go a gravação fica desligada sozinha.
+      // Também tem de estar ligada no projeto do PostHog ("Record user sessions").
+      enableSessionReplay: true,
+      sessionReplayConfig: {
+        maskAllTextInputs: true,
+        maskAllImages: true,
+        maskAllSandboxedViews: true,
+        // Os endereços das fotos levam um token de acesso, e o console pode
+        // trazer dados da conta: nenhum dos dois vai junto da gravação.
+        captureNetworkTelemetry: false,
+        captureLog: false,
+      },
+    });
     return client;
   } catch {
     return null;
