@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CODE_LENGTH, authMessage } from "@/lib/auth";
 import { useFinishAuth } from "@/lib/finish-auth";
 import { supabase } from "@/lib/supabase";
 import { TextField } from "@/ui/forms";
 import { Button, InfoBox, Screen } from "@/ui/kit";
-import { color, typography } from "@/ui/theme";
+import { color, radius, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
 // Verificação de e-mail: o cadastro só abre sessão depois do código de 6
@@ -57,14 +57,18 @@ export default function VerifyEmail() {
 
   return (
     <Screen title="Confirme o seu e-mail" leading="back" onLeading={() => router.back()}>
-      <Private>
-        <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
-          Enviamos um código de {CODE_LENGTH} números para{" "}
-          <Text testID="verify-email-address" style={{ color: color.text.primary, fontFamily: typography.titleSection.fontFamily }}>
+      <Text style={[typography.bodyLg, { color: color.text.secondary }]}>Digite o código de {CODE_LENGTH} números que enviamos para concluir o cadastro.</Text>
+      <Private style={styles.address}>
+        <View style={{ flex: 1 }}>
+          <Text style={[typography.bodySm, { color: color.text.secondary }]}>Código enviado para</Text>
+          <Text testID="verify-email-address" numberOfLines={1} style={[typography.bodyLg, { color: color.text.primary, fontFamily: typography.titleSection.fontFamily }]}>
             {email}
           </Text>
-          . Digite-o abaixo para concluir o cadastro.
-        </Text>
+        </View>
+        {/* Volta à tela anterior com o que já foi preenchido: a pessoa corrige o e-mail e recebe outro código. */}
+        <Pressable testID="verify-email-fix" accessibilityRole="button" accessibilityLabel="Corrigir o e-mail" hitSlop={12} onPress={() => router.back()} disabled={busy} style={styles.fix}>
+          <Text style={[typography.bodyMd, { color: color.brand.primary, fontFamily: typography.button.fontFamily, textDecorationLine: "underline" }]}>Corrigir</Text>
+        </Pressable>
       </Private>
       <TextField
         testID="verify-code"
@@ -92,8 +96,13 @@ export default function VerifyEmail() {
         disabled={wait > 0 || busy}
       />
       <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
-        Não chegou? Confira a caixa de spam. Se você já tinha conta com este e-mail, volte e use "Já tenho conta".
+        Não chegou? Confira a caixa de spam e se o e-mail acima está certo. Se você já tinha conta com ele, volte e use "Já tenho conta".
       </Text>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  address: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface },
+  fix: { minHeight: 44, justifyContent: "center" },
+});

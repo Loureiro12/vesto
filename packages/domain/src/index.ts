@@ -11,3 +11,4 @@ export * from "./evolution.ts";
 export * from "./wardrobe-analysis.ts";
 export * from "./plans.ts";
 export * from "./revenuecat.ts";
+export * from "./email.ts";

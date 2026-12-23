@@ -82,6 +82,8 @@ function posthogLinks(userId) {
   );
 }
 
+// Conta criada por e-mail que nunca digitou o código: em geral, e-mail digitado errado.
+const unconfirmedTag = () => h("span", { class: "tag tag-aviso" }, "E-mail não confirmado");
 const planTag = (plan) => h("span", { class: `tag ${plan === "PREMIUM" ? "tag-forte" : ""}` }, plan === "PREMIUM" ? "Premium" : "Grátis");
 
 function table(headers, rows, empty = "Nada por aqui ainda.") {
@@ -307,7 +309,7 @@ async function overview() {
       h(
         "section",
         { class: "numeros" },
-        tile("Clientes", int.format(data.users), `${int.format(data.users_30d)} nos últimos 30 dias · ${int.format(data.users_7d)} em 7`),
+        tile("Clientes", int.format(data.users), `${int.format(data.users_30d)} nos últimos 30 dias · ${int.format(data.users_7d)} em 7${data.users_unconfirmed ? ` · fora ${int.format(data.users_unconfirmed)} sem e-mail confirmado` : ""}`),
         tile("Ativados", int.format(data.activated), `${pct(data.activated, data.users)} da base tem 8 peças ou mais`),
         tile("Ativos em 30 dias", int.format(data.active_30d), `${pct(data.active_30d, data.users)} da base usou a IA`),
         tile("Assinantes pagantes", int.format(data.premium_paying), `${int.format(data.trials)} em teste · ${int.format(data.cancelling)} cancelando`),
@@ -335,28 +337,44 @@ async function clients(params) {
   const search = params.get("q") ?? "";
   const plan = params.get("plano") ?? "";
   const platform = params.get("aparelho") ?? "";
+  const confirmed = params.get("email") ?? "";
   const page = Math.max(0, Number(params.get("p") ?? 0));
-  const rows = await rpc("admin_users", { p_search: search || null, p_plan: plan || null, p_limit: PAGE, p_offset: page * PAGE, p_platform: platform || null });
+  const args = { p_search: search || null, p_plan: plan || null, p_limit: PAGE, p_offset: page * PAGE, p_platform: platform || null };
+  // Se o banco ainda não tiver o filtro de e-mail confirmado, a lista abre sem ele.
+  const rows = await rpc("admin_users", { ...args, p_confirmed: confirmed || null }).catch((e) => {
+    if (e instanceof ApiError && e.code === "SIGNED_OUT") throw e;
+    return rpc("admin_users", args);
+  });
   const total = rows[0]?.total ?? 0;
+  const pending = Number(rows[0]?.unconfirmed_total ?? 0);
   const go = (next) => {
     const query = new URLSearchParams();
     if (next.q) query.set("q", next.q);
     if (next.plano) query.set("plano", next.plano);
     if (next.aparelho) query.set("aparelho", next.aparelho);
+    if (next.email) query.set("email", next.email);
     if (next.p) query.set("p", String(next.p));
     location.hash = `#/clientes${query.size ? `?${query}` : ""}`;
   };
   const input = h("input", { type: "search", placeholder: "Buscar por e-mail ou nome", value: search, "aria-label": "Buscar cliente" });
   const select = h(
     "select",
-    { "aria-label": "Plano", onchange: () => go({ q: input.value.trim(), plano: select.value, aparelho: device.value }) },
+    { "aria-label": "Plano", onchange: () => current() },
     [["", "Todos os planos"], ["PREMIUM", "Premium"], ["FREE", "Grátis"]].map(([value, label]) => h("option", { value, selected: value === plan }, label)),
   );
   const device = h(
     "select",
-    { "aria-label": "Aparelho", onchange: () => go({ q: input.value.trim(), plano: select.value, aparelho: device.value }) },
+    { "aria-label": "Aparelho", onchange: () => current() },
     [["", "Todos os aparelhos"], ["IOS", "iPhone"], ["ANDROID", "Android"], ["UNKNOWN", "Não identificado"]].map(([value, label]) => h("option", { value, selected: value === platform }, label)),
   );
+  const email = h(
+    "select",
+    { "aria-label": "E-mail confirmado", onchange: () => current() },
+    [["", "Todas as contas"], ["YES", "E-mail confirmado"], ["NO", "E-mail não confirmado"]].map(([value, label]) => h("option", { value, selected: value === confirmed }, label)),
+  );
+  function current() {
+    go({ q: input.value.trim(), plano: select.value, aparelho: device.value, email: email.value });
+  }
   shell(
     "#/clientes",
     [
@@ -367,22 +385,23 @@ async function clients(params) {
           class: "filtros",
           onsubmit: (event) => {
             event.preventDefault();
-            go({ q: input.value.trim(), plano: select.value, aparelho: device.value });
+            current();
           },
         },
         input,
         select,
         device,
+        email,
         h("button", { class: "botao", type: "submit" }, "Buscar"),
       ),
-      h("p", { class: "apoio" }, `${int.format(total)} ${total === 1 ? "cliente" : "clientes"}`),
+      h("p", { class: "apoio" }, `${int.format(total)} ${total === 1 ? "cliente" : "clientes"}${pending > 0 ? ` · ${int.format(pending)} ${pending === 1 ? "conta" : "contas"} sem e-mail confirmado no total` : ""}`),
       table(
         [{ label: "Cliente" }, { label: "Plano" }, { label: "Aparelho" }, { label: "Cadastro" }, { label: "Última atividade" }, { label: "Peças", num: true }, { label: "Looks", num: true }, { label: "Usos em 30 dias", num: true }, { label: "Custo em 30 dias", num: true }, { label: "Custo total", num: true }],
         rows.map((row) =>
           h(
             "tr",
             {},
-            h("td", {}, h("a", { href: `#/cliente/${row.user_id}` }, row.email ?? "(sem e-mail)"), row.first_name ? h("small", {}, row.first_name) : null),
+            h("td", {}, h("a", { href: `#/cliente/${row.user_id}` }, row.email ?? "(sem e-mail)"), row.email_confirmed === false ? [" ", unconfirmedTag()] : null, row.first_name ? h("small", {}, row.first_name) : null),
             h("td", {}, planTag(row.plan), row.plan === "PREMIUM" && row.subscription_status ? h("small", {}, STATUS[row.subscription_status] ?? row.subscription_status) : null),
             h("td", {}, PLATFORMS[row.platform] ?? "–"),
             h("td", {}, day(row.created_at)),
@@ -399,9 +418,9 @@ async function clients(params) {
       h(
         "div",
         { class: "paginas" },
-        h("button", { class: "botao-texto", disabled: page === 0, onclick: () => go({ q: search, plano: plan, aparelho: platform, p: page - 1 }) }, "‹ Anterior"),
+        h("button", { class: "botao-texto", disabled: page === 0, onclick: () => go({ q: search, plano: plan, aparelho: platform, email: confirmed, p: page - 1 }) }, "‹ Anterior"),
         h("span", {}, `Página ${page + 1} de ${Math.max(1, Math.ceil(total / PAGE))}`),
-        h("button", { class: "botao-texto", disabled: (page + 1) * PAGE >= total, onclick: () => go({ q: search, plano: plan, aparelho: platform, p: page + 1 }) }, "Próxima ›"),
+        h("button", { class: "botao-texto", disabled: (page + 1) * PAGE >= total, onclick: () => go({ q: search, plano: plan, aparelho: platform, email: confirmed, p: page + 1 }) }, "Próxima ›"),
       ),
     ],
   );
@@ -445,6 +464,8 @@ async function client(id) {
           { class: "fatos" },
           fact("Nome", data.profile?.first_name ?? "–"),
           fact("Cadastro", day(data.created_at)),
+          // Sem o campo (banco antigo), a linha não aparece. Conta com e-mail e sem a data nunca digitou o código.
+          data.email_confirmed_at === undefined || !data.email ? null : fact("E-mail", data.email_confirmed_at ? `Confirmado em ${dayTime(data.email_confirmed_at)}` : unconfirmedTag()),
           fact("Último acesso", dayTime(data.last_sign_in_at)),
           fact("Entrou com", (data.providers ?? []).join(", ") || "–"),
           fact("Aparelho", device ? [PLATFORMS[device.platform] ?? device.platform, device.app_version ? ` · versão ${device.app_version}` : "", h("small", {}, PLATFORM_SOURCES[device.source] ?? "")] : "Não identificado"),

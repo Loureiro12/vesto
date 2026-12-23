@@ -249,7 +249,7 @@ otp_expiry = 3600
 # link. Por isso os dois modelos mostram {{ .Token }}. Na nuvem, cole o mesmo
 # conteúdo em Authentication > Email Templates.
 [auth.email.template.confirmation]
-subject = "Seu código do Vestory"
+subject = "{{ .Token }} é o seu código do Vestory"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]

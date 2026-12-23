@@ -7,7 +7,9 @@
 appId: host.exp.Exponent
 ---
 - clearState
-- evalScript: ${output.email = 'e2e-' + Date.now() + '@vesto.test'}
+# O e-mail é digitado primeiro com o domínio errado, para passar pela sugestão de correção.
+- evalScript: ${output.user = 'e2e-' + Date.now()}
+- evalScript: ${output.email = output.user + '@gmail.com'}
 - openLink: "exp://127.0.0.1:8081?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1"
 - tapOn:
     text: "Open"
@@ -112,7 +114,14 @@ appId: host.exp.Exponent
 - assertVisible: "Digite um e-mail válido."
 - tapOn:
     id: "signup-email"
-- inputText: ${output.email}
+- inputText: ${output.user + '@gmial.com'}
+- assertVisible:
+    id: "signup-email-suggestion"
+- takeScreenshot: 09a-email-sugestao
+- tapOn:
+    id: "signup-email-fix"
+- assertNotVisible:
+    id: "signup-email-suggestion"
 - tapOn:
     id: "signup-continue"
 - extendedWaitUntil:
@@ -133,6 +142,20 @@ appId: host.exp.Exponent
     id: "signup-submit"
 
 # Verificação de e-mail: código errado é recusado; o código do e-mail confirma.
+- extendedWaitUntil:
+    visible: "Confirme o seu e-mail"
+    timeout: 30000
+- assertVisible: ${output.email}
+- takeScreenshot: 09b-codigo
+# "Corrigir" volta à conta com tudo preenchido; criar de novo manda outro código.
+- tapOn:
+    id: "verify-email-fix"
+- extendedWaitUntil:
+    visible:
+      id: "signup-submit"
+    timeout: 10000
+- tapOn:
+    id: "signup-submit"
 - extendedWaitUntil:
     visible: "Confirme o seu e-mail"
     timeout: 30000
@@ -679,7 +702,7 @@ appId: host.exp.Exponent
     file: scripts/mail-code.js
     env:
       EMAIL: ${output.email}
-      SKIP: 1
+      SKIP: 2
 - tapOn:
     id: "reset-code"
 - inputText: ${output.code}

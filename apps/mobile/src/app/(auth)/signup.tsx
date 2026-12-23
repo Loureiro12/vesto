@@ -1,17 +1,18 @@
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
-import { Linking, Pressable, Text } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Linking, Pressable, StyleSheet, Text } from "react-native";
 import { EMAIL_PATTERN as EMAIL, authMessage } from "@/lib/auth";
 import { useFinishAuth } from "@/lib/finish-auth";
-import { NAME_MAX_LENGTH, normalizeName } from "@vesto/domain";
+import { NAME_MAX_LENGTH, normalizeName, suggestEmail } from "@vesto/domain";
 import { completeAnswers, updateOnboarding, useOnboarding } from "@/lib/onboarding-store";
 import { REFERRAL_MAX_LENGTH, getPendingReferral, installReferrerReady, normalizeReferralCode, referralCodeValid, setPendingReferral } from "@/lib/referral";
 import { supabase } from "@/lib/supabase";
 import { StepShell } from "@/features/onboarding";
 import { TextField } from "@/ui/forms";
 import { Button, InfoBox } from "@/ui/kit";
+import { Private } from "@/ui/private";
 import { SocialButtons } from "@/ui/social";
-import { color, typography } from "@/ui/theme";
+import { color, radius, typography } from "@/ui/theme";
 
 // Tela 09 (Criar conta, etapa 8). Abre só com o e-mail e os logins sociais; os
 // campos de nome e senha aparecem depois que o e-mail é informado. Cria a
@@ -57,9 +58,13 @@ export default function Signup() {
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Último e-mail para o qual um código foi enviado nesta tela.
+  const sentTo = useRef<string | null>(null);
 
   const nameError = touched && !normalizeName(name) ? "Digite como podemos te chamar." : null;
   const emailError = (touched || emailTouched) && !EMAIL.test(email.trim()) ? "Digite um e-mail válido." : null;
+  // Domínio que parece erro de digitação ("gmial.com"): sugere, sem bloquear.
+  const suggestion = EMAIL.test(email.trim()) ? suggestEmail(email) : null;
   const passwordError = touched && password.length < 8 ? "A senha precisa ter pelo menos 8 caracteres." : null;
 
   const proceed = () => {
@@ -96,6 +101,12 @@ export default function Signup() {
 
       const result = await supabase.auth.signUp({ email: email.trim(), password });
       if (result.error) {
+        // Voltou da tela do código e enviou o mesmo e-mail de novo, antes do
+        // intervalo entre envios: o código anterior continua valendo.
+        if (result.error.code === "over_email_send_rate_limit" && sentTo.current === email.trim()) {
+          router.push({ pathname: "/verify-email", params: { email: email.trim() } });
+          return;
+        }
         setError(authMessage(result.error, "Não foi possível criar a conta. Tente de novo."));
         return;
       }
@@ -104,6 +115,7 @@ export default function Signup() {
         await finish();
         return;
       }
+      sentTo.current = email.trim();
       router.push({ pathname: "/verify-email", params: { email: email.trim() } });
     } finally {
       setBusy(false);
@@ -142,6 +154,23 @@ export default function Signup() {
         onSubmitEditing={stage === "email" ? proceed : undefined}
         error={emailError}
       />
+      {suggestion && (
+        <Private testID="signup-email-suggestion" style={styles.suggestion}>
+          <Text style={[typography.bodySm, { color: color.feedback.warningText, flex: 1 }]}>
+            Você quis dizer <Text style={{ color: color.text.primary, fontFamily: typography.titleSection.fontFamily }}>{suggestion}</Text>?
+          </Text>
+          <Pressable
+            testID="signup-email-fix"
+            accessibilityRole="button"
+            accessibilityLabel={`Corrigir o e-mail para ${suggestion}`}
+            hitSlop={8}
+            onPress={() => setEmail(suggestion)}
+            style={({ pressed }) => [styles.fix, pressed && { opacity: 0.8 }]}
+          >
+            <Text style={[typography.bodySm, { color: color.dark.text, fontFamily: typography.button.fontFamily }]}>Corrigir</Text>
+          </Pressable>
+        </Private>
+      )}
       {stage === "details" && (
         <>
           <TextField
@@ -211,3 +240,9 @@ export default function Signup() {
     </StepShell>
   );
 }
+
+const styles = StyleSheet.create({
+  // Fica colada ao campo de e-mail, acima do próximo campo.
+  suggestion: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: -8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.input, backgroundColor: color.feedback.warningBg },
+  fix: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: "center", backgroundColor: color.brand.primary },
+});
