@@ -8,6 +8,7 @@ import { useReadyItems } from "@/lib/wardrobe";
 import { useWeather } from "@/lib/weather";
 import { Button } from "./kit";
 import { color, radius, typography } from "./theme";
+import { Private } from "./private";
 
 // Cartão dos primeiros passos. Fica no topo de cada aba: na aba do passo atual
 // mostra a explicação e a tarefa; nas outras, um atalho para voltar ao roteiro.
@@ -170,10 +171,12 @@ function Welcome() {
   const name = greetingName(profile?.first_name);
   return (
     <>
-      <P>
-        {name ? `${name}, o ` : "O "}Vestory monta looks com as roupas que você já tem e mostra, mês a mês, o quanto o seu guarda-roupa
-        se aproxima do estilo que você quer ter. Vamos passar pelas cinco partes do app:
-      </P>
+      <Private>
+        <P>
+          {name ? `${name}, o ` : "O "}Vestory monta looks com as roupas que você já tem e mostra, mês a mês, o quanto o seu guarda-roupa
+          se aproxima do estilo que você quer ter. Vamos passar pelas cinco partes do app:
+        </P>
+      </Private>
       <View style={{ gap: 4 }}>
         <P>
           <B>Roupas</B>: você fotografa suas peças.

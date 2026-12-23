@@ -5,6 +5,7 @@ import { PLAN_LIMITS, greetingName } from "@vesto/domain";
 import { useSession } from "@/lib/session";
 import { DiamondIcon } from "@/ui/premium";
 import { color, radius, size, typography } from "@/ui/theme";
+import { Private } from "@/ui/private";
 
 // Boas-vindas ao Premium, logo depois da assinatura: o que foi liberado e o
 // primeiro passo. A tela de planos fica embaixo, então "Ver meu plano" só volta.
@@ -28,9 +29,11 @@ export default function PremiumWelcome() {
         </View>
         <View style={{ gap: 10 }}>
           <Text style={[typography.overline, { color: color.brand.accent }]}>Vestory Premium</Text>
-          <Text testID="premium-welcome-title" accessibilityRole="header" style={styles.title}>
-            {name ? `Bem-vindo ao Premium, ${name}` : "Bem-vindo ao Premium"}
-          </Text>
+          <Private>
+            <Text testID="premium-welcome-title" accessibilityRole="header" style={styles.title}>
+              {name ? `Bem-vindo ao Premium, ${name}` : "Bem-vindo ao Premium"}
+            </Text>
+          </Private>
           <Text style={[typography.bodyLg, { color: color.dark.textMuted }]}>Tudo já está liberado na sua conta.</Text>
         </View>
         <View style={styles.list}>

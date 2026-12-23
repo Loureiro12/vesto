@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useDeleteTryonData, usePreviewUsage, useSignedUrls, useTryonProfile, useUpdateTryonSettings, type TryonProfile } from "@/lib/api";
 import { Button, Card, InfoBox, Photo, Row, Screen } from "@/ui/kit";
 import { color, typography } from "@/ui/theme";
+import { Private } from "@/ui/private";
 
 // Tela 32 (Medidas e foto do provador).
 
@@ -41,7 +42,7 @@ export default function TryonManage() {
       {path ? (
         <>
           <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-            <Photo loader fit="contain" uri={urls[path]} label="Sua foto do provador" style={styles.thumb} />
+            <Photo isPrivate loader fit="contain" uri={urls[path]} label="Sua foto do provador" style={styles.thumb} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text testID="tryon-photo-status" style={[typography.titleSection, { color: color.text.primary }]}>Foto enviada</Text>
               <Text style={[typography.bodySm, { color: color.text.secondary }]}>Privada. Usada só para gerar as suas prévias.</Text>
@@ -124,20 +125,22 @@ function Measures({ profile }: { profile: TryonProfile | null }) {
         {FIELDS.map((field, index) => (
           <View key={field.key} style={[styles.switchRow, index === FIELDS.length - 1 && { borderBottomWidth: 0 }]}>
             <Text style={[typography.bodyLg, { color: color.text.secondary, flex: 1 }]}>{field.label}</Text>
-            <TextInput
-              testID={`measure-${field.key}`}
-              accessibilityLabel={field.label}
-              value={values[field.key]}
-              onChangeText={(text) => {
-                setMessage(null);
-                setValues((v) => ({ ...v, [field.key]: field.numeric ? text.replace(/[^0-9]/g, "") : text }));
-              }}
-              placeholder={field.placeholder}
-              placeholderTextColor={color.text.secondary}
-              keyboardType={field.numeric ? "number-pad" : "default"}
-              maxLength={field.numeric ? 3 : 6}
-              style={[typography.bodyLg, styles.measureInput]}
-            />
+            <Private>
+              <TextInput
+                testID={`measure-${field.key}`}
+                accessibilityLabel={field.label}
+                value={values[field.key]}
+                onChangeText={(text) => {
+                  setMessage(null);
+                  setValues((v) => ({ ...v, [field.key]: field.numeric ? text.replace(/[^0-9]/g, "") : text }));
+                }}
+                placeholder={field.placeholder}
+                placeholderTextColor={color.text.secondary}
+                keyboardType={field.numeric ? "number-pad" : "default"}
+                maxLength={field.numeric ? 3 : 6}
+                style={[typography.bodyLg, styles.measureInput]}
+              />
+            </Private>
           </View>
         ))}
       </Card>

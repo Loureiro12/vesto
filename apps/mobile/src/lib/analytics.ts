@@ -8,7 +8,7 @@ import { Platform } from "react-native";
 // Só liga em builds com EXPO_PUBLIC_POSTHOG_KEY definida (ver eas.json). Sem
 // ela, como no desenvolvimento local e nos testes, tudo aqui é uma chamada sem
 // efeito. A pessoa é identificada só pelo id da conta, o mesmo que o RevenueCat
-// usa: nome, e-mail, fotos e textos digitados não são enviados.
+// usa: nome, e-mail e textos digitados não vão nos eventos.
 const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 const HOST = process.env.EXPO_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 
@@ -21,15 +21,19 @@ function posthog(): PostHog | null {
     client ??= new PostHog(KEY, {
       host: HOST,
       captureAppLifecycleEvents: true,
-      // Gravação de sessão: mostra a navegação e os toques, não o conteúdo da
-      // pessoa. Textos, campos e todas as imagens (peças, foto do provador,
-      // prévias) saem cobertos. Precisa do @posthog/react-native-plugin, que só
-      // existe nos builds nativos; no Expo Go a gravação fica desligada sozinha.
-      // Também tem de estar ligada no projeto do PostHog ("Record user sessions").
+      // Gravação de sessão: mostra as telas como a pessoa vê, com os textos do
+      // app e as imagens das peças. O que é dela sai coberto, marcado com
+      // <Private> (ui/private.tsx): campos digitados, nome, e-mail, foto do
+      // provador, prévias nela e referências enviadas. Campos de senha o SDK
+      // cobre sozinho. Precisa do @posthog/react-native-plugin, que só existe
+      // nos builds nativos; no Expo Go a gravação fica desligada sozinha.
+      // Também tem de estar ligada no projeto do PostHog ("Record user
+      // sessions"); se lá estiver marcado para cobrir todo texto ou toda
+      // imagem, isso vale por cima do que está aqui.
       enableSessionReplay: true,
       sessionReplayConfig: {
-        maskAllTextInputs: true,
-        maskAllImages: true,
+        maskAllTextInputs: false,
+        maskAllImages: false,
         maskAllSandboxedViews: true,
         // Os endereços das fotos levam um token de acesso, e o console pode
         // trazer dados da conta: nenhum dos dois vai junto da gravação.

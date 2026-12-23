@@ -117,7 +117,7 @@ export default function References() {
             onPress={() => open(reference)}
             style={styles.tile}
           >
-            <Photo uri={reference.image_path ? urls[reference.image_path] : undefined} style={[StyleSheet.absoluteFill, { borderRadius: radius.tile }, reference.status !== "READY" && { opacity: 0.45 }]} />
+            <Photo isPrivate uri={reference.image_path ? urls[reference.image_path] : undefined} style={[StyleSheet.absoluteFill, { borderRadius: radius.tile }, reference.status !== "READY" && { opacity: 0.45 }]} />
             {reference.status === "PROCESSING" && <ActivityIndicator color={color.brand.primary} />}
             {reference.status === "FAILED" && <Tag tone="warning" label="Não analisada" />}
           </Pressable>
@@ -154,7 +154,7 @@ function AddSheet({ photo, onClose, onReplace }: { photo: PickedPhoto | null; on
     <Sheet visible={photo !== null} onClose={onClose}>
       <Text style={[typography.headingSm, { color: color.text.primary }]}>Adicionar referência</Text>
       <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-        <Photo uri={photo?.uri} style={{ width: 72, height: 96, borderRadius: 12 }} />
+        <Photo isPrivate uri={photo?.uri} style={{ width: 72, height: 96, borderRadius: 12 }} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[typography.titleSection, { color: color.text.primary }]}>1 imagem escolhida</Text>
           <Text style={[typography.bodySm, { color: color.text.secondary }]}>Print, foto salva ou foto sua</Text>

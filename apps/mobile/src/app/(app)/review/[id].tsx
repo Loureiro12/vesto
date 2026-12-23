@@ -36,6 +36,7 @@ import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Preload, Row, Screen } from "@/ui/kit";
 import { TourHint } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
+import { Private } from "@/ui/private";
 
 // Tela 16 (Revisão da peça). A confirmação é sempre obrigatória: só aqui a
 // peça passa para READY e começa a entrar nos looks.
@@ -86,19 +87,21 @@ const initialDraft = (item: WardrobeItemRow): Draft =>
 const NameField = memo(function NameField({ initial, onChange }: { initial: string; onChange: (name: string) => void }) {
   const [name, setName] = useState(initial);
   return (
-    <TextInput
-      testID="item-name"
-      accessibilityLabel="Nome da peça"
-      value={name}
-      onChangeText={(text) => {
-        setName(text);
-        onChange(text);
-      }}
-      placeholder="Ex.: Camisa de linho"
-      placeholderTextColor={color.text.secondary}
-      maxLength={60}
-      style={[typography.bodyLg, styles.nameInput]}
-    />
+    <Private style={{ flex: 1 }}>
+      <TextInput
+        testID="item-name"
+        accessibilityLabel="Nome da peça"
+        value={name}
+        onChangeText={(text) => {
+          setName(text);
+          onChange(text);
+        }}
+        placeholder="Ex.: Camisa de linho"
+        placeholderTextColor={color.text.secondary}
+        maxLength={60}
+        style={[typography.bodyLg, styles.nameInput]}
+      />
+    </Private>
   );
 });
 
@@ -398,5 +401,5 @@ const styles = StyleSheet.create({
   photo: { height: 220, borderRadius: radius.cardLg, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface },
   cutoutTag: { position: "absolute", left: 12, bottom: 12 },
   nameRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
-  nameInput: { flex: 1, textAlign: "right", color: color.text.primary, fontFamily: typography.titleSection.fontFamily, paddingVertical: 8 },
+  nameInput: { textAlign: "right", color: color.text.primary, fontFamily: typography.titleSection.fontFamily, paddingVertical: 8 },
 });

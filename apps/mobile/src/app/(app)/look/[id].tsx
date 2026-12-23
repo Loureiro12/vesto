@@ -42,6 +42,7 @@ import { TryonLoading } from "@/ui/tryon-loading";
 import { PLAN_LIMITS } from "@vesto/domain";
 import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
+import { Private } from "@/ui/private";
 
 // Telas 20 (Look), 31 (Look em você) e 23 (Look sem peças). O conteúdo vem do que a função
 // gravou no banco, então a tela também abre um look antigo.
@@ -226,9 +227,11 @@ function Outfits({
         <Text style={[typography.bodySm, { color: color.text.secondary }]}>Salvo em Looks</Text>
       </View>
       {(data.request.occasionText || data.request.style) && (
-        <Text testID="look-request" style={[typography.bodySm, { color: color.text.secondary }]}>
-          Seu pedido: {[data.request.occasionText && `“${data.request.occasionText}”`, data.request.style && STYLE_LABELS[data.request.style]].filter(Boolean).join(" · ")}
-        </Text>
+        <Private>
+          <Text testID="look-request" style={[typography.bodySm, { color: color.text.secondary }]}>
+            Seu pedido: {[data.request.occasionText && `“${data.request.occasionText}”`, data.request.style && STYLE_LABELS[data.request.style]].filter(Boolean).join(" · ")}
+          </Text>
+        </Private>
       )}
       <Text testID="look-explanation" style={[typography.bodyLg, { color: color.text.tertiary }]}>
         {look.explanation}
@@ -312,16 +315,18 @@ function CategorizeSheet({ visible, look, generationId, onClose }: { visible: bo
           );
         })}
         <View style={{ flexDirection: "row", gap: 8, paddingVertical: 10 }}>
-          <TextInput
-            testID="category-name"
-            accessibilityLabel="Nova categoria"
-            value={name}
-            onChangeText={setName}
-            placeholder="Nova categoria"
-            placeholderTextColor={color.text.secondary}
-            maxLength={24}
-            style={[typography.bodyLg, styles.categoryInput]}
-          />
+          <Private style={{ flex: 1 }}>
+            <TextInput
+              testID="category-name"
+              accessibilityLabel="Nova categoria"
+              value={name}
+              onChangeText={setName}
+              placeholder="Nova categoria"
+              placeholderTextColor={color.text.secondary}
+              maxLength={24}
+              style={[typography.bodyLg, styles.categoryInput]}
+            />
+          </Private>
           <Button variant="secondary" testID="category-create" label="Criar" onPress={add} loading={create.isPending} disabled={name.trim().length === 0} style={{ minHeight: 48 }} />
         </View>
       </Card>
@@ -438,7 +443,7 @@ function TryOn({ look, generationId, autogen, pieces }: { look: SavedLook; gener
         <TryonLoading pieces={pieces} />
       ) : ready ? (
         <View>
-          <Photo loader fit="contain" uri={urls[ready.image_path!]} label={`Prévia de ${look.name} em você`} style={styles.tryonImage} />
+          <Photo isPrivate loader fit="contain" uri={urls[ready.image_path!]} label={`Prévia de ${look.name} em você`} style={styles.tryonImage} />
           <View style={styles.aiBadge}>
             <Text testID="tryon-badge" style={[typography.tag, { color: color.dark.text }]}>Prévia gerada por IA</Text>
           </View>
@@ -562,6 +567,6 @@ const styles = StyleSheet.create({
   tryonImage: { height: 396, borderRadius: radius.cardLg },
   aiBadge: { position: "absolute", top: 12, left: 12, backgroundColor: color.dark.background, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
   categoryRow: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.default },
-  categoryInput: { flex: 1, minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface, paddingHorizontal: 14, color: color.text.primary },
+  categoryInput: { minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: color.border.input, backgroundColor: color.background.surface, paddingHorizontal: 14, color: color.text.primary },
   iconButton: { width: 56, height: 56, borderRadius: radius.control, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, alignItems: "center", justifyContent: "center" },
 });

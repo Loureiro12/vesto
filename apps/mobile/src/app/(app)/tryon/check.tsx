@@ -90,7 +90,7 @@ export default function TryonCheck() {
         </>
       }
     >
-      <Photo fit="contain" uri={photo.uri} label="Sua foto de corpo inteiro" style={styles.photo} />
+      <Photo isPrivate fit="contain" uri={photo.uri} label="Sua foto de corpo inteiro" style={styles.photo} />
       <Card>
         {CHECKS.map((item, index) => {
           const ok = check?.[item.key];

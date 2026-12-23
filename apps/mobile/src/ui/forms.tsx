@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, Tex
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useRevealField, type InputInstance } from "./field-scroll";
+import { Private } from "./private";
 import { color, radius, typography } from "./theme";
 
 export function TextField({
@@ -21,7 +22,7 @@ export function TextField({
   return (
     <View style={{ gap: 6 }}>
       <Text style={[typography.bodyMd, { fontFamily: typography.titleSection.fontFamily, color: color.text.primary }]}>{label}</Text>
-      <View>
+      <Private>
         <TextInput
           accessibilityLabel={label}
           ref={ref}
@@ -58,7 +59,7 @@ export function TextField({
             </Svg>
           </Pressable>
         )}
-      </View>
+      </Private>
       {error ? (
         <Text accessibilityRole="alert" style={[typography.bodySm, { color: color.feedback.error }]}>
           {error}

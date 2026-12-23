@@ -12,6 +12,7 @@ import { Button, Photo, Screen } from "@/ui/kit";
 import { LimitNudge, PremiumMark, PremiumStrip, PremiumTag } from "@/ui/premium";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
+import { Private } from "@/ui/private";
 
 // Tela 10 (Início). O posicionamento do Vestory é a evolução do estilo, então
 // ela vem primeiro; o look do dia continua a um toque. O chip de clima só
@@ -117,14 +118,16 @@ export default function Home() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View accessible accessibilityRole="header" testID="home-greeting" style={{ flex: 1 }}>
+        <View accessible accessibilityRole="header" accessibilityLabel={name ? `${greeting()}, ${name}` : undefined} testID="home-greeting" style={{ flex: 1 }}>
           {name ? (
             <>
               <Text style={[typography.bodyLg, { color: color.text.secondary }]}>{greeting()},</Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text testID="home-name" numberOfLines={1} style={[typography.headingLg, { color: color.text.primary, flexShrink: 1 }]}>
-                  {name}
-                </Text>
+                <Private style={{ flexShrink: 1 }}>
+                  <Text testID="home-name" numberOfLines={1} style={[typography.headingLg, { color: color.text.primary }]}>
+                    {name}
+                  </Text>
+                </Private>
                 {premium && <PremiumMark />}
               </View>
             </>

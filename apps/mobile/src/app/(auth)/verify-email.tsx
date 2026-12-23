@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { TextField } from "@/ui/forms";
 import { Button, InfoBox, Screen } from "@/ui/kit";
 import { color, typography } from "@/ui/theme";
+import { Private } from "@/ui/private";
 
 // Verificação de e-mail: o cadastro só abre sessão depois do código de 6
 // dígitos enviado por e-mail. Sem link, para não depender de abrir o app pelo
@@ -56,13 +57,15 @@ export default function VerifyEmail() {
 
   return (
     <Screen title="Confirme o seu e-mail" leading="back" onLeading={() => router.back()}>
-      <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
-        Enviamos um código de {CODE_LENGTH} números para{" "}
-        <Text testID="verify-email-address" style={{ color: color.text.primary, fontFamily: typography.titleSection.fontFamily }}>
-          {email}
+      <Private>
+        <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
+          Enviamos um código de {CODE_LENGTH} números para{" "}
+          <Text testID="verify-email-address" style={{ color: color.text.primary, fontFamily: typography.titleSection.fontFamily }}>
+            {email}
+          </Text>
+          . Digite-o abaixo para concluir o cadastro.
         </Text>
-        . Digite-o abaixo para concluir o cadastro.
-      </Text>
+      </Private>
       <TextField
         testID="verify-code"
         label="Código"

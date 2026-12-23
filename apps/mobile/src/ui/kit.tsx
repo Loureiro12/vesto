@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOnline } from "@/lib/query";
 import { imageFailed, imageSource } from "@/lib/signed";
 import { FieldScrollContext, useFieldScroll } from "./field-scroll";
+import { Private } from "./private";
 import { color, radius, size, space, typography } from "./theme";
 
 type ButtonProps = {
@@ -273,14 +274,17 @@ type PhotoProps = {
    * miniaturas de grade o bloco neutro já basta.
    */
   loader?: boolean;
+  /** Foto da própria pessoa ou enviada por ela sem tratamento: fica coberta na gravação de sessão. */
+  isPrivate?: boolean;
 };
 
-export function Photo({ uri, style, label, fit = "cover", loader }: PhotoProps) {
+export function Photo({ uri, style, label, fit = "cover", loader, isPrivate }: PhotoProps) {
   // Qual endereço já terminou de carregar (ou falhou). Trocar de foto volta a mostrar o indicador.
   const [settled, setSettled] = useState<string | null>(null);
   const loading = loader && (!uri || settled !== uri);
+  const Container = isPrivate ? Private : View;
   return (
-    <View style={[styles.photo, style]}>
+    <Container style={[styles.photo, style]}>
       {uri && (
         <Image
           source={imageSource(uri)}
@@ -300,7 +304,7 @@ export function Photo({ uri, style, label, fit = "cover", loader }: PhotoProps) 
           <ActivityIndicator color={color.brand.primary} />
         </View>
       )}
-    </View>
+    </Container>
   );
 }
 

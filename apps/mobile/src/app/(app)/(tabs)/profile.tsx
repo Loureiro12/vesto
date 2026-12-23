@@ -11,6 +11,7 @@ import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
 import { Avatar, PremiumCard, PremiumTag } from "@/ui/premium";
 import { TourCard } from "@/ui/tour";
 import { color, radius, typography } from "@/ui/theme";
+import { Private } from "@/ui/private";
 
 // Tela 26 (Perfil).
 
@@ -71,14 +72,18 @@ export default function Profile() {
         <Avatar letter={(profile?.first_name ?? email ?? "V").charAt(0).toUpperCase()} premium={premium} />
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text testID="profile-name" numberOfLines={1} style={[typography.headingMd, { color: color.text.primary, flexShrink: 1 }]}>
-              {profile?.first_name ?? "Seu perfil"}
-            </Text>
+            <Private style={{ flexShrink: 1 }}>
+              <Text testID="profile-name" numberOfLines={1} style={[typography.headingMd, { color: color.text.primary }]}>
+                {profile?.first_name ?? "Seu perfil"}
+              </Text>
+            </Private>
             {plan.data && (premium ? <PremiumTag /> : <Tag label="Grátis" />)}
           </View>
-          <Text testID="profile-email" numberOfLines={1} style={[typography.bodySm, { color: color.text.secondary }]}>
-            {email ?? "Conta de teste"}
-          </Text>
+          <Private>
+            <Text testID="profile-email" numberOfLines={1} style={[typography.bodySm, { color: color.text.secondary }]}>
+              {email ?? "Conta de teste"}
+            </Text>
+          </Private>
         </View>
       </View>
 
@@ -131,7 +136,9 @@ export default function Profile() {
       <Card>
         {/* Com o plano carregado, o cartão do topo leva aos planos; sem ele (sem conexão), fica este atalho. */}
         {!plan.data && <Row testID="profile-plan" label="Planos e assinatura" value="" onPress={() => router.push("/plans")} />}
-        <Row testID="profile-edit-name" label="Nome" value={profile?.first_name ?? "Adicionar"} onPress={() => router.push("/profile/name")} />
+        <Private>
+          <Row testID="profile-edit-name" label="Nome" value={profile?.first_name ?? "Adicionar"} onPress={() => router.push("/profile/name")} />
+        </Private>
         <Row testID="profile-goal" label="Objetivo e rotina" value="" onPress={() => router.push("/profile/goal")} />
         <Row testID="profile-preferences" label="Preferências e restrições" value="" onPress={() => router.push("/profile/preferences")} />
         <Row
