@@ -60,6 +60,21 @@ const EVENTS = {
 const PLATFORMS = { IOS: "iPhone", ANDROID: "Android" };
 const PLATFORM_SOURCES = { APP: "informado pelo app", SESSION: "deduzido pelo último login", STORE: "deduzido pela loja da compra" };
 
+// PostHog: o app identifica a pessoa pelo id da conta, o mesmo desta ficha, então
+// a página dela lá se abre direto por esse id. É só um link: o painel não lê nada
+// do PostHog, e quem clica precisa estar logado lá.
+const POSTHOG_PERSON = "https://us.posthog.com/project/835815/person/";
+function posthogLinks(userId) {
+  const person = POSTHOG_PERSON + encodeURIComponent(userId);
+  return h(
+    "span",
+    {},
+    h("a", { href: `${person}#activeTab=sessionRecordings`, target: "_blank", rel: "noopener" }, "Gravações de sessão"),
+    " · ",
+    h("a", { href: `${person}#activeTab=events`, target: "_blank", rel: "noopener" }, "Eventos"),
+  );
+}
+
 const planTag = (plan) => h("span", { class: `tag ${plan === "PREMIUM" ? "tag-forte" : ""}` }, plan === "PREMIUM" ? "Premium" : "Grátis");
 
 function table(headers, rows, empty = "Nada por aqui ainda.") {
@@ -387,6 +402,7 @@ async function client(id) {
             "Indicado por",
             referral ? h("a", { href: `#/influenciador/${referral.influencer_id}` }, `${referral.name} (${referral.code})`) : "–",
           ),
+          fact("Uso do app (PostHog)", posthogLinks(id)),
         ),
       ),
       h("h2", {}, "Assinatura"),
