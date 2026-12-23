@@ -44,6 +44,13 @@ const KINDS = {
   WARDROBE_ANALYSIS: "Análise do guarda-roupa",
   TRYON: "Provador virtual",
 };
+// Tetos de cada plano. Cópia de PLAN_LIMITS em packages/domain/src/plans.ts, que
+// é o que o servidor aplica: mudou lá, mude aqui. null = sem teto.
+const PLAN_NAMES = { FREE: "Grátis", PREMIUM: "Premium" };
+const PLAN_LIMITS = {
+  FREE: { items: 25, CLASSIFICATION: 30, GENERATION: 5, WISH_ANALYSIS: 3, STORE_SEARCH: 2, WARDROBE_ANALYSIS: 1, previewsPerMonth: null, previewsTrial: 2 },
+  PREMIUM: { items: null, CLASSIFICATION: 60, GENERATION: 30, WISH_ANALYSIS: 30, STORE_SEARCH: 15, WARDROBE_ANALYSIS: 5, previewsPerMonth: 10, previewsTrial: 0 },
+};
 const STATUS = { ACTIVE: "Ativa", TRIAL: "Em teste", GRACE: "Cobrança pendente", CANCELLED: "Cancelada", EXPIRED: "Vencida" };
 const EVENTS = {
   INITIAL_PURCHASE: "Primeira compra",
@@ -199,6 +206,49 @@ function loginScreen(message) {
 }
 
 const tile = (label, value, note) => h("div", { class: "cartao numero" }, h("span", {}, label), h("strong", {}, value), note ? h("small", {}, note) : null);
+
+// Quadro "usou X de Y" de um recurso com teto no plano. limit null = sem teto.
+function quotaTile(label, used, limit, note) {
+  if (limit === null) return h("div", { class: "cartao numero" }, h("span", {}, label), h("strong", {}, int.format(used)), h("small", {}, note ?? "Sem teto neste plano"));
+  const left = Math.max(limit - used, 0);
+  return h(
+    "div",
+    { class: `cartao numero cota${left === 0 ? " esgotada" : ""}` },
+    h("span", {}, label),
+    h("strong", {}, `${int.format(used)} de ${int.format(limit)}`),
+    h("progress", { max: String(Math.max(limit, 1)), value: String(Math.min(used, limit)), "aria-label": `${label}: usou ${used} de ${limit}` }),
+    h("small", {}, [left === 0 ? "Limite atingido" : left === 1 ? "Resta 1" : `Restam ${int.format(left)}`, note ? ` · ${note}` : ""]),
+  );
+}
+
+// Limites do plano em vigor contra o uso do cliente na janela que o servidor conta.
+function quotaSection(data, quota) {
+  const limits = PLAN_LIMITS[data.plan];
+  if (!quota || !limits) return [];
+  const used = (kind) => Number(quota.used?.[kind] ?? 0);
+  // Os limites mensais zeram na virada do mês em UTC, que é 21h do último dia no horário de Brasília.
+  const start = new Date(quota.month_start);
+  const reset = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+  const credits = Number(data.credits);
+  const creditNote = credits > 0 ? `mais ${int.format(credits)} ${credits === 1 ? "crédito comprado" : "créditos comprados"}` : null;
+  const tryon =
+    limits.previewsPerMonth !== null
+      ? quotaTile("Provador virtual", used("TRYON"), limits.previewsPerMonth, creditNote)
+      : quotaTile("Provador virtual (degustação)", Math.min(Number(quota.tryon_ever), limits.previewsTrial), limits.previewsTrial, creditNote ?? "uma vez só, não renova");
+  return [
+    h("h2", {}, `Limites do plano ${PLAN_NAMES[data.plan] ?? data.plan}`),
+    h("p", { class: "apoio" }, `Uso deste mês contra o teto do plano em vigor. Os limites mensais voltam a zero em ${dayTime(reset.toISOString())}.`),
+    h(
+      "section",
+      { class: "numeros" },
+      Object.keys(KINDS)
+        .filter((kind) => kind !== "TRYON")
+        .map((kind) => quotaTile(KINDS[kind], used(kind), limits[kind])),
+      tryon,
+      quotaTile("Peças no guarda-roupa", Number(data.counts.items), limits.items, limits.items === null ? null : "total, não é por mês"),
+    ),
+  ];
+}
 
 async function overview() {
   let days = 30;
@@ -358,8 +408,10 @@ async function clients(params) {
 }
 
 async function client(id) {
-  const [data, referral, device] = await Promise.all([
+  const [data, quota, device, referral] = await Promise.all([
     rpc("admin_user", { p_user: id }),
+    // Se a função ainda não existir no banco, a ficha abre sem o quadro de limites.
+    rpc("admin_user_quota", { p_user: id }).catch(() => null),
     rpc("admin_user_platform", { p_user: id }).catch(() => null),
     // Se a função ainda não existir no banco, a ficha abre sem a indicação.
     rpc("admin_user_referral", { p_user: id }).catch(() => null),
@@ -474,6 +526,7 @@ async function client(id) {
           ),
         ),
       ),
+      ...quotaSection(data, quota),
       h("h2", {}, "Engajamento"),
       h(
         "section",
