@@ -30,7 +30,7 @@ describe("limites", () => {
     for (const kind of ["CLASSIFICATION", "GENERATION", "WISH_ANALYSIS", "STORE_SEARCH", "WARDROBE_ANALYSIS"] as const) {
       expect(monthlyLimit("PREMIUM", kind)).toBeGreaterThan(monthlyLimit("FREE", kind));
     }
-    expect(PLAN_LIMITS.FREE.items).toBe(25);
+    expect(PLAN_LIMITS.FREE.items).toBe(40);
     expect(PLAN_LIMITS.PREMIUM.items).toBeNull();
   });
 });

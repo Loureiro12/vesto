@@ -40,7 +40,7 @@ export type PlanLimits = {
 
 export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   FREE: {
-    items: 25,
+    items: 40,
     classificationsPerMonth: 30,
     generationsPerMonth: 5,
     wishAnalysesPerMonth: 3,

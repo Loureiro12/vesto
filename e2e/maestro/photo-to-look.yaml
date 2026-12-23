@@ -259,7 +259,7 @@ appId: host.exp.Exponent
 
 # Tela 12: as seis peças estão no guarda-roupa.
 - extendedWaitUntil:
-    visible: "6 de 25 peças.*"
+    visible: "6 de 40 peças.*"
     timeout: 30000
 - assertVisible:
     id: "item-LINEN_SHIRT"
@@ -314,7 +314,7 @@ appId: host.exp.Exponent
 - takeScreenshot: 43-lista-de-desejos
 - tapOn:
     id: "nav-back"
-- assertVisible: "6 de 25 peças.*"
+- assertVisible: "6 de 40 peças.*"
 
 # Tela 19: em etapas, com ocasião escrita pelo usuário e outro estilo.
 - tapOn:

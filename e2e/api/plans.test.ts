@@ -60,7 +60,7 @@ describe("limites do plano Grátis", () => {
     expect(await subscription()).toBeNull();
   });
 
-  it("recusa a 26ª peça no Grátis", async () => {
+  it("recusa a peça além do teto do Grátis", async () => {
     const rows = Array.from({ length: PLAN_LIMITS.FREE.items! }, () => ({ source: "MANUAL", status: "READY" }));
     expect((await user.supabase.from("wardrobe_items").insert(rows)).error).toBeNull();
     const extra = await user.supabase.from("wardrobe_items").insert({ source: "MANUAL", status: "READY" });
