@@ -7,6 +7,7 @@ import { computeDna, normalizeName, type Affinities, type OnboardingAnswers, typ
 import { identifyAnalytics } from "./analytics";
 import { redeemPendingReferral } from "./referral";
 import { identifyBuyer } from "./purchases";
+import { syncPush } from "./push";
 import { clearOnboarding, loadOnboarding } from "./onboarding-store";
 import { supabase } from "./supabase";
 
@@ -165,6 +166,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void identifyBuyer(userId);
     if (sessionLoaded) identifyAnalytics(userId);
+    // Liga o aparelho à conta que entrou, ou desliga de quem saiu, para as notificações.
+    if (sessionLoaded) void syncPush();
     // Código de indicação guardado no aparelho antes de a conta existir.
     if (userId && !anonymous) void redeemPendingReferral();
     // Informa ao painel de qual aparelho é a conta (iPhone ou Android). Se falhar, tenta no próximo login.

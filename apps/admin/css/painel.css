@@ -88,3 +88,9 @@ a.botao{text-decoration:none;display:inline-flex;align-items:center}
 .cota.esgotada progress::-webkit-progress-value{background:#B3472F}
 .cota.esgotada progress::-moz-progress-bar{background:#B3472F}
 .cota.esgotada small{color:#B3472F;font-weight:500}
+textarea{font:inherit;padding:10px 12px;border:1px solid #A7AD9B;border-radius:10px;background:#fff;color:var(--texto);resize:vertical}
+textarea:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+.campo small{color:var(--apoio)}
+.sucesso{color:var(--marca);margin:0;font-weight:500}
+.previa-push{display:flex;flex-direction:column;gap:2px;background:#EEF0E8;border-radius:16px;padding:12px 14px;max-width:360px;overflow-wrap:anywhere}
+.previa-push small{color:var(--apoio)}

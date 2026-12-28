@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "133384189640",
+    "project_id": "vestory-4a8e3",
+    "storage_bucket": "vestory-4a8e3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:133384189640:android:cdfe1b630166ca09d097fd",
+        "android_client_info": {
+          "package_name": "br.com.appvesto"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4n1ZnH2w3wLU0vX-Pui6tshtJAYRqdmo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

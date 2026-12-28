@@ -11,6 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { trackScreen } from "@/lib/analytics";
 import { startMeta } from "@/lib/meta";
 import { shareAdIdentifiers } from "@/lib/purchases";
+import { startPush } from "@/lib/push";
 import { persistOptions, queryClient, shouldPersist } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
 import { AiConsentSheet } from "@/ui/ai-consent";
@@ -74,8 +75,9 @@ function App({ fontsLoaded }: { fontsLoaded: boolean }) {
           onDone={() => {
             openingPlayed = true;
             setOpening(false);
-            // Depois da abertura, para o pedido de rastreamento do iOS não cobrir a animação.
-            void startMeta().then(shareAdIdentifiers);
+            // Depois da abertura, para os pedidos do sistema não cobrirem a animação:
+            // primeiro o de notificações, depois o de rastreamento do iOS.
+            void startPush().finally(() => startMeta().then(shareAdIdentifiers));
           }}
         />
       )}

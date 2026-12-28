@@ -69,7 +69,15 @@
           "motionUsagePermission": "O Vestory não usa os seus dados de movimento."
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#34483A",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "scheme": "vestory",
     "extra": {

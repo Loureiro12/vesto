@@ -1,7 +1,7 @@
-// Painel do Vestory: visão geral, faturamento, clientes e influenciadores (lista e ficha de cada um).
+// Painel do Vestory: visão geral, faturamento, clientes, influenciadores (lista e ficha de cada um) e notificações.
 // Página única com rotas por #. Todo texto vindo do banco entra por
 // textContent (função h), nunca por innerHTML.
-import { ApiError, currentEmail, rpc, signIn, signOut, signedIn } from "./api.js";
+import { ApiError, callFunction, currentEmail, rpc, signIn, signOut, signedIn } from "./api.js";
 
 const app = document.getElementById("app");
 const tip = document.getElementById("dica");
@@ -163,7 +163,7 @@ function shell(active, content) {
       "header",
       { class: "topo" },
       h("strong", { class: "marca" }, "Vestory · Painel"),
-      h("nav", {}, link("#/", "Visão geral"), link("#/faturamento", "Faturamento"), link("#/clientes", "Clientes"), link("#/influenciadores", "Influenciadores")),
+      h("nav", {}, link("#/", "Visão geral"), link("#/faturamento", "Faturamento"), link("#/clientes", "Clientes"), link("#/influenciadores", "Influenciadores"), link("#/notificacoes", "Notificações")),
       h(
         "div",
         { class: "conta" },
@@ -476,6 +476,7 @@ async function client(id) {
             referral ? h("a", { href: `#/influenciador/${referral.influencer_id}` }, `${referral.name} (${referral.code})`) : "–",
           ),
           fact("Uso do app (PostHog)", posthogLinks(id)),
+          fact("Notificações", h("a", { href: `#/notificacoes?cliente=${encodeURIComponent(id)}` }, "Enviar notificação para este cliente")),
         ),
       ),
       h("h2", {}, "Assinatura"),
@@ -1020,6 +1021,133 @@ async function revenue(params) {
   ]);
 }
 
+// ---------- notificações
+
+const AUDIENCES = {
+  NO_ACCOUNT: "Baixou o app e ainda não criou conta",
+  ALL: "Todos os aparelhos",
+  ACCOUNT: "Quem está com a conta aberta no app",
+  FREE: "Plano Grátis",
+  PREMIUM: "Plano Premium",
+  USER: "Um cliente",
+};
+const PUSH_TITLE_MAX = 65;
+const PUSH_BODY_MAX = 240;
+
+async function notifications(params) {
+  const clientId = params.get("cliente");
+  // Confere os recibos dos envios anteriores sem segurar a tela: aparelhos que saíram deixam de contar.
+  void callFunction("send-push", { action: "receipts" }).catch(() => undefined);
+  const [audience, campaigns, target] = await Promise.all([
+    rpc("admin_push_audience", { p_user: clientId }),
+    rpc("admin_push_campaigns", { p_limit: 30 }),
+    clientId ? rpc("admin_user", { p_user: clientId }).catch(() => null) : null,
+  ]);
+  const targetLabel = target?.email ?? target?.profile?.name ?? "cliente escolhido";
+
+  const title = h("input", { type: "text", required: true, maxlength: String(PUSH_TITLE_MAX), placeholder: "Ex.: Seu guarda-roupa está esperando" });
+  const body = h("textarea", { required: true, maxlength: String(PUSH_BODY_MAX), rows: "3", placeholder: "Ex.: Crie a sua conta e monte o primeiro look em poucos minutos." });
+  const options = Object.entries(AUDIENCES).filter(([key]) => key !== "USER" || clientId);
+  const who = h("select", { "aria-label": "Público" }, ...options.map(([key, label]) => h("option", { value: key }, key === "USER" ? `Só ${targetLabel}` : label)));
+  who.value = clientId ? "USER" : "NO_ACCOUNT";
+  const system = h("select", { "aria-label": "Sistema" }, h("option", { value: "" }, "iPhone e Android"), h("option", { value: "IOS" }, "Só iPhone"), h("option", { value: "ANDROID" }, "Só Android"));
+  const reach = h("p", { class: "apoio", role: "status" }, "");
+  const titleCount = h("small", {}, "");
+  const bodyCount = h("small", {}, "");
+  const previewTitle = h("strong", {}, "");
+  const previewBody = h("span", {}, "");
+  const error = h("p", { class: "erro", role: "alert" }, "");
+  const done = h("p", { class: "sucesso", role: "status" }, "");
+  const button = h("button", { class: "botao", type: "submit" }, "Enviar notificação");
+
+  const devices = () => {
+    const counts = audience?.[who.value] ?? {};
+    return system.value ? Number(counts[system.value] ?? 0) : Number(counts.IOS ?? 0) + Number(counts.ANDROID ?? 0);
+  };
+  const sync = () => {
+    const counts = audience?.[who.value] ?? {};
+    const total = devices();
+    reach.textContent =
+      total === 0
+        ? "Nenhum aparelho neste público por enquanto."
+        : `${int.format(total)} ${total === 1 ? "aparelho recebe" : "aparelhos recebem"}${system.value ? "" : ` (${int.format(counts.IOS ?? 0)} iPhone, ${int.format(counts.ANDROID ?? 0)} Android)`}.`;
+    titleCount.textContent = `${title.value.length} de ${PUSH_TITLE_MAX}`;
+    bodyCount.textContent = `${body.value.length} de ${PUSH_BODY_MAX}`;
+    previewTitle.textContent = title.value.trim() || "Título da notificação";
+    previewBody.textContent = body.value.trim() || "A mensagem aparece aqui.";
+    button.disabled = total === 0;
+  };
+  for (const control of [title, body, who, system]) control.addEventListener("input", sync);
+  sync();
+
+  const field = (label, ...controls) => h("label", { class: "campo" }, h("span", {}, label), ...controls);
+  const form = h(
+    "form",
+    {
+      class: "cartao formulario",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        const total = devices();
+        const label = who.value === "USER" ? targetLabel : AUDIENCES[who.value];
+        if (!confirm(`Enviar para ${int.format(total)} ${total === 1 ? "aparelho" : "aparelhos"} (${label})? Não dá para desfazer.`)) return;
+        button.disabled = true;
+        error.textContent = "";
+        done.textContent = "";
+        try {
+          const result = await callFunction("send-push", {
+            title: title.value,
+            body: body.value,
+            audience: who.value,
+            platform: system.value || null,
+            userId: who.value === "USER" ? clientId : null,
+          });
+          await notifications(params);
+          const message = document.querySelector(".sucesso");
+          if (message) message.textContent = `Enviada: ${int.format(result.sent)} de ${int.format(result.devices)} aceitas${result.failed ? `, ${int.format(result.failed)} com falha` : ""}.`;
+        } catch (e) {
+          if (e instanceof ApiError && e.code === "SIGNED_OUT") return route();
+          error.textContent = e.message;
+          button.disabled = false;
+        }
+      },
+    },
+    field("Público", who),
+    field("Sistema", system),
+    reach,
+    field("Título", title, titleCount),
+    field("Mensagem", body, bodyCount),
+    h("div", { class: "previa-push", "aria-label": "Prévia da notificação" }, h("small", {}, "Vestory · agora"), previewTitle, previewBody),
+    h("div", {}, button),
+    error,
+    done,
+  );
+
+  const audienceName = (row) => (row.audience === "USER" ? (row.target_email ?? "Um cliente") : (AUDIENCES[row.audience] ?? row.audience));
+  shell("#/notificacoes", [
+    h("h1", {}, "Notificações"),
+    h("p", { class: "apoio" }, "A mensagem chega a quem permitiu notificações no app. Quem baixou e ainda não criou conta também recebe, desde que tenha permitido na abertura."),
+    clientId ? h("p", {}, h("a", { href: `#/cliente/${clientId}` }, `‹ ${targetLabel}`)) : null,
+    form,
+    h("h2", {}, "Últimos envios"),
+    table(
+      [{ label: "Quando" }, { label: "Mensagem" }, { label: "Público" }, { label: "Aparelhos", num: true }, { label: "Aceitas", num: true }, { label: "Falhas", num: true }],
+      campaigns.map((row) =>
+        h(
+          "tr",
+          {},
+          h("td", {}, dayTime(row.created_at)),
+          h("td", {}, h("strong", {}, row.title), h("br"), row.body),
+          h("td", {}, audienceName(row), row.platform ? ` · ${PLATFORMS[row.platform] ?? row.platform}` : ""),
+          h("td", { class: "num" }, int.format(row.devices)),
+          h("td", { class: "num" }, int.format(row.sent)),
+          h("td", { class: "num" }, int.format(row.failed)),
+        ),
+      ),
+      "Nenhuma notificação enviada ainda.",
+    ),
+  ]);
+}
+
 // ---------- rotas
 
 async function route() {
@@ -1033,6 +1161,7 @@ async function route() {
     else if (path.startsWith("/influenciador/")) await influencer(path.slice("/influenciador/".length), new URLSearchParams(query));
     else if (path === "/faturamento") await revenue(new URLSearchParams(query));
     else if (path === "/clientes") await clients(new URLSearchParams(query));
+    else if (path === "/notificacoes") await notifications(new URLSearchParams(query));
     else await overview();
   } catch (error) {
     if (error instanceof ApiError && error.code === "SIGNED_OUT") return loginScreen("Sua sessão terminou. Entre de novo.");
@@ -1040,7 +1169,7 @@ async function route() {
       await signOut();
       return loginScreen("Esta conta não tem acesso ao painel.");
     }
-    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : location.hash.startsWith("#/influenciador") ? "#/influenciadores" : location.hash.startsWith("#/faturamento") ? "#/faturamento" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
+    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : location.hash.startsWith("#/influenciador") ? "#/influenciadores" : location.hash.startsWith("#/faturamento") ? "#/faturamento" : location.hash.startsWith("#/notificacoes") ? "#/notificacoes" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
   }
 }
 

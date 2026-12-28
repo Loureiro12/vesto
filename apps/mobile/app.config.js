@@ -5,6 +5,8 @@
 // login com Apple está ligado em EXPO_PUBLIC_AUTH_PROVIDERS. Ao ligar pela
 // primeira vez, rode o build no modo interativo (sem --non-interactive) para o
 // EAS atualizar o App ID e o perfil na Apple.
+const fs = require("fs");
+const path = require("path");
 const { AndroidConfig, withAndroidManifest, withEntitlementsPlist } = require("expo/config-plugins");
 
 // O Expo aplica o plugin do expo-apple-authentication sozinho, só por o pacote
@@ -67,8 +69,16 @@ const withMeta = (config) => {
   };
 };
 
+// Notificações no Android dependem do arquivo do Firebase (google-services.json,
+// baixado do console do Firebase e guardado nesta pasta). Sem ele o build sai
+// normalmente, só que o Android não recebe notificações.
+const withFirebase = (config) =>
+  fs.existsSync(path.join(__dirname, "google-services.json"))
+    ? { ...config, android: { ...config.android, googleServicesFile: "./google-services.json" } }
+    : config;
+
 module.exports = ({ config: base }) => {
-  const config = withMeta(base);
+  const config = withFirebase(withMeta(base));
   const providers = (process.env.EXPO_PUBLIC_AUTH_PROVIDERS ?? "")
     .split(",")
     .map((provider) => provider.trim().toLowerCase());

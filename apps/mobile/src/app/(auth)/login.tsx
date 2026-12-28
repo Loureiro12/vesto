@@ -79,7 +79,7 @@ export default function Login() {
           variant="text"
           testID="login-forgot"
           label="Esqueci minha senha"
-          onPress={() => router.push({ pathname: "/forgot-password", params: { email: email.trim() } })}
+          onPress={() => router.push(email.trim() ? { pathname: "/forgot-password", params: { email: email.trim() } } : "/forgot-password")}
         />
       </View>
       {error && <InfoBox tone="error">{error}</InfoBox>}

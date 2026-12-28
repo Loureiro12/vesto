@@ -81,3 +81,22 @@ export async function rpc(name, params = {}) {
   }
   return data;
 }
+
+/** Chama uma função de borda com a sessão do painel. */
+export async function callFunction(name, body = {}) {
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => null);
+  if (response.status === 401) {
+    save(null);
+    throw new ApiError("Sessão encerrada.", "SIGNED_OUT");
+  }
+  if (!response.ok) {
+    const code = data?.error?.code ?? (response.status === 404 ? "NOT_DEPLOYED" : undefined);
+    throw new ApiError(data?.error?.message ?? (code === "NOT_DEPLOYED" ? "A função de envio ainda não foi publicada no servidor." : "Erro ao chamar o servidor."), code);
+  }
+  return data;
+}
