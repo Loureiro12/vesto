@@ -78,6 +78,8 @@ export async function shareAdIdentifiers(): Promise<void> {
 export type Store = {
   monthly: PurchasesPackage | null;
   annual: PurchasesPackage | null;
+  /** Teste grátis de cada plano ("7 dias grátis"), só quando esta pessoa ainda pode usá-lo. */
+  trial: { annual: string | null; monthly: string | null };
   /** Pacotes de créditos do provador, do menor para o maior. */
   credits: { product: PurchasesStoreProduct; credits: number }[];
 };
@@ -103,9 +105,14 @@ export async function loadStore(): Promise<Store> {
     // Sem a categoria, o Android só devolve assinaturas.
     sdk.getProducts(Object.keys(BILLING.creditPacks), sdk.PRODUCT_CATEGORY.NON_SUBSCRIPTION).catch(() => [] as PurchasesStoreProduct[]),
   ]);
+  const annual = offerings.current?.annual ?? null;
+  const monthly = offerings.current?.monthly ?? null;
+  const used = await usedTrials(sdk, [annual, monthly]);
+  const trial = (option: PurchasesPackage | null) => (option && !used.has(option.product.identifier) ? freeTrial(option) : null);
   return {
-    monthly: offerings.current?.monthly ?? null,
-    annual: offerings.current?.annual ?? null,
+    monthly,
+    annual,
+    trial: { annual: trial(annual), monthly: trial(monthly) },
     credits: products
       .flatMap((product) => {
         const credits = BILLING.creditPacks[product.identifier.split(":")[0]!];
@@ -113,6 +120,23 @@ export async function loadStore(): Promise<Store> {
       })
       .sort((a, b) => a.credits - b.credits),
   };
+}
+
+/**
+ * Produtos cujo teste grátis esta pessoa já usou. Só o iOS responde: no Android
+ * a loja já entrega o produto sem o teste para quem não pode usá-lo. Quando a
+ * loja não sabe dizer, o teste segue sendo mostrado, como ela vai oferecer.
+ */
+async function usedTrials(sdk: Sdk, options: (PurchasesPackage | null)[]): Promise<Set<string>> {
+  const ids = options.flatMap((option) => (option ? [option.product.identifier] : []));
+  if (Platform.OS !== "ios" || ids.length === 0) return new Set();
+  try {
+    const eligibility = await sdk.checkTrialOrIntroductoryPriceEligibility(ids);
+    const no = sdk.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE;
+    return new Set(ids.filter((id) => eligibility[id]?.status === no));
+  } catch {
+    return new Set();
+  }
 }
 
 /** true quando a compra foi feita; false quando a pessoa desistiu na tela da loja. */
@@ -168,7 +192,7 @@ export function annualSaving(annual: PurchasesPackage | null, monthly: Purchases
 }
 
 /** Teste grátis da loja para o pacote, em dias ("7 dias grátis"), se houver. */
-export function freeTrial(option: PurchasesPackage): string | null {
+function freeTrial(option: PurchasesPackage): string | null {
   const intro = option.product.introPrice;
   if (!intro || intro.price !== 0) return null;
   const perUnit: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };

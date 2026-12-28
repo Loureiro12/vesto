@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { PLAN_LIMITS, type SubscriptionRow } from "@vesto/domain";
 import { useGenerationUsage, usePlanUsage } from "@/lib/api";
-import { annualSaving, freeTrial, loadStore, purchasesAvailable } from "@/lib/purchases";
+import { annualSaving, loadStore, purchasesAvailable } from "@/lib/purchases";
 import { useSession } from "@/lib/session";
 import { ProgressBar, Sheet } from "./forms";
 import { Button } from "./kit";
@@ -31,14 +31,13 @@ export function DiamondIcon({ size = 20, stroke = color.brand.accent }: { size?:
 }
 
 /** Preço e teste grátis da loja para os convites. Sem loja, tudo vem nulo e os textos ficam sem preço. */
-function useOffer() {
+export function useOffer() {
   const store = useQuery({ queryKey: ["store"], queryFn: loadStore, enabled: purchasesAvailable(), staleTime: 5 * 60 * 1000 });
   const annual = store.data?.annual ?? null;
   const monthly = store.data?.monthly ?? null;
-  const main = annual ?? monthly;
   return {
     /** "7 dias grátis", quando a loja oferece o teste a esta pessoa. */
-    trial: main ? freeTrial(main) : null,
+    trial: store.data ? (annual ? store.data.trial.annual : store.data.trial.monthly) : null,
     annualPrice: annual?.product.priceString ?? null,
     perMonth: annual?.product.pricePerMonthString ?? monthly?.product.priceString ?? null,
     saving: annualSaving(annual, monthly),
