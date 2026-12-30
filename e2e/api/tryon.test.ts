@@ -12,7 +12,7 @@ import {
   type TryonPhotoResponse,
   PLAN_LIMITS,
 } from "@vesto/domain";
-import { TestUser } from "./client.ts";
+import { TestUser, adminClient } from "./client.ts";
 
 // Provador virtual de ponta a ponta: foto de corpo inteiro -> verificação ->
 // consentimento -> prévia do look gravada no Storage.
@@ -116,6 +116,22 @@ describe("prévia do look em você", () => {
     expect(body.usage.used).toBe(2);
     const { data } = await user.supabase.from("tryon_previews").select("id").eq("look_id", lookId);
     expect(data).toHaveLength(2);
+  });
+
+  it("com a degustação gasta, usa um crédito e não mexe na cota do plano", async () => {
+    const blocked = await user.call<ApiError>("generate-tryon", { lookId });
+    expect(blocked.status).toBe(429);
+
+    const admin = adminClient();
+    await admin.from("tryon_credit_ledger").insert({ user_id: user.userId, delta: 10, reason: "COURTESY" });
+    const { status, body } = await user.call<GenerateTryonResponse>("generate-tryon", { lookId });
+    expect(status, JSON.stringify(body)).toBe(200);
+    expect(body.usage).toEqual({ used: 2, limit: PLAN_LIMITS.FREE.previewsTrial });
+
+    const { data: ledger } = await user.supabase.from("tryon_credit_ledger").select("delta");
+    expect((ledger ?? []).reduce((sum, row) => sum + row.delta, 0)).toBe(9);
+    const { data: events } = await user.supabase.from("usage_events").select("counted").eq("kind", "TRYON").order("created_at");
+    expect((events ?? []).map((event) => event.counted)).toEqual([true, true, false]);
   });
 
   it("valida o corpo e recusa look inexistente", async () => {

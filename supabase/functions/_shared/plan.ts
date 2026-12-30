@@ -95,6 +95,7 @@ export async function checkTryon(admin: SupabaseClient, userId: string): Promise
   return { plan, allowance: tryonAllowance(plan, { usedThisMonth, usedEver, credits }) };
 }
 
+/** `counted: false` registra o custo sem gastar a cota do plano (prévia paga com crédito). */
 export type UsageRecord = CostInput & { kind: UsageKind; provider: string; counted?: boolean };
 
 /**
