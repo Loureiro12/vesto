@@ -8,6 +8,7 @@ import {
   type Slot,
 } from "@vesto/domain";
 import { HttpError, aiErrorResponse, authenticate, errorResponse, json, readJson, serve } from "../_shared/http.ts";
+import { imageFailure, recordTryonFailure } from "../_shared/image-failures.ts";
 import { adminClient, checkTryon, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/generate-tryon { lookId }
@@ -142,6 +143,8 @@ serve(async (req) => {
     await finish({ status: "FAILED", failure_reason: reason, ai_provider: providerName });
     if (error instanceof AiError) {
       console.error(`generate-tryon ${preview.id}: ${error.code} ${error.message}`);
+      // Recusa depende da foto; o resto é problema do serviço e vai para o aviso do painel.
+      if (!refused) await recordTryonFailure(admin, userId, imageFailure(error));
       // Recusa do gerador é um resultado do pedido, não um erro do servidor.
       return refused ? respond("FAILED", providerName, null, reason, used) : aiErrorResponse(error);
     }

@@ -2,11 +2,13 @@ import { decodeBase64, encodeBase64 } from "@std/encoding/base64";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createBackgroundRemover, createImageProvider, type ImageMediaType } from "@vesto/ai";
 import { WARDROBE_BUCKET, cutoutPath, preparedPath, thumbnailPath } from "@vesto/domain";
+import { resolveItemFailure } from "./image-failures.ts";
 
 // Preparação da imagem de peças cadastradas antes de a preparação existir.
 // É o mesmo tratamento que classify-item aplica às fotos novas (imagem de
 // catálogo e, com o serviço de recorte, fundo removido), sem classificar de
-// novo. Usado pela função prepare-old-images e pelo script de linha de comando.
+// novo. Usado por prepare-old-images, por retry-item-images (botão do painel) e
+// pelo script de linha de comando.
 //
 // A foto original nunca é apagada nem alterada: só entram arquivos novos ao
 // lado dela, e a peça passa a apontar para eles.
@@ -86,5 +88,6 @@ export async function prepareOne(admin: SupabaseClient, env: Record<string, stri
     await storage.remove(files.map((f) => f.path));
     return "ignorada: a peça mudou durante a execução";
   }
+  await resolveItemFailure(admin, row.id);
   return how;
 }

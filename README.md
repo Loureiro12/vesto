@@ -104,6 +104,8 @@ Ao cadastrar uma peça, a função `classify-item` prepara a imagem que o app mo
 
 Com as duas, o recorte é feito sobre a imagem de catálogo. Só com a primeira, o app mostra a imagem de fundo branco. Sem nenhuma, ou se alguma falhar, a peça fica com a foto original; o cadastro nunca é interrompido por isso. A foto original é sempre mantida e é ela que vai para a classificação e para o provador.
 
+Cada falha fica em `image_failures` com o motivo, e a Visão geral do painel mostra um aviso quando o gerador para (limite de gastos no Google, chave recusada, serviço fora do ar) ou quando há peças sem imagem. O botão "Refazer imagens" chama `retry-item-images`, em lotes de 3; cada imagem refeita é cobrada pelo Google e não entra no custo de IA do painel. Teste com um Gemini de mentira: veja o cabeçalho de `e2e/api/image-health.test.ts`.
+
 Cada peça cadastrada custa uma geração de imagem. A chamada ao Gemini ainda não foi exercitada contra a API real; nos testes locais ela foi verificada com um servidor que imita a API.
 
 ```bash

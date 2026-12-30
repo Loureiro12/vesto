@@ -95,3 +95,13 @@ textarea:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
 .sucesso{color:var(--marca);margin:0;font-weight:500}
 .previa-push{display:flex;flex-direction:column;gap:2px;background:#EEF0E8;border-radius:16px;padding:12px 14px;max-width:360px;overflow-wrap:anywhere}
 .previa-push small{color:var(--apoio)}
+.aviso-imagens:empty{display:none}
+.aviso{display:flex;flex-direction:column;gap:8px;border-left:4px solid #B98A2F}
+.aviso.grave{border-left-color:var(--erro)}
+.aviso.resolvido{border-left-color:var(--marca)}
+.aviso>strong{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600}
+.aviso.grave>strong{color:var(--erro)}
+.aviso p{margin:0;max-width:760px}
+.aviso p:empty{display:none}
+.aviso-acao{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px}
+.tecnico{overflow-wrap:anywhere;font-size:13px}

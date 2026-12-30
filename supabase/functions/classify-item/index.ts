@@ -12,6 +12,7 @@ import {
   type WardrobeItemRow,
 } from "@vesto/domain";
 import { HttpError, aiErrorResponse, authenticate, json, readJson, serve } from "../_shared/http.ts";
+import { imageFailure, recordItemFailure, resolveItemFailure, type ImageFailure } from "../_shared/image-failures.ts";
 import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/classify-item { itemId }
@@ -39,12 +40,13 @@ type PreparedImage = {
  *    centralizada, luz corrigida, fundo branco;
  * 2. o serviço de imagens (rembg) recorta o fundo e gera a miniatura.
  * Nenhuma falha aqui derruba o cadastro: sem imagem preparada, a peça fica
- * com a original.
+ * com a original, e `failure` diz o motivo para o aviso do painel.
  */
-async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, mediaType: ImageMediaType): Promise<PreparedImage | null> {
+async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, mediaType: ImageMediaType): Promise<{ image: PreparedImage | null; failure: ImageFailure | null }> {
   const env = Deno.env.toObject();
   let source: { bytes: ArrayBuffer | Uint8Array; mediaType: ImageMediaType } = { bytes, mediaType };
   let prepared: PreparedFile | null = null;
+  let failure: ImageFailure | null = null;
 
   if (env.ITEM_IMAGE_PREP !== "off") {
     try {
@@ -57,6 +59,7 @@ async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, 
         source = { bytes: data, mediaType: output.mediaType };
       }
     } catch (error) {
+      failure = imageFailure(error);
       console.error(`classify-item ${itemId}: preparação da imagem indisponível: ${error instanceof Error ? error.message : error}`);
     }
   }
@@ -67,7 +70,7 @@ async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, 
     const cutout = remover ? await remover.remove(data, source.mediaType) : null;
     if (cutout) {
       const paths = { cutout_path: cutoutPath(userId, itemId), thumbnail_path: thumbnailPath(userId, itemId) };
-      return {
+      const image = {
         generated: prepared !== null,
         patch: paths,
         files: [
@@ -75,13 +78,15 @@ async function prepareImage(userId: string, itemId: string, bytes: ArrayBuffer, 
           { path: paths.thumbnail_path, bytes: decodeBase64(cutout.thumbnailBase64), contentType: cutout.mediaType },
         ],
       };
+      return { image, failure };
     }
   } catch (error) {
     console.error(`classify-item ${itemId}: recorte indisponível: ${error instanceof Error ? error.message : error}`);
   }
 
   // Sem recorte, a imagem preparada (fundo branco) serve de detalhe e de miniatura.
-  return prepared ? { generated: true, files: [prepared], patch: { cutout_path: prepared.path, thumbnail_path: prepared.path } } : null;
+  const image = prepared ? { generated: true, files: [prepared], patch: { cutout_path: prepared.path, thumbnail_path: prepared.path } } : null;
+  return { image, failure };
 }
 
 serve(async (req) => {
@@ -135,7 +140,9 @@ serve(async (req) => {
       mediaType,
       filename: row.original_filename ?? undefined,
     });
-    const image = outcome.result.usable ? await imageTask : null;
+    const { image: generated, failure } = await imageTask;
+    const image = outcome.result.usable ? generated : null;
+    let imageProblem = failure;
     let cutoutPatch: Record<string, string | null> = { cutout_path: null, thumbnail_path: null };
     if (image) {
       const storage = supabase.storage.from(WARDROBE_BUCKET);
@@ -143,8 +150,10 @@ serve(async (req) => {
         image.files.map((file) => storage.upload(file.path, file.bytes, { contentType: file.contentType, upsert: true })),
       );
       const failed = uploads.find((u) => u.error);
-      if (failed) console.error(`classify-item ${itemId}: upload da imagem preparada falhou: ${failed.error!.message}`);
-      else cutoutPatch = image.patch;
+      if (failed) {
+        console.error(`classify-item ${itemId}: upload da imagem preparada falhou: ${failed.error!.message}`);
+        imageProblem = imageFailure(failed.error);
+      } else cutoutPatch = image.patch;
     }
 
     await recordUsage(admin, userId, {
@@ -152,7 +161,7 @@ serve(async (req) => {
       provider: provider.name,
       model: outcome.model,
       ...outcome.usage,
-      images: (await imageTask)?.generated ? 1 : 0,
+      images: generated?.generated ? 1 : 0,
     });
     const trace = {
       ai_provider: provider.name,
@@ -166,6 +175,8 @@ serve(async (req) => {
       return respond("FAILED", provider.name, outcome.model, outcome.result.message);
     }
     await setStatus({ ...trace, ...cutoutPatch, ...attributesToRow(outcome.result.attributes), status: "REVIEW_REQUIRED" });
+    if (cutoutPatch.cutout_path) await resolveItemFailure(admin, itemId);
+    else if (imageProblem) await recordItemFailure(admin, userId, itemId, imageProblem);
     return respond("REVIEW_REQUIRED", provider.name, outcome.model, null);
   } catch (error) {
     if (error instanceof HttpError) throw error;

@@ -252,9 +252,124 @@ function quotaSection(data, quota) {
   ];
 }
 
+// ---------- aviso do gerador de imagens
+
+// Cópia de DEFAULT_IMAGE_COST_USD em packages/ai/src/cost.ts.
+const IMAGE_COST_USD = 0.04;
+const plural = (n, one, many) => `${int.format(n)} ${n === 1 ? one : many}`;
+
+/** O motivo da falha em português, com o que fazer. */
+function imageProblem(code, message) {
+  if (/spending cap/i.test(message ?? "")) {
+    return {
+      text: "O projeto do Gemini atingiu o limite mensal de gastos definido no Google. Aumente o limite e depois refaça as imagens.",
+      link: ["Abrir limite de gastos no Google", "https://aistudio.google.com/spend"],
+    };
+  }
+  if (code === "IMAGE_RATE_LIMITED") {
+    return { text: "O Google recusou os pedidos por excesso de uso ou falta de cota. Confira o uso e a cobrança do projeto.", link: ["Abrir uso no Google", "https://aistudio.google.com/usage"] };
+  }
+  if (code === "IMAGE_AUTH") return { text: "O Google recusou a chave do Gemini. Confira a chave e atualize GEMINI_API_KEY no Supabase.", link: ["Abrir chaves no Google", "https://aistudio.google.com/apikey"] };
+  if (code === "IMAGE_NOT_CONFIGURED") return { text: "A chave do Gemini (GEMINI_API_KEY) não está definida no Supabase." };
+  if (code === "IMAGE_REFUSED") return { text: "O gerador recusou a foto." };
+  if (code === "IMAGE_UPSTREAM") return { text: "O serviço de imagens do Google está com erro ou fora do ar. Costuma voltar sozinho; tente de novo mais tarde." };
+  return { text: "A imagem não pôde ser gerada ou gravada. O detalhe técnico está abaixo." };
+}
+
+async function imageHealth() {
+  try {
+    return await rpc("admin_image_health");
+  } catch (error) {
+    // Painel publicado antes da migração: segue sem o aviso.
+    if (error.code === "PGRST202") return null;
+    throw error;
+  }
+}
+
+/** Aviso da Visão geral. Vazio quando as imagens saem e nenhuma peça ficou para trás. */
+function imageAlert(health) {
+  const box = h("div", { class: "aviso-imagens" });
+  const refresh = async (result) => draw(await imageHealth(), result);
+
+  function draw(state, result) {
+    const pending = Number(state?.pending_items ?? 0);
+    if (!state?.failing && pending === 0) {
+      box.replaceChildren(result ? h("section", { class: "cartao aviso resolvido", role: "status" }, h("strong", {}, "Imagens refeitas"), h("p", {}, result)) : "");
+      return;
+    }
+    const problem = state.code ? imageProblem(state.code, state.message) : null;
+    const waiting = pending > 0 ? `${plural(pending, "peça", "peças")} de ${plural(Number(state.pending_users), "cliente", "clientes")} ${pending === 1 ? "está" : "estão"} com a foto original, sem o fundo removido.` : null;
+    const previews = Number(state.tryon_failures);
+    const status = h("p", { class: "apoio", role: "status" }, result ?? "");
+    const button = h("button", { class: "botao", onclick: () => void run(pending, button, status) }, pending === 1 ? "Refazer 1 imagem" : `Refazer ${int.format(pending)} imagens`);
+
+    box.replaceChildren(
+      h(
+        "section",
+        { class: `cartao aviso${state.failing ? " grave" : ""}`, "aria-label": "Situação das imagens das peças" },
+        h("strong", {}, state.failing ? "As imagens das peças pararam de ser geradas" : "Há peças sem a imagem tratada"),
+        state.failing
+          ? h("p", {}, `Falhando desde ${dayTime(state.since)}. ${problem.text} `, problem.link ? h("a", { href: problem.link[1], target: "_blank", rel: "noopener" }, problem.link[0]) : null)
+          : h("p", {}, "O gerador está funcionando, mas estas peças falharam no cadastro e podem ser refeitas."),
+        waiting ? h("p", {}, waiting) : null,
+        state.failing && previews > 0 ? h("p", {}, `O provador também falhou ${plural(previews, "vez", "vezes")} nesse período.`) : null,
+        pending > 0 ? h("div", { class: "aviso-acao" }, button, h("small", {}, `Custo estimado: ${usd(pending * IMAGE_COST_USD)}. A foto original é mantida.`)) : null,
+        status,
+        state.failing && state.message ? h("details", {}, h("summary", {}, "Detalhe técnico"), h("div", { class: "apoio tecnico" }, `${state.code}: ${state.message}`)) : null,
+      ),
+    );
+  }
+
+  async function run(total, button, status) {
+    if (!confirm(`Refazer ${plural(total, "imagem", "imagens")}? O Google cobra cerca de ${usd(total * IMAGE_COST_USD)}.`)) return;
+    button.disabled = true;
+    let prepared = 0;
+    let failed = 0;
+    let stop = false;
+    let runId;
+    let stopped = null;
+    let broken = null;
+    const cancel = h("button", { class: "botao-texto", onclick: () => ((stop = true), (cancel.disabled = true), (cancel.textContent = "Parando…")) }, "Parar");
+    button.after(cancel);
+    // Um lote por vez. Sair desta página interrompe a rodada; o que já foi feito fica.
+    while (!stop && box.isConnected) {
+      status.textContent = `Refazendo: ${int.format(prepared + failed)} de ${int.format(total)}. Deixe esta página aberta.`;
+      try {
+        const batch = await callFunction("retry-item-images", runId ? { run: runId } : {});
+        runId = batch.run;
+        prepared += batch.prepared;
+        failed += batch.failed;
+        stopped = batch.stopped;
+        if (batch.done) break;
+      } catch (error) {
+        if (error.code === "SIGNED_OUT") return void route();
+        broken = error.code === "NOT_DEPLOYED" ? "A função retry-item-images ainda não foi publicada no servidor." : error.message;
+        break;
+      }
+    }
+    if (!box.isConnected) return;
+    const summary = [
+      prepared === 0 ? "Nenhuma imagem refeita." : `${plural(prepared, "imagem refeita", "imagens refeitas")}.`,
+      stopped ? `Parou porque o gerador continua falhando: ${imageProblem(stopped.code, stopped.message).text}` : failed > 0 ? `${plural(failed, "peça falhou", "peças falharam")} de novo e ${failed === 1 ? "continua" : "continuam"} na lista.` : null,
+      broken ? `Interrompido: ${broken}` : null,
+    ];
+    const text = summary.filter(Boolean).join(" ");
+    try {
+      await refresh(text);
+    } catch {
+      status.textContent = text;
+      cancel.remove();
+      button.disabled = false;
+    }
+  }
+
+  draw(health);
+  return box;
+}
+
 async function overview() {
   let days = 30;
-  const [data, daily] = await Promise.all([rpc("admin_overview"), rpc("admin_daily", { p_days: 90 })]);
+  const [data, daily, images] = await Promise.all([rpc("admin_overview"), rpc("admin_daily", { p_days: 90 }), imageHealth()]);
   const revenue = Object.entries(data.revenue_30d ?? {})
     .map(([currency, total]) => `${currency} ${Number(total).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
     .join(" · ");
@@ -306,6 +421,7 @@ async function overview() {
     "#/",
     [
       h("h1", {}, "Visão geral"),
+      imageAlert(images),
       h(
         "section",
         { class: "numeros" },

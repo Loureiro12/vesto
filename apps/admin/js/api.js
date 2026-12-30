@@ -96,7 +96,7 @@ export async function callFunction(name, body = {}) {
   }
   if (!response.ok) {
     const code = data?.error?.code ?? (response.status === 404 ? "NOT_DEPLOYED" : undefined);
-    throw new ApiError(data?.error?.message ?? (code === "NOT_DEPLOYED" ? "A função de envio ainda não foi publicada no servidor." : "Erro ao chamar o servidor."), code);
+    throw new ApiError(data?.error?.message ?? (code === "NOT_DEPLOYED" ? "A função ainda não foi publicada no servidor." : "Erro ao chamar o servidor."), code);
   }
   return data;
 }
