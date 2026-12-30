@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { PlanUsage } from "@vesto/domain";
 import type { Store } from "./purchases";
 import { queryClient } from "./query";
+import { noteSetback } from "./review";
 import { supabase } from "./supabase";
 
 // Painel de assinatura e créditos: um só para o app inteiro (PaywallHost, no
@@ -35,7 +36,10 @@ function set(next: State): void {
   listeners.forEach((listener) => listener());
 }
 
-export const openPaywall = (view: PaywallView): void => set({ id: state.id + 1, view, visible: true });
+export const openPaywall = (view: PaywallView): void => {
+  noteSetback();
+  set({ id: state.id + 1, view, visible: true });
+};
 /** O conteúdo continua montado enquanto o painel desce. */
 export const closePaywall = (): void => set({ ...state, visible: false });
 

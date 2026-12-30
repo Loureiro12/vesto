@@ -3,6 +3,7 @@ import { router, useSegments } from "expo-router";
 import { useEffect, useSyncExternalStore } from "react";
 import { usePlanUsage } from "./api";
 import { purchasesAvailable, useStore } from "./purchases";
+import { noteSetback } from "./review";
 import { useSession } from "./session";
 import { supabase } from "./supabase";
 
@@ -110,6 +111,7 @@ export function FirstOfferGate() {
     }
     if (!onSale || !onTabs || loginRunning) return;
     void markSeen(userId);
+    noteSetback();
     router.push("/first-offer");
   }, [waiting, userId, plan, onSale, onTabs, loginRunning]);
 

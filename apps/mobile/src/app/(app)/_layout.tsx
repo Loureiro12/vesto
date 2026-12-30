@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 import { FirstOfferGate } from "@/lib/first-offer";
+import { LookCelebration } from "@/ui/look-celebration";
 import { PaywallHost } from "@/ui/paywall-host";
 import { TourProvider } from "@/lib/tour";
 import { darkScreen, lightScreen } from "@/ui/status-bar";
@@ -24,6 +25,7 @@ export default function GroupLayout() {
     </Stack>
     <FirstOfferGate />
     <PaywallHost />
+    <LookCelebration />
     </TourProvider>
   );
 }

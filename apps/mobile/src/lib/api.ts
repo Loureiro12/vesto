@@ -1,6 +1,8 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as Application from "expo-application";
 import { useMemo } from "react";
+import { Platform } from "react-native";
 import {
   WARDROBE_ANALYSIS_COLUMNS,
   parseWardrobeAnalysis,
@@ -50,12 +52,14 @@ import {
   type ParsedWish,
   type WishRow,
   type WishSource,
+  type FeedbackTopic,
   type ReportReason,
   type ReportTarget,
 } from "@vesto/domain";
 import { appleAuthorizationCode } from "./auth";
 import { ensureAiConsent } from "./ai-consent";
 import { openPaywall, planKey } from "./paywall";
+import { noteSetback } from "./review";
 import { SIGNED_TTL_MS, clearImageCache, entryKey, lookupSigned, rememberSigned, signedOnDisk, useSignedEpoch } from "./signed";
 import { track } from "./analytics";
 import { ensureSession, supabase } from "./supabase";
@@ -102,6 +106,7 @@ async function invoke<T>(fn: string, body: unknown): Promise<T> {
   const event = TRACKED[fn];
   // O código do erro mostra, por exemplo, quantas pessoas batem no limite do plano.
   const fail = (error: ApiError): never => {
+    noteSetback();
     if (event) track("acao_falhou", { acao: event, codigo: error.code });
     throw error;
   };
@@ -863,6 +868,21 @@ export function useReportContent() {
         .from("content_reports")
         .insert({ target_type: input.target, target_id: input.targetId, reason: input.reason, details: input.details.trim() || null });
       if (error) throw new Error("Não foi possível enviar. Verifique a conexão e tente de novo.");
+    },
+  });
+}
+
+export function useSendFeedback() {
+  return useMutation({
+    mutationFn: async ({ topic, message }: { topic: FeedbackTopic; message: string }) => {
+      const { error } = await supabase.from("app_feedback").insert({
+        topic,
+        message: message.trim(),
+        platform: Platform.OS === "ios" ? "IOS" : "ANDROID",
+        app_version: Application.nativeApplicationVersion,
+      });
+      if (error) throw new Error("Não foi possível enviar. Verifique a conexão e tente de novo.");
+      track("sugestao_enviada", { assunto: topic });
     },
   });
 }

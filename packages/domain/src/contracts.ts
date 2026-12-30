@@ -210,6 +210,18 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
 };
 export const REPORT_DETAILS_MAX = 500;
 
+/** "Enviar uma sugestão". Os valores e o tamanho estão nos checks da tabela app_feedback. */
+export const FEEDBACK_TOPICS = ["LOOKS", "TRYON", "WARDROBE", "PLAN", "OTHER"] as const;
+export type FeedbackTopic = (typeof FEEDBACK_TOPICS)[number];
+export const FEEDBACK_TOPIC_LABELS: Record<FeedbackTopic, string> = {
+  LOOKS: "Looks",
+  TRYON: "Provador",
+  WARDROBE: "Guarda-roupa",
+  PLAN: "Assinatura",
+  OTHER: "Outro",
+};
+export const FEEDBACK_MAX = 1000;
+
 export const PhotoCheckSchema = z.object({
   fullBody: z.boolean(),
   lighting: z.boolean(),

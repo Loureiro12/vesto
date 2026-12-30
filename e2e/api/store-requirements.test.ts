@@ -2,9 +2,9 @@ import { generateKeyPairSync, verify } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AI_CONSENT_VERSION, REPORT_REASONS } from "@vesto/domain";
+import { AI_CONSENT_VERSION, FEEDBACK_MAX, FEEDBACK_TOPICS, REPORT_REASONS } from "@vesto/domain";
 import { revokeAppleToken } from "../../supabase/functions/_shared/apple.ts";
-import { TestUser } from "./client.ts";
+import { TestUser, adminClient } from "./client.ts";
 
 // O que as lojas exigem: permissão de IA, denúncia e revogação da Apple.
 
@@ -31,6 +31,24 @@ describe("denúncia de conteúdo", () => {
     expect((await reports().insert({ ...report, reason: "OTHER", details: "x".repeat(501) })).error).not.toBeNull();
     expect((await reports().insert({ ...report, reason: "OTHER", user_id: other.userId })).error).not.toBeNull();
     expect((await reports().select("id")).error).not.toBeNull();
+  });
+});
+
+describe("sugestão enviada pelo Perfil", () => {
+  it("aceita todos os assuntos, sem deixar ler nem escrever por outra pessoa", async () => {
+    const user = await TestUser.create();
+    const other = await TestUser.create();
+    const feedback = () => user.supabase.from("app_feedback");
+    for (const topic of FEEDBACK_TOPICS) expect((await feedback().insert({ topic, message: "Queria mais cores", platform: "IOS", app_version: "1.2.3" })).error).toBeNull();
+    expect((await feedback().insert({ topic: "X", message: "oi" })).error).not.toBeNull();
+    expect((await feedback().insert({ topic: "OTHER", message: "   " })).error).not.toBeNull();
+    expect((await feedback().insert({ topic: "OTHER", message: "x".repeat(FEEDBACK_MAX + 1) })).error).not.toBeNull();
+    expect((await feedback().insert({ topic: "OTHER", message: "oi", user_id: other.userId })).error).not.toBeNull();
+    expect((await feedback().select("id")).error).not.toBeNull();
+    // A lista é só do painel.
+    expect((await user.supabase.rpc("admin_feedback")).error).not.toBeNull();
+    const { data } = await adminClient().from("app_feedback").select("topic").eq("user_id", user.userId);
+    expect(data).toHaveLength(FEEDBACK_TOPICS.length);
   });
 });
 

@@ -163,7 +163,7 @@ function shell(active, content) {
       "header",
       { class: "topo" },
       h("strong", { class: "marca" }, "Vestory · Painel"),
-      h("nav", {}, link("#/", "Visão geral"), link("#/faturamento", "Faturamento"), link("#/clientes", "Clientes"), link("#/influenciadores", "Influenciadores"), link("#/notificacoes", "Notificações")),
+      h("nav", {}, link("#/", "Visão geral"), link("#/faturamento", "Faturamento"), link("#/clientes", "Clientes"), link("#/influenciadores", "Influenciadores"), link("#/notificacoes", "Notificações"), link("#/sugestoes", "Sugestões")),
       h(
         "div",
         { class: "conta" },
@@ -1152,6 +1152,58 @@ async function notifications(params) {
   ]);
 }
 
+// ---------- sugestões enviadas pelo app (Perfil, "Enviar uma sugestão")
+
+// Cópia de FEEDBACK_TOPIC_LABELS em packages/domain/src/contracts.ts.
+const FEEDBACK_TOPICS = { LOOKS: "Looks", TRYON: "Provador", WARDROBE: "Guarda-roupa", PLAN: "Assinatura", OTHER: "Outro" };
+
+async function feedback(params) {
+  const topic = params.get("assunto") ?? "";
+  const page = Math.max(0, Number(params.get("p") ?? 0) || 0);
+  const rows = await rpc("admin_feedback", { p_topic: topic || null, p_limit: PAGE, p_offset: page * PAGE });
+  const total = Number(rows[0]?.total ?? 0);
+  const go = (nextTopic, nextPage = 0) => {
+    const query = new URLSearchParams();
+    if (nextTopic) query.set("assunto", nextTopic);
+    if (nextPage) query.set("p", String(nextPage));
+    location.hash = `#/sugestoes${query.size ? `?${query}` : ""}`;
+  };
+  const select = h(
+    "select",
+    { "aria-label": "Assunto", onchange: () => go(select.value) },
+    [["", "Todos os assuntos"], ...Object.entries(FEEDBACK_TOPICS)].map(([value, label]) => h("option", { value, selected: value === topic }, label)),
+  );
+  shell("#/sugestoes", [
+    h("h1", {}, "Sugestões"),
+    h("p", { class: "apoio" }, "Mensagens que os clientes enviam pelo Perfil do app, da mais nova para a mais antiga."),
+    h("div", { class: "filtros" }, select),
+    table(
+      [{ label: "Quando" }, { label: "Cliente" }, { label: "Assunto" }, { label: "Mensagem" }, { label: "Aparelho" }],
+      rows.map((row) =>
+        h(
+          "tr",
+          {},
+          h("td", {}, dayTime(row.created_at)),
+          h("td", {}, h("a", { href: `#/cliente/${row.user_id}` }, row.email ?? "(sem e-mail)"), h("br"), planTag(row.plan)),
+          h("td", {}, FEEDBACK_TOPICS[row.topic] ?? row.topic),
+          h("td", { class: "mensagem" }, row.message),
+          h("td", {}, PLATFORMS[row.platform] ?? "–", row.app_version ? h("small", {}, `versão ${row.app_version}`) : null),
+        ),
+      ),
+      topic ? "Nenhuma sugestão sobre este assunto." : "Nenhuma sugestão ainda.",
+    ),
+    total > PAGE || page > 0
+      ? h(
+          "div",
+          { class: "paginas" },
+          h("button", { class: "botao-texto", disabled: page === 0, onclick: () => go(topic, page - 1) }, "‹ Anterior"),
+          h("span", {}, `Página ${page + 1} de ${Math.max(1, Math.ceil(total / PAGE))}`),
+          h("button", { class: "botao-texto", disabled: (page + 1) * PAGE >= total, onclick: () => go(topic, page + 1) }, "Próxima ›"),
+        )
+      : null,
+  ]);
+}
+
 // ---------- rotas
 
 async function route() {
@@ -1166,6 +1218,7 @@ async function route() {
     else if (path === "/faturamento") await revenue(new URLSearchParams(query));
     else if (path === "/clientes") await clients(new URLSearchParams(query));
     else if (path === "/notificacoes") await notifications(new URLSearchParams(query));
+    else if (path === "/sugestoes") await feedback(new URLSearchParams(query));
     else await overview();
   } catch (error) {
     if (error instanceof ApiError && error.code === "SIGNED_OUT") return loginScreen("Sua sessão terminou. Entre de novo.");
@@ -1173,7 +1226,7 @@ async function route() {
       await signOut();
       return loginScreen("Esta conta não tem acesso ao painel.");
     }
-    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : location.hash.startsWith("#/influenciador") ? "#/influenciadores" : location.hash.startsWith("#/faturamento") ? "#/faturamento" : location.hash.startsWith("#/notificacoes") ? "#/notificacoes" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
+    shell(location.hash.startsWith("#/cliente") ? "#/clientes" : location.hash.startsWith("#/influenciador") ? "#/influenciadores" : location.hash.startsWith("#/faturamento") ? "#/faturamento" : location.hash.startsWith("#/notificacoes") ? "#/notificacoes" : location.hash.startsWith("#/sugestoes") ? "#/sugestoes" : "#/", [h("h1", {}, "Algo deu errado"), h("p", { class: "erro" }, error.message), h("button", { class: "botao", onclick: route }, "Tentar de novo")]);
   }
 }
 

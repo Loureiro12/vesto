@@ -40,6 +40,7 @@ import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen } from "@/ui/
 import { ReportContent } from "@/ui/report";
 import { TryonLoading } from "@/ui/tryon-loading";
 import { openPaywall } from "@/lib/paywall";
+import { celebrateLook } from "@/lib/review";
 import { color, radius, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
@@ -100,6 +101,7 @@ function Outfits({
   const categories = useCategories();
   const look = looks.find((l) => l.type === selected) ?? looks[0]!;
   const items = useItems();
+  const library = useLooks();
   const update = useUpdateLook(data.id);
 
   const pieces = [...look.look_items]
@@ -112,6 +114,13 @@ function Outfits({
   const lower = pieces.find((p) => p.slot === "BOTTOM" && p !== upper);
   const feet = pieces.find((p) => p.slot === "FOOTWEAR" && p !== upper);
   const extras = pieces.filter((p) => p !== upper && p !== lower && p !== feet);
+  const pathOf = (piece?: (typeof pieces)[number]) => cutoutOf(piece?.item) ?? undefined;
+  // Depois de marcar o look como usado: volta para a lista e, na hora certa, comemora.
+  const wear = () => {
+    const before = library.data?.filter((l) => l.worn_at && l.id !== look.id).length;
+    router.replace("/looks");
+    if (before !== undefined) void celebrateLook({ name: look.name, worn: before + 1, upper: pathOf(upper), lower: pathOf(lower), feet: pathOf(feet), cutouts: [upper, lower, feet].every((p) => !p || Boolean(p.item?.cutout_path)) });
+  };
   const onBoard = (piece: (typeof pieces)[number] | undefined, style: object) =>
     piece && (
       <View key={piece.item_id} testID={`look-item-${piece.slot}`} style={style}>
@@ -152,7 +161,7 @@ function Outfits({
             disabled={Boolean(look.worn_at)}
             loading={update.isPending}
             style={{ flex: 1 }}
-            onPress={() => update.mutate({ id: look.id, patch: { worn_at: new Date().toISOString() } }, { onSuccess: () => router.replace("/looks") })}
+            onPress={() => update.mutate({ id: look.id, patch: { worn_at: new Date().toISOString() } }, { onSuccess: wear })}
           />
         </View>
       }

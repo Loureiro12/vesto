@@ -4,8 +4,10 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { STYLES, STYLE_LABELS } from "@vesto/domain";
 import { deleteAccount, useGenerationUsage, usePlanUsage, useItems, useLooks, usePreviewUsage, useReferences, useTryonProfile } from "@/lib/api";
 import { useMyReferral } from "@/lib/referral";
+import { STORE_NAME, openStoreReviewPage } from "@/lib/review";
 import { useSession } from "@/lib/session";
 import { useTour } from "@/lib/tour";
+import { FeedbackSheet } from "@/ui/feedback";
 import { ProgressBar, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
 import { Avatar, PremiumCard, PremiumTag } from "@/ui/premium";
@@ -25,6 +27,7 @@ export default function Profile() {
   const references = useReferences();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState(false);
 
   const itemCount = items.data?.filter((i) => i.status === "READY").length ?? 0;
   const lookCount = looks.data?.filter((l) => !l.dismissed_at).length ?? 0;
@@ -157,6 +160,20 @@ export default function Profile() {
         <Row testID="profile-referral" label="Código de indicação" value={referral.data ?? (referral.isSuccess ? "Adicionar" : "")} onPress={() => router.push("/profile/referral")} />
         <Row testID="profile-privacy" label="Privacidade e meus dados" value="" onPress={() => router.push("/profile/privacy")} />
         <Row testID="profile-tour" label="Rever os primeiros passos" value="" onPress={tour.restart} />
+      </Card>
+
+      <Text style={[typography.overline, { color: color.text.secondary }]}>Ajude o Vestory</Text>
+      <Card>
+        <Row
+          testID="profile-rate"
+          label={`Avaliar ${STORE_NAME}`}
+          value=""
+          onPress={() => void openStoreReviewPage().catch((e: Error) => Alert.alert("Avaliar o Vestory", e.message))}
+        />
+        <Row testID="profile-feedback" label="Enviar uma sugestão" value="" onPress={() => setFeedback(true)} />
+      </Card>
+
+      <Card>
         <Pressable testID="profile-delete" accessibilityRole="button" disabled={deleting} onPress={confirmDelete} style={styles.destructive}>
           <Text style={[typography.bodyLg, { color: color.feedback.error, fontFamily: typography.titleSection.fontFamily }]}>
             {deleting ? "Excluindo…" : "Excluir conta e fotos"}
@@ -165,6 +182,7 @@ export default function Profile() {
       </Card>
       {error && <InfoBox tone="error">{error}</InfoBox>}
       <Button variant="text" testID="profile-signout" label="Sair" onPress={() => void signOut()} disabled={deleting} />
+      <FeedbackSheet visible={feedback} onClose={() => setFeedback(false)} />
     </Screen>
   );
 }

@@ -60,6 +60,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .botao-texto:disabled{color:var(--apoio);text-decoration:none;cursor:default}
 .filtros{display:flex;gap:10px;flex-wrap:wrap}
 .filtros input{flex:1;min-width:220px}
+td.mensagem{white-space:pre-wrap;overflow-wrap:anywhere;min-width:260px;max-width:560px}
 .paginas{display:flex;align-items:center;justify-content:center;gap:16px;color:var(--apoio);font-size:14px}
 .fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 24px;margin:0}
 .fatos dt{color:var(--apoio);font-size:13px}
