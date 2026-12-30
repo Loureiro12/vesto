@@ -61,3 +61,21 @@ export function FooterLink({ label, onPress, testID }: { label: string; onPress:
     </Pressable>
   );
 }
+
+const ICONS = {
+  unlock: "M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2",
+  hanger: "M9.8 7.2a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.6M12 10.8l9 6c.8.6.4 1.7-.6 1.7H3.6c-1 0-1.4-1.1-.6-1.7z",
+  calendar: "M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7",
+  close: "M5 5l14 14M19 5L5 19",
+  coins: "M9 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M14.5 7.2a5 5 0 0 1 0 9.6",
+  chevron: "M9 5l7 7-7 7",
+} as const;
+
+/** Ícones de traço das telas de assinatura. */
+export function PwIcon({ name, stroke, size = 20 }: { name: keyof typeof ICONS; stroke: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d={ICONS[name]} stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}

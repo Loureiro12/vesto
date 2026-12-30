@@ -55,6 +55,7 @@ import {
 } from "@vesto/domain";
 import { appleAuthorizationCode } from "./auth";
 import { ensureAiConsent } from "./ai-consent";
+import { openPaywall, planKey } from "./paywall";
 import { SIGNED_TTL_MS, clearImageCache, entryKey, lookupSigned, rememberSigned, signedOnDisk, useSignedEpoch } from "./signed";
 import { track } from "./analytics";
 import { ensureSession, supabase } from "./supabase";
@@ -120,7 +121,7 @@ async function invoke<T>(fn: string, body: unknown): Promise<T> {
 export const keys = {
   items: ["items"] as const,
   /** Plano, uso do mês e créditos: uma consulta só, da qual saem os quatro medidores abaixo. */
-  plan: ["plan"] as const,
+  plan: planKey,
   usage: ["plan"] as const,
   generation: (id: string) => ["generation", id] as const,
   signed: (paths: string[]) => ["signed", ...paths] as const,
@@ -610,7 +611,7 @@ export function useLatestPreview(lookId: string, expecting: boolean) {
 export function usePreviewUsage() {
   const query = usePlanUsage();
   const data = query.data
-    ? { ...query.data.tryon.included, credits: query.data.tryon.credits, allowed: query.data.tryon.allowed, plan: query.data.plan }
+    ? { ...query.data.tryon.included, credits: query.data.tryon.credits, allowed: query.data.tryon.allowed, source: query.data.tryon.source, plan: query.data.plan }
     : undefined;
   return { ...query, data };
 }
@@ -896,10 +897,12 @@ export function useWishes() {
 async function analyzeWish(wishId: string): Promise<void> {
   try {
     await invoke<AnalyzeWishResponse>("analyze-wish", { wishId });
-  } catch {
+  } catch (error) {
+    const limited = error instanceof ApiError && error.code === "WISH_ANALYSIS_LIMIT_REACHED";
+    if (limited) openPaywall({ name: "limit", kind: "WISH_ANALYSIS" });
     await supabase
       .from("wishlist_items")
-      .update({ status: "FAILED", failure_reason: "Não conseguimos analisar esta peça agora. Tente de novo." })
+      .update({ status: "FAILED", failure_reason: limited ? error.message : "Não conseguimos analisar esta peça agora. Tente de novo." })
       .eq("id", wishId)
       .eq("status", "PROCESSING");
   }
@@ -947,7 +950,10 @@ export function useAddWish() {
         await supabase.from("wishlist_items").update({ image_path: path }).eq("id", data.id);
       }
       await client.invalidateQueries({ queryKey: keys.wishes });
-      void analyzeWish(data.id).finally(() => client.invalidateQueries({ queryKey: keys.wishes }));
+      void analyzeWish(data.id).finally(() => {
+        void client.invalidateQueries({ queryKey: keys.wishes });
+        void client.invalidateQueries({ queryKey: keys.plan });
+      });
       return data.id;
     },
   });
@@ -963,7 +969,10 @@ export function useReanalyzeWish() {
       );
       await analyzeWish(wishId);
     },
-    onSettled: () => client.invalidateQueries({ queryKey: keys.wishes }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.wishes });
+      void client.invalidateQueries({ queryKey: keys.plan });
+    },
   });
 }
 

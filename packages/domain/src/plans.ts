@@ -82,6 +82,8 @@ export function monthlyLimit(plan: PlanId, kind: Exclude<UsageKind, "TRYON">): n
 export const BILLING = {
   /** Entitlement do RevenueCat que libera o Premium. */
   entitlement: "premium",
+  /** Oferta (offering) do RevenueCat com os preços para quem desiste de assinar. */
+  exitOffering: "desistencia",
   /** Pacotes de créditos do provador: produto da loja -> créditos entregues. */
   creditPacks: {
     vestory_provador_10: 10,

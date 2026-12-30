@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useDeleteTryonData, usePreviewUsage, useSignedUrls, useTryonProfile, useUpdateTryonSettings, type TryonProfile } from "@/lib/api";
 import { Button, Card, InfoBox, Photo, Row, Screen } from "@/ui/kit";
+import { openCredits } from "@/ui/paywall-host";
 import { color, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
@@ -66,7 +67,7 @@ export default function TryonManage() {
               label={usage.data?.plan === "PREMIUM" ? "Prévias neste mês" : "Prévias para experimentar"}
               value={usage.data ? `${usage.data.used} de ${usage.data.limit}` : "…"}
             />
-            <Row last label="Créditos do provador" value={usage.data ? String(usage.data.credits) : "…"} onPress={() => router.push("/plans")} />
+            <Row last label="Créditos do provador" value={usage.data ? String(usage.data.credits) : "…"} onPress={openCredits} />
           </Card>
         </>
       ) : (

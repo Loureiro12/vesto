@@ -39,8 +39,7 @@ import { Checkbox, Sheet, Tag } from "@/ui/forms";
 import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen } from "@/ui/kit";
 import { ReportContent } from "@/ui/report";
 import { TryonLoading } from "@/ui/tryon-loading";
-import { PLAN_LIMITS } from "@vesto/domain";
-import { UpgradeHint } from "@/ui/upgrade";
+import { openPaywall } from "@/lib/paywall";
 import { color, radius, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
@@ -389,14 +388,24 @@ function TryOn({ look, generationId, autogen, pieces }: { look: SavedLook; gener
   const latest = preview.data;
   const urls = useSignedUrls([latest?.image_path]);
   const hasPhoto = Boolean(profile.data?.photo_path);
+  const start = () =>
+    generate.mutate(undefined, {
+      onError: (error) => {
+        if (error instanceof ApiError && error.code === "PREVIEW_LIMIT_REACHED") openPaywall({ name: "tryon", onGenerate: start });
+      },
+    });
 
   // Depois de enviar a foto a partir deste look, a primeira prévia sai sozinha.
   const started = useRef(false);
   useEffect(() => {
-    if (!autogen || started.current || !hasPhoto || preview.isPending || latest) return;
+    if (!autogen || started.current || !hasPhoto || preview.isPending || latest || usage.isPending) return;
     started.current = true;
-    generate.mutate();
-  }, [autogen, hasPhoto, preview.isPending, latest, generate]);
+    // Só o que o plano inclui sai sem perguntar. Gastar crédito, ou não ter nada, passa pelo painel.
+    if (usage.data?.allowed === false || usage.data?.source === "CREDIT") openPaywall({ name: "tryon", onGenerate: start });
+    else start();
+    // `start` é recriada a cada render; o envio depende só do que mudou abaixo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autogen, hasPhoto, preview.isPending, latest, usage.isPending]);
 
   if (profile.isPending || preview.isPending) {
     return (
@@ -456,20 +465,12 @@ function TryOn({ look, generationId, autogen, pieces }: { look: SavedLook; gener
         </View>
       )}
       {failure && ready === null && !limitReached && <InfoBox tone="error">Esta tentativa não consumiu o seu limite.</InfoBox>}
-      {(limitReached || usage.data?.allowed === false) && (
-        <UpgradeHint credits testID="tryon-upgrade">
-          {usage.data?.plan === "PREMIUM"
-            ? "Você usou as prévias incluídas neste mês. Com créditos, dá para continuar."
-            : `O Premium inclui ${PLAN_LIMITS.PREMIUM.previewsPerMonth} prévias por mês. Também dá para comprar créditos avulsos.`}
-        </UpgradeHint>
-      )}
       {!working && (
         <Button
           testID="tryon-generate"
           variant={ready ? "secondary" : "primary"}
           label={ready ? "Gerar de novo" : failure ? "Tentar de novo" : "Gerar prévia"}
-          disabled={usage.data?.allowed === false}
-          onPress={() => generate.mutate()}
+          onPress={() => openPaywall({ name: "tryon", onGenerate: start })}
         />
       )}
       <Text style={[typography.bodySm, { color: color.text.secondary }]}>

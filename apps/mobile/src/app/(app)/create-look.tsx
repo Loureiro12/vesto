@@ -34,6 +34,7 @@ import { TextField } from "@/ui/forms";
 import { ChoiceIcon, type ChoiceIconName } from "@/ui/icons";
 import { TourHint } from "@/ui/tour";
 import { PLAN_LIMITS } from "@vesto/domain";
+import { openPaywall } from "@/lib/paywall";
 import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
 
@@ -154,8 +155,18 @@ export default function CreateLook() {
     AccessibilityInfo.announceForAccessibility(`Passo ${STEP_NUMBER[step]} de ${TOTAL_STEPS}. ${STEP_TITLE[step]}`);
   }, [step]);
 
+  // Sem looks no mês, o painel abre assim que a pessoa chega, antes das perguntas.
+  const warned = useRef(false);
+  const outOfLooks = remaining === 0 && !usage.isFetching;
+  useEffect(() => {
+    if (!outOfLooks || warned.current) return;
+    warned.current = true;
+    openPaywall({ name: "limit", kind: "GENERATION" });
+  }, [outOfLooks]);
+
   const submit = (chosenStyle: Style | null = style) => {
     if (!occasion) return;
+    if (remaining === 0) return openPaywall({ name: "limit", kind: "GENERATION" });
     generate.mutate(
       {
         occasion,
@@ -177,7 +188,11 @@ export default function CreateLook() {
           router.replace(`/look/${response.generationId}?look=${first.id}&view=tryon&autogen=1`);
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.code === "GENERATION_LIMIT_REACHED") router.replace("/limit");
+          if (error instanceof ApiError && error.code === "GENERATION_LIMIT_REACHED") {
+            // O painel explica; a tela não precisa repetir o erro.
+            generate.reset();
+            openPaywall({ name: "limit", kind: "GENERATION" });
+          }
         },
       },
     );
@@ -247,7 +262,7 @@ export default function CreateLook() {
             {generate.error.message} A tentativa com erro não consome o seu limite.
           </InfoBox>
         )}
-        <Button testID="generate-looks" label={generate.isError ? "Tentar de novo" : "Gerar looks"} onPress={() => submit()} disabled={remaining === 0} />
+        <Button testID="generate-looks" label={generate.isError ? "Tentar de novo" : "Gerar looks"} onPress={() => submit()} />
         <Text style={[typography.bodySm, { color: color.text.secondary, textAlign: "center" }]}>
           {remaining === null ? " " : `${remaining} de ${usage.data!.limit} gerações disponíveis neste mês`}
         </Text>
@@ -277,7 +292,11 @@ export default function CreateLook() {
             </TourHint>
           )}
           {remaining === 0 && <InfoBox tone="warning">Você já usou as {usage.data!.limit} gerações deste mês.</InfoBox>}
-          {remaining === 0 && <UpgradeHint>{`No Premium são ${PLAN_LIMITS.PREMIUM.generationsPerMonth} gerações de looks por mês.`}</UpgradeHint>}
+          {remaining === 0 && (
+            <UpgradeHint onOpen={() => openPaywall({ name: "limit", kind: "GENERATION" })}>
+              {`No Premium são ${PLAN_LIMITS.PREMIUM.generationsPerMonth} gerações de looks por mês.`}
+            </UpgradeHint>
+          )}
           {!editing && available.length > 0 && (
             <PieceChoice
               outlined

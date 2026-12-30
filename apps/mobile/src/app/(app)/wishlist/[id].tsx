@@ -23,6 +23,7 @@ import {
   useDeleteWish,
   useFindStores,
   useItems,
+  usePlanUsage,
   useReanalyzeWish,
   useSignedUrls,
   useStoreSearchUsage,
@@ -33,6 +34,7 @@ import { useSession } from "@/lib/session";
 import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, Photo, Row, Screen } from "@/ui/kit";
 import { ReportContent } from "@/ui/report";
+import { blockedByLimit } from "@/lib/paywall";
 import { PLAN_LIMITS } from "@vesto/domain";
 import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
@@ -73,6 +75,10 @@ function Detail({ wish }: { wish: Wish }) {
   const items = useItems();
   const { profile } = useSession();
   const reanalyze = useReanalyzeWish();
+  const planUsage = usePlanUsage();
+  const analyze = () => {
+    if (!blockedByLimit(planUsage.data, "WISH_ANALYSIS")) reanalyze.mutate(wish.id);
+  };
   const remove = useDeleteWish();
   const buy = useBuyWish();
   const analyzing = isAnalyzing(wish) || reanalyze.isPending;
@@ -157,7 +163,7 @@ function Detail({ wish }: { wish: Wish }) {
       {!analyzing && !ready && (
         <>
           <InfoBox tone="warning">{wish.failure_reason ?? "A análise não terminou. Tente de novo."}</InfoBox>
-          <Button testID="wish-retry" label="Tentar de novo" onPress={() => reanalyze.mutate(wish.id)} />
+          <Button testID="wish-retry" label="Tentar de novo" onPress={analyze} />
           <Button variant="danger" label="Remover da lista" onPress={confirmRemove} />
         </>
       )}
@@ -246,7 +252,7 @@ function Detail({ wish }: { wish: Wish }) {
             </Card>
           </View>
 
-          <Button testID="wish-reanalyze" variant="secondary" label="Analisar de novo" onPress={() => reanalyze.mutate(wish.id)} />
+          <Button testID="wish-reanalyze" variant="secondary" label="Analisar de novo" onPress={analyze} />
           <Button testID="wish-remove" variant="danger" label="Remover da lista" onPress={confirmRemove} />
         </>
       )}

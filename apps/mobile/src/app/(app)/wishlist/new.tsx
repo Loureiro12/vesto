@@ -3,8 +3,9 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { blockedByLimit } from "@/lib/paywall";
 import { WISH_LIMITS, normalizeProductUrl } from "@vesto/domain";
-import { requireAiConsent, useAddWish } from "@/lib/api";
+import { requireAiConsent, useAddWish, usePlanUsage } from "@/lib/api";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
 import { normalize, type PickedPhoto } from "@/lib/upload";
 import { TextField } from "@/ui/forms";
@@ -16,6 +17,7 @@ import { color, radius, typography } from "@/ui/theme";
 
 export default function NewWish() {
   const add = useAddWish();
+  const usage = usePlanUsage();
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [description, setDescription] = useState("");
   const [link, setLink] = useState("");
@@ -53,6 +55,8 @@ export default function NewWish() {
       setLinkError("Este link não parece o endereço de uma loja. Confira e cole de novo.");
       return;
     }
+    // Sem análises no mês, avisa antes de salvar: o que foi preenchido continua na tela.
+    if (blockedByLimit(usage.data, "WISH_ANALYSIS")) return;
     setPreparing(true);
     try {
       await requireAiConsent();

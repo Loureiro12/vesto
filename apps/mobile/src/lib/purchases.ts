@@ -76,11 +76,23 @@ export async function shareAdIdentifiers(): Promise<void> {
   }
 }
 
+type ExitOption = {
+  option: PurchasesPackage;
+  trial: string | null;
+  /** Preço do primeiro mês, quando é menor que o normal. */
+  intro: { price: number; priceString: string } | null;
+};
+
 export type Store = {
   monthly: PurchasesPackage | null;
   annual: PurchasesPackage | null;
   /** Teste grátis de cada plano ("7 dias grátis"), só quando esta pessoa ainda pode usá-lo. */
   trial: { annual: string | null; monthly: string | null };
+  /**
+   * Oferta para quem desiste de assinar, da oferta "desistencia" do RevenueCat:
+   * o anual por um preço menor e o mensal com o primeiro mês mais barato.
+   */
+  exit: { annual: ExitOption | null; monthly: ExitOption | null };
   /** Pacotes de créditos do provador, do menor para o maior. */
   credits: { product: PurchasesStoreProduct; credits: number }[];
 };
@@ -108,12 +120,18 @@ export async function loadStore(): Promise<Store> {
   ]);
   const annual = offerings.current?.annual ?? null;
   const monthly = offerings.current?.monthly ?? null;
-  const used = await usedTrials(sdk, [annual, monthly]);
+  const exit = offerings.all[BILLING.exitOffering];
+  const used = await usedTrials(sdk, [annual, monthly, exit?.annual ?? null, exit?.monthly ?? null]);
   const trial = (option: PurchasesPackage | null) => (option && !used.has(option.product.identifier) ? freeTrial(option) : null);
   return {
     monthly,
     annual,
     trial: { annual: trial(annual), monthly: trial(monthly) },
+    exit: {
+      // Só é oferta se for mesmo mais barato que o plano normal.
+      annual: exit?.annual && annual && exit.annual.product.price < annual.product.price ? { option: exit.annual, trial: trial(exit.annual), intro: null } : null,
+      monthly: exit?.monthly && monthly && !used.has(exit.monthly.product.identifier) ? firstMonth(exit.monthly, monthly) : null,
+    },
     credits: products
       .flatMap((product) => {
         const credits = BILLING.creditPacks[product.identifier.split(":")[0]!];
@@ -195,6 +213,23 @@ export function annualSaving(annual: PurchasesPackage | null, monthly: Purchases
   if (!annual || !monthly || monthly.product.price <= 0) return null;
   const saving = Math.round((1 - annual.product.price / (monthly.product.price * 12)) * 100);
   return saving >= 5 ? saving : null;
+}
+
+/** O mensal com o primeiro mês mais barato, se a loja oferecer. */
+function firstMonth(option: PurchasesPackage, regular: PurchasesPackage): ExitOption | null {
+  const intro = option.product.introPrice;
+  if (!intro || intro.price <= 0 || intro.price >= regular.product.price) return null;
+  if (intro.periodUnit !== "MONTH" || intro.periodNumberOfUnits !== 1 || intro.cycles > 1) return null;
+  return { option, trial: null, intro: { price: intro.price, priceString: intro.priceString } };
+}
+
+/** Valor na moeda da loja, no formato brasileiro. */
+export function money(value: number, currency: string, digits = 2): string | null {
+  try {
+    return value.toLocaleString("pt-BR", { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
+  } catch {
+    return null;
+  }
 }
 
 /** Teste grátis da loja para o pacote, em dias ("7 dias grátis"), se houver. */

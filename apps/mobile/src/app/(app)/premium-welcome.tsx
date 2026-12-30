@@ -9,7 +9,8 @@ import { Private } from "@/ui/private";
 
 // Boas-vindas ao Premium, logo depois da assinatura: o que foi liberado e o
 // primeiro passo. Vindo da tela de planos, ela fica embaixo e "Ver meu plano" só
-// volta; vindo da oferta do primeiro acesso (`from`), a tela de planos é aberta.
+// volta; vindo de outro lugar (`from`: oferta do primeiro acesso ou painel de limites), a
+// tela de planos é aberta.
 
 const P = PLAN_LIMITS.PREMIUM;
 const UNLOCKED: { title: string; detail: string }[] = [
@@ -59,7 +60,7 @@ export default function PremiumWelcome() {
         >
           <Text style={[typography.button, { color: color.text.primary }]}>Criar um look agora</Text>
         </Pressable>
-        <Pressable testID="premium-welcome-plan" accessibilityRole="button" onPress={() => (from === "first-offer" ? router.replace("/plans") : router.back())} style={styles.secondary}>
+        <Pressable testID="premium-welcome-plan" accessibilityRole="button" onPress={() => (from ? router.replace("/plans") : router.back())} style={styles.secondary}>
           <Text style={[typography.button, { color: color.brand.accent }]}>Ver meu plano</Text>
         </Pressable>
       </View>

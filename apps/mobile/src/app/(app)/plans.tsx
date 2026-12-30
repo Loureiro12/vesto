@@ -5,7 +5,8 @@ import type { PurchasesPackage } from "react-native-purchases";
 import { PLAN_LIMITS, type PlanUsage } from "@vesto/domain";
 import { track } from "@/lib/analytics";
 import { usePlanUsage, usePurchase } from "@/lib/api";
-import { annualSaving, buyPackage, buyProduct, managementUrl, purchasesAvailable, restorePurchases, useStore, type Store } from "@/lib/purchases";
+import { offerExit } from "@/lib/paywall";
+import { annualSaving, buyPackage, buyProduct, managementUrl, money, purchasesAvailable, restorePurchases, useStore, type Store } from "@/lib/purchases";
 import { Sheet, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen, Skeleton } from "@/ui/kit";
 import { CheckIcon, ChevronLeftIcon, FooterLink, pw, pwText } from "@/ui/paywall";
@@ -43,19 +44,11 @@ const BENEFITS: { title: string; detail?: string; free: string }[] = [
   { title: `${P.wardrobeAnalysesPerMonth} análises do guarda-roupa por mês`, detail: "O que falta e o que comprar em seguida.", free: `${F.wardrobeAnalysesPerMonth} por mês` },
 ];
 
-function money(value: number, currency: string): string | null {
-  try {
-    return value.toLocaleString("pt-BR", { style: "currency", currency });
-  } catch {
-    return null;
-  }
-}
-
 const date = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
 type Choice = "annual" | "monthly";
 /** `done` é o texto do aviso ou o que fazer depois da compra. */
-type Run = (action: () => Promise<boolean | void>, done: string | (() => void)) => void;
+type Run = (action: () => Promise<boolean | void>, done: string | (() => void), cancelled?: () => void) => void;
 
 export default function Plans() {
   const usage = usePlanUsage();
@@ -71,10 +64,10 @@ export default function Plans() {
   // A compra fica aqui, e não em cada versão da tela: quando o plano vira
   // Premium a versão do Grátis sai de cena, e o que vem depois da compra
   // (boas-vindas) não pode se perder com ela.
-  const run: Run = (action, done) =>
+  const run: Run = (action, done, cancelled) =>
     purchase.mutate(action, {
       onSuccess: (bought) => {
-        if (!bought) return;
+        if (!bought) return cancelled?.();
         if (typeof done === "string") Alert.alert("Tudo certo", done);
         else done();
       },
@@ -108,6 +101,12 @@ function Offer({ store, usage, run, busy, error, available, storeLoading, storeF
     track("plan_select", { plano: next === "annual" ? "anual" : "mensal" });
   };
 
+  // Quem sai sem assinar pode receber a oferta menor, já na tela de baixo.
+  const leave = () => {
+    router.back();
+    if (key) setTimeout(() => void offerExit(key), 400);
+  };
+
   const subscribe = () => {
     if (!selected || !key) return;
     const plano = key === "annual" ? "anual" : "mensal";
@@ -118,6 +117,7 @@ function Offer({ store, usage, run, busy, error, available, storeLoading, storeF
         track(event, { plano });
         router.push("/premium-welcome");
       },
+      () => void offerExit(key),
     );
   };
 
@@ -156,7 +156,7 @@ function Offer({ store, usage, run, busy, error, available, storeLoading, storeF
       }
     >
       <View>
-        <Pressable testID="nav-back" accessibilityRole="button" accessibilityLabel="Voltar" onPress={() => router.back()} style={styles.back}>
+        <Pressable testID="nav-back" accessibilityRole="button" accessibilityLabel="Voltar" onPress={leave} style={styles.back}>
           <ChevronLeftIcon />
         </Pressable>
         <Text style={pwText.label}>Vestory Premium</Text>

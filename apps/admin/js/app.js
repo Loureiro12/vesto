@@ -836,6 +836,10 @@ const PRODUCTS = {
   vestory_premium_anual: "Premium anual",
   "vestory_premium:mensal": "Premium mensal",
   "vestory_premium:anual": "Premium anual",
+  vestory_premium_anual_oferta: "Premium anual (oferta de desistência)",
+  vestory_premium_mensal_oferta: "Premium mensal (oferta de desistência)",
+  "vestory_premium:anual-oferta": "Premium anual (oferta de desistência)",
+  "vestory_premium:mensal-oferta": "Premium mensal (oferta de desistência)",
   vestory_provador_10: "Provador, 10 créditos",
   vestory_provador_30: "Provador, 30 créditos",
 };
