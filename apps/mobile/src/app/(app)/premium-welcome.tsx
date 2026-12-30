@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PLAN_LIMITS, greetingName } from "@vesto/domain";
@@ -8,7 +8,8 @@ import { color, radius, size, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
 // Boas-vindas ao Premium, logo depois da assinatura: o que foi liberado e o
-// primeiro passo. A tela de planos fica embaixo, então "Ver meu plano" só volta.
+// primeiro passo. Vindo da tela de planos, ela fica embaixo e "Ver meu plano" só
+// volta; vindo da oferta do primeiro acesso (`from`), a tela de planos é aberta.
 
 const P = PLAN_LIMITS.PREMIUM;
 const UNLOCKED: { title: string; detail: string }[] = [
@@ -20,6 +21,7 @@ const UNLOCKED: { title: string; detail: string }[] = [
 
 export default function PremiumWelcome() {
   const insets = useSafeAreaInsets();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const name = greetingName(useSession().profile?.first_name);
   return (
     <View style={{ flex: 1, backgroundColor: color.dark.background, paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }}>
@@ -57,7 +59,7 @@ export default function PremiumWelcome() {
         >
           <Text style={[typography.button, { color: color.text.primary }]}>Criar um look agora</Text>
         </Pressable>
-        <Pressable testID="premium-welcome-plan" accessibilityRole="button" onPress={() => router.back()} style={styles.secondary}>
+        <Pressable testID="premium-welcome-plan" accessibilityRole="button" onPress={() => (from === "first-offer" ? router.replace("/plans") : router.back())} style={styles.secondary}>
           <Text style={[typography.button, { color: color.brand.accent }]}>Ver meu plano</Text>
         </Pressable>
       </View>

@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { PLAN_LIMITS, type SubscriptionRow } from "@vesto/domain";
 import { useGenerationUsage, usePlanUsage } from "@/lib/api";
-import { annualSaving, loadStore, purchasesAvailable } from "@/lib/purchases";
+import { useFirstOfferTurn } from "@/lib/first-offer";
+import { annualSaving, useStore } from "@/lib/purchases";
 import { useSession } from "@/lib/session";
 import { ProgressBar, Sheet } from "./forms";
 import { Button } from "./kit";
@@ -32,7 +32,7 @@ export function DiamondIcon({ size = 20, stroke = color.brand.accent }: { size?:
 
 /** Preço e teste grátis da loja para os convites. Sem loja, tudo vem nulo e os textos ficam sem preço. */
 export function useOffer() {
-  const store = useQuery({ queryKey: ["store"], queryFn: loadStore, enabled: purchasesAvailable(), staleTime: 5 * 60 * 1000 });
+  const store = useStore();
   const annual = store.data?.annual ?? null;
   const monthly = store.data?.monthly ?? null;
   return {
@@ -114,7 +114,9 @@ export function LimitNudge() {
   const usage = useGenerationUsage().data;
   const { trial, annualPrice, perMonth, saving } = useOffer();
   const [visible, setVisible] = useState(false);
-  const due = Boolean(userId && usage && usage.plan === "FREE" && usage.limit - usage.used === 1);
+  // No primeiro acesso quem fala do Premium é a oferta de boas-vindas.
+  const offerTurn = useFirstOfferTurn();
+  const due = Boolean(!offerTurn && userId && usage && usage.plan === "FREE" && usage.limit - usage.used === 1);
 
   useEffect(() => {
     if (!due || !userId) return;

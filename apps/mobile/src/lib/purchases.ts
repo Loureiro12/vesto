@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { NativeModules, Platform } from "react-native";
 import type { PurchasesPackage, PurchasesStoreProduct } from "react-native-purchases";
 import { BILLING } from "@vesto/domain";
@@ -120,6 +121,11 @@ export async function loadStore(): Promise<Store> {
       })
       .sort((a, b) => a.credits - b.credits),
   };
+}
+
+/** Planos e preços da loja, guardados por alguns minutos para todas as telas. */
+export function useStore(enabled = true) {
+  return useQuery({ queryKey: ["store"], queryFn: loadStore, enabled: enabled && purchasesAvailable(), staleTime: 5 * 60 * 1000 });
 }
 
 /**

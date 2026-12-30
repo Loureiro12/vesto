@@ -1,9 +1,9 @@
-import { StyleSheet } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { fontFamily } from "@vesto/design-tokens";
 import { color } from "./theme";
 
-// Peças comuns às duas telas de assinatura (limite atingido e planos): as
+// Peças comuns às telas de assinatura (oferta do primeiro acesso, limite atingido e planos): as
 // cores e os estilos de texto da especificação delas, que diferem um pouco
 // dos do resto do app (cartões mais retos, título em Space Grotesk 700).
 
@@ -50,5 +50,14 @@ export function ChevronLeftIcon({ size = 24, stroke = pw.charcoal }: { size?: nu
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M15 5l-7 7 7 7" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
+  );
+}
+
+/** Links pequenos da base: restaurar, termos e privacidade. */
+export function FooterLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+  return (
+    <Pressable testID={testID} accessibilityRole="link" hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }} onPress={onPress} style={{ minHeight: 28, justifyContent: "center" }}>
+      <Text style={[pwText.support, { textDecorationLine: "underline" }]}>{label}</Text>
+    </Pressable>
   );
 }

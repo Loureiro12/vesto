@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useCallback } from "react";
 import { normalizeName } from "@vesto/domain";
+import { holdFirstOffer, queueFirstOffer } from "./first-offer";
 import { landOnWardrobe } from "./landing";
 import { track } from "./analytics";
 import { logRegistration } from "./meta";
@@ -27,6 +28,8 @@ async function resolveName(): Promise<string | null> {
 export function useFinishAuth() {
   const client = useQueryClient();
   return useCallback(async () => {
+    holdFirstOffer(true);
+    void queueFirstOffer();
     const answers = completeAnswers(getOnboarding());
     const name = await resolveName().catch(() => null);
     try {
@@ -44,7 +47,11 @@ export function useFinishAuth() {
     } catch {
       // A tela inicial refaz a sincronização com as respostas locais.
     }
-    await client.invalidateQueries({ queryKey: profileKey });
-    router.dismissTo("/");
+    try {
+      await client.invalidateQueries({ queryKey: profileKey });
+      router.dismissTo("/");
+    } finally {
+      holdFirstOffer(false);
+    }
   }, [client]);
 }

@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
@@ -6,10 +5,10 @@ import type { PurchasesPackage } from "react-native-purchases";
 import { PLAN_LIMITS, type PlanUsage } from "@vesto/domain";
 import { track } from "@/lib/analytics";
 import { usePlanUsage, usePurchase } from "@/lib/api";
-import { annualSaving, buyPackage, buyProduct, loadStore, managementUrl, purchasesAvailable, restorePurchases, type Store } from "@/lib/purchases";
+import { annualSaving, buyPackage, buyProduct, managementUrl, purchasesAvailable, restorePurchases, useStore, type Store } from "@/lib/purchases";
 import { Sheet, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen, Skeleton } from "@/ui/kit";
-import { CheckIcon, ChevronLeftIcon, pw, pwText } from "@/ui/paywall";
+import { CheckIcon, ChevronLeftIcon, FooterLink, pw, pwText } from "@/ui/paywall";
 import { color, radius, typography } from "@/ui/theme";
 
 // Planos. No plano Grátis é a tela de assinatura: três benefícios, a escolha
@@ -61,7 +60,7 @@ type Run = (action: () => Promise<boolean | void>, done: string | (() => void)) 
 export default function Plans() {
   const usage = usePlanUsage();
   const available = purchasesAvailable();
-  const store = useQuery({ queryKey: ["store"], queryFn: loadStore, enabled: available, staleTime: 5 * 60 * 1000 });
+  const store = useStore();
   const purchase = usePurchase();
   const premium = usage.data?.plan === "PREMIUM";
 
@@ -278,14 +277,6 @@ function Offer({ store, usage, run, busy, error, available, storeLoading, storeF
         <Button testID="plans-details-close" variant="secondary" label="Fechar" onPress={() => setDetails(false)} />
       </Sheet>
     </Screen>
-  );
-}
-
-function FooterLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
-  return (
-    <Pressable testID={testID} accessibilityRole="link" hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }} onPress={onPress} style={{ minHeight: 28, justifyContent: "center" }}>
-      <Text style={[pwText.support, { textDecorationLine: "underline" }]}>{label}</Text>
-    </Pressable>
   );
 }
 
