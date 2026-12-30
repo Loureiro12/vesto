@@ -39,7 +39,8 @@ async function countUsage(admin: SupabaseClient, userId: string, kind: UsageKind
     .eq("user_id", userId)
     .eq("kind", kind)
     .eq("counted", true);
-  if (since) query = query.gte("created_at", since);
+  // Na cota do mês a degustação fica de fora: ela só vale para o total da conta.
+  if (since) query = query.eq("trial", false).gte("created_at", since);
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
@@ -95,19 +96,23 @@ export async function checkTryon(admin: SupabaseClient, userId: string): Promise
   return { plan, allowance: tryonAllowance(plan, { usedThisMonth, usedEver, credits }) };
 }
 
-/** `counted: false` registra o custo sem gastar a cota do plano (prévia paga com crédito). */
-export type UsageRecord = CostInput & { kind: UsageKind; provider: string; counted?: boolean };
+/**
+ * `counted: false` registra o custo sem gastar a cota do plano (prévia paga com
+ * crédito). `trial: true` marca a degustação do Grátis, que não gasta a cota do mês.
+ */
+export type UsageRecord = CostInput & { kind: UsageKind; provider: string; counted?: boolean; trial?: boolean };
 
 /**
  * Grava uma chamada de IA. Falha aqui não derruba a resposta ao usuário, que
  * já recebeu o resultado: fica no log.
  */
 export async function recordUsage(admin: SupabaseClient, userId: string, record: UsageRecord): Promise<void> {
-  const { kind, provider, counted = true, ...cost } = record;
+  const { kind, provider, counted = true, trial = false, ...cost } = record;
   const { error } = await admin.from("usage_events").insert({
     user_id: userId,
     kind,
     counted,
+    trial,
     provider,
     model: cost.model ?? null,
     input_tokens: cost.inputTokens ?? 0,

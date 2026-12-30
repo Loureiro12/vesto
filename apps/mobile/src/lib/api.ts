@@ -365,7 +365,7 @@ export function usePlanUsage() {
     queryFn: async (): Promise<PlanUsage> => {
       const [subscription, events, tryonEver, ledger, items] = await Promise.all([
         supabase.from("subscriptions").select(SUBSCRIPTION_COLUMNS).maybeSingle<SubscriptionRow>(),
-        supabase.from("usage_events").select("kind").eq("counted", true).gte("created_at", monthStartIso()).returns<{ kind: UsageKind }[]>(),
+        supabase.from("usage_events").select("kind").eq("counted", true).eq("trial", false).gte("created_at", monthStartIso()).returns<{ kind: UsageKind }[]>(),
         supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("counted", true).eq("kind", "TRYON"),
         supabase.from("tryon_credit_ledger").select("delta").returns<{ delta: number }[]>(),
         supabase.from("wardrobe_items").select("id", { count: "exact", head: true }),

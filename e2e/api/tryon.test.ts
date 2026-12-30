@@ -130,8 +130,29 @@ describe("prévia do look em você", () => {
 
     const { data: ledger } = await user.supabase.from("tryon_credit_ledger").select("delta");
     expect((ledger ?? []).reduce((sum, row) => sum + row.delta, 0)).toBe(9);
-    const { data: events } = await user.supabase.from("usage_events").select("counted").eq("kind", "TRYON").order("created_at");
-    expect((events ?? []).map((event) => event.counted)).toEqual([true, true, false]);
+    const { data: events } = await user.supabase.from("usage_events").select("counted,trial").eq("kind", "TRYON").order("created_at");
+    expect(events).toEqual([
+      { counted: true, trial: true },
+      { counted: true, trial: true },
+      { counted: false, trial: false },
+    ]);
+  });
+
+  it("quem assina depois da degustação começa com a cota do Premium inteira", async () => {
+    const admin = adminClient();
+    const setPlan = (plan: "FREE" | "PREMIUM") => admin.from("subscriptions").upsert({ user_id: user.userId, plan }, { onConflict: "user_id" });
+
+    expect((await setPlan("PREMIUM")).error).toBeNull();
+    const premium = await user.call<GenerateTryonResponse>("generate-tryon", { lookId });
+    expect(premium.status, JSON.stringify(premium.body)).toBe(200);
+    expect(premium.body.usage).toEqual({ used: 1, limit: PLAN_LIMITS.PREMIUM.previewsPerMonth });
+
+    // De volta ao Grátis, a degustação já gasta não renasce.
+    await admin.from("tryon_credit_ledger").delete().eq("user_id", user.userId);
+    expect((await setPlan("FREE")).error).toBeNull();
+    const free = await user.call<ApiError>("generate-tryon", { lookId });
+    expect(free.status).toBe(429);
+    expect(free.body.error.code).toBe("PREVIEW_LIMIT_REACHED");
   });
 
   it("valida o corpo e recusa look inexistente", async () => {

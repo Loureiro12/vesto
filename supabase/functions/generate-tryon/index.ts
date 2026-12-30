@@ -131,8 +131,9 @@ serve(async (req) => {
       if (!paid) console.error(`generate-tryon ${preview.id}: crédito não debitado: ${spendError?.message ?? "sem saldo"}`);
     }
     await finish({ status: "READY", image_path: imagePath, ai_provider: provider.name, ai_model: output.model });
-    // Paga com crédito, a prévia fica fora da cota do plano (o custo é registrado igual).
-    await recordUsage(admin, userId, { kind: "TRYON", provider: provider.name, images: 1, counted: !paid });
+    // Paga com crédito, a prévia fica fora da cota do plano; a de degustação não
+    // desconta da cota do Premium de quem assinar depois. O custo é registrado igual.
+    await recordUsage(admin, userId, { kind: "TRYON", provider: provider.name, images: 1, counted: !paid, trial: allowance.source === "TRIAL" });
     return respond("READY", provider.name, output.model, null, allowance.source === "CREDIT" ? used : used + 1);
   } catch (error) {
     // A prévia nunca fica presa em PROCESSING.

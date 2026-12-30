@@ -124,9 +124,9 @@ export function effectivePlan(
 }
 
 export type TryonUsage = {
-  /** Prévias prontas no mês corrente. */
+  /** Prévias da cota do plano no mês corrente (sem degustação nem crédito). */
   usedThisMonth: number;
-  /** Prévias prontas desde a criação da conta. */
+  /** Prévias incluídas no plano desde a criação da conta (sem crédito). */
   usedEver: number;
   /** Saldo de créditos comprados. */
   credits: number;
