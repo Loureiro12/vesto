@@ -32,6 +32,8 @@ describe("limites", () => {
     }
     expect(PLAN_LIMITS.FREE.items).toBe(40);
     expect(PLAN_LIMITS.PREMIUM.items).toBeNull();
+    expect(monthlyLimit("FREE", "CLASSIFICATION")).toBe(30);
+    expect(monthlyLimit("PREMIUM", "CLASSIFICATION")).toBe(Infinity);
   });
 });
 

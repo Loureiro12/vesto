@@ -103,7 +103,8 @@ serve(async (req) => {
   if (!row.original_path) throw new HttpError(422, "ITEM_WITHOUT_PHOTO", "A peça não tem foto enviada.");
 
   // Cada foto classificada custa uma chamada ao modelo e uma imagem tratada,
-  // e tentar de novo também conta no limite mensal do plano.
+  // e tentar de novo também conta no limite mensal do Grátis. O Premium não tem
+  // esse limite, mas o uso é gravado do mesmo jeito, para o custo.
   const admin = adminClient();
   const quota = await checkQuota(admin, userId, "CLASSIFICATION");
   if (quota.blocked) return quota.blocked;

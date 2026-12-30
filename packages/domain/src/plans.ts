@@ -4,7 +4,8 @@
 //
 // O que se cobra é o uso de IA, que é o custo real: cada peça cadastrada gera
 // uma imagem tratada, cada geração de looks e cada análise é uma chamada ao
-// modelo. Nenhum recurso de IA é "ilimitado": o Premium tem tetos altos.
+// modelo. O Premium tem tetos altos em quase tudo; a exceção é o cadastro de
+// peças por foto, que não tem teto mensal nele.
 
 export const PLAN_IDS = ["FREE", "PREMIUM"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
@@ -26,8 +27,8 @@ export type PlanLimits = {
    * wardrobe_items_limit do banco aplica o mesmo número: mude nos dois lugares.
    */
   items: number | null;
-  /** Fotos classificadas no mês (tentar de novo também conta). */
-  classificationsPerMonth: number;
+  /** Fotos classificadas no mês (tentar de novo também conta). null = sem teto. */
+  classificationsPerMonth: number | null;
   generationsPerMonth: number;
   wishAnalysesPerMonth: number;
   storeSearchesPerMonth: number;
@@ -51,7 +52,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   },
   PREMIUM: {
     items: null,
-    classificationsPerMonth: 60,
+    classificationsPerMonth: null,
     generationsPerMonth: 30,
     wishAnalysesPerMonth: 30,
     storeSearchesPerMonth: 15,
@@ -61,12 +62,12 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   },
 };
 
-/** Limite mensal de cada tipo de uso. O provador tem regra própria (tryonAllowance). */
+/** Limite mensal de cada tipo de uso; Infinity quando o plano não tem teto. O provador tem regra própria (tryonAllowance). */
 export function monthlyLimit(plan: PlanId, kind: Exclude<UsageKind, "TRYON">): number {
   const limits = PLAN_LIMITS[plan];
   switch (kind) {
     case "CLASSIFICATION":
-      return limits.classificationsPerMonth;
+      return limits.classificationsPerMonth ?? Infinity;
     case "GENERATION":
       return limits.generationsPerMonth;
     case "WISH_ANALYSIS":

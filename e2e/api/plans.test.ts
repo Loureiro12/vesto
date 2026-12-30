@@ -47,6 +47,21 @@ describe("limites do plano Grátis", () => {
     expect(data?.status).toBe("FAILED");
   });
 
+  it("cadastro por foto para no teto do Grátis e não tem teto no Premium", async () => {
+    const other = await TestUser.create();
+    const past = Array.from({ length: 60 }, () => ({ user_id: other.userId, kind: "CLASSIFICATION" }));
+    expect((await admin.from("usage_events").insert(past)).error).toBeNull();
+    const itemId = await other.uploadPhoto("camisa-linho.jpg");
+    const blocked = await other.call<ApiError>("classify-item", { itemId });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe("CLASSIFICATION_LIMIT_REACHED");
+
+    expect((await admin.from("subscriptions").insert({ user_id: other.userId, plan: "PREMIUM" })).error).toBeNull();
+    const { status, body } = await other.call<{ status: string }>("classify-item", { itemId });
+    expect(status, JSON.stringify(body)).toBe(200);
+    expect(body.status).toBe("REVIEW_REQUIRED");
+  });
+
   it("o usuário lê o próprio uso, mas não escreve uso, assinatura nem créditos", async () => {
     const own = await user.supabase.from("usage_events").select("kind,cost_usd").eq("kind", "WISH_ANALYSIS");
     expect(own.data).toHaveLength(PLAN_LIMITS.FREE.wishAnalysesPerMonth);

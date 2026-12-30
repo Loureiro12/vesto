@@ -221,7 +221,7 @@ Das 36 telas do handoff, 35 estão no app. A 27 (Histórico) foi substituída pe
 | 33, 34 Referências de estilo | Até 12 imagens; a IA lê só as roupas e o app mostra o que elas têm em comum |
 | Lista de desejos (fora do handoff) | Peça por foto, descrição ou link; parecer, combinações com o guarda-roupa, busca em lojas e "Comprei" |
 
-Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage; limites de 20 categorias e 12 referências (triggers; o limite de 50 peças está suspenso por enquanto); 30 gerações e 20 prévias por mês (o limite de 60 classificações por mês também está suspenso por enquanto); composição do look; peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome limite. "Excluir conta e fotos" apaga o Storage e o usuário, e as tabelas saem em cascata.
+Regras aplicadas no backend: RLS por usuário em todas as tabelas e no Storage; limites de 20 categorias e 12 referências (triggers); limites de peças e de uso de IA por plano, em `packages/domain/src/plans.ts`; composição do look; peça obrigatória em todas as alternativas. Tentativa sem resultado ou com erro não consome limite. "Excluir conta e fotos" apaga o Storage e o usuário, e as tabelas saem em cascata.
 
 O motor de looks usa o perfil do usuário: estilos atual e desejado do DNA, cores evitadas, restrições, dress code (em ocasiões de trabalho), características das referências e motivos de descartes dos últimos 60 dias. No pedido, o usuário também pode escolher o tipo de look (`style`), que substitui o modo naquela geração, e escrever a ocasião com as próprias palavras (`occasion: "OTHER"` com `occasionText`).
 
