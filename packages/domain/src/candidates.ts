@@ -30,6 +30,7 @@ function exclusionReason(item: WardrobeItem, request: GenerateLooksRequest): Exc
   if (item.availability !== "AVAILABLE") return "UNAVAILABLE";
   // Conjuntos têm componentes vinculados e ainda não têm regra de composição.
   if (item.category === "FULL_BODY") return "FULL_BODY";
+  if ((request.relaxCategories as readonly string[] | undefined)?.includes(item.category)) return null;
   const [min, max] = formalityRange(request);
   if (item.formalityMax < min || item.formalityMin > max) return "OCCASION";
   // Acessórios não dependem de clima.

@@ -28,7 +28,6 @@ import {
   useLatestPreview,
   useLooks,
   usePreviewUsage,
-  useSetAvailability,
   useSignedUrls,
   useTryonProfile,
   useUpdateLook,
@@ -36,8 +35,9 @@ import {
   type SavedLook,
 } from "@/lib/api";
 import { Checkbox, Sheet, Tag } from "@/ui/forms";
-import { Button, Card, Centered, Chip, InfoBox, Photo, Row, Screen } from "@/ui/kit";
+import { Button, Card, Centered, Chip, InfoBox, Photo, Screen } from "@/ui/kit";
 import { ReportContent } from "@/ui/report";
+import { MissingLook } from "@/ui/missing-look";
 import { TryonLoading } from "@/ui/tryon-loading";
 import { openPaywall } from "@/lib/paywall";
 import { celebrateLook } from "@/lib/review";
@@ -76,7 +76,8 @@ export default function Look() {
   // Com clima automático o pedido leva a temperatura; sem ele, só a faixa.
   const weather = request.temperatureC === undefined ? CLIMATE_LABELS[request.climate] : `${Math.round(request.temperatureC)}°`;
   const context = `${occasionTitle(request, 18)} · ${PERIOD_LABELS[request.period]} · ${weather}`;
-  return data.looks.length === 0 ? <Missing data={data} context={context} /> : <Outfits data={data} context={context} initialLook={look} initialView={view === "tryon" ? "tryon" : "pieces"} autogen={autogen === "1"} />;
+  if (data.status === "MISSING_ITEMS") return <MissingLook data={data} context={context} />;
+  return data.looks.length === 0 ? <Failed context={context} /> : <Outfits data={data} context={context} initialLook={look} initialView={view === "tryon" ? "tryon" : "pieces"} autogen={autogen === "1"} />;
 }
 
 type LookView = "pieces" | "tryon";
@@ -493,65 +494,19 @@ function TryOn({ look, generationId, autogen, pieces }: { look: SavedLook; gener
   );
 }
 
-function Missing({ data, context }: { data: SavedGeneration; context: string }) {
-  const items = useItems();
-  const setAvailability = useSetAvailability();
-  const missing = data.missing_categories;
-  // Peças que resolveriam a falta só de serem marcadas como disponíveis.
-  const fixable = (items.data ?? []).filter(
-    (i) => i.status === "READY" && i.availability !== "AVAILABLE" && missing.some((m) => m.category === i.category && m.reason === "UNAVAILABLE"),
-  );
-  const failed = data.status === "FAILED";
-
+function Failed({ context }: { context: string }) {
   return (
     <Screen
       centeredTitle
       title={context}
       leading="back"
       onLeading={() => (router.canGoBack() ? router.back() : router.replace("/looks"))}
-      footer={
-        <>
-          {fixable.slice(0, 1).map((item) => (
-            <Button
-              key={item.id}
-              testID="mark-available"
-              label={`Marcar ${item.name?.toLowerCase()} como disponível`}
-              loading={setAvailability.isPending}
-              onPress={() => setAvailability.mutate({ id: item.id, availability: "AVAILABLE" }, { onSuccess: () => router.replace("/create-look") })}
-            />
-          ))}
-          <Button variant={fixable.length ? "secondary" : "primary"} label="Cadastrar outra peça" onPress={() => router.replace("/capture")} />
-          <Button variant="text" testID="change-occasion" label="Mudar a ocasião" onPress={() => router.replace("/create-look")} />
-        </>
-      }
+      footer={<Button label="Tentar de novo" testID="change-occasion" onPress={() => router.replace("/create-look")} />}
     >
       <Text testID="missing-title" style={[typography.headingXl, { color: color.text.primary, marginTop: 16 }]}>
-        {failed ? "Não conseguimos montar o look" : "Ainda não dá para montar este look"}
+        Não conseguimos montar o look
       </Text>
-      <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
-        {failed
-          ? "Algo deu errado na geração. Esta tentativa não consumiu o seu limite."
-          : "Não vamos inventar roupas. Falta pelo menos uma peça entre as que estão disponíveis."}
-      </Text>
-      {!failed && (
-        <Card>
-          {data.slot_options.map((slot) => (
-            <Row
-              key={slot.category}
-              label={CATEGORY_LABELS[slot.category]}
-              danger={slot.options === 0}
-              value={slot.options === 0 ? "Nenhum disponível" : `${slot.options} ${slot.options === 1 ? "opção" : "opções"}`}
-            />
-          ))}
-          <View style={{ paddingVertical: 14, gap: 4 }}>
-            {missing.map((m) => (
-              <Text key={m.category} style={[typography.bodySm, { color: color.text.secondary }]}>
-                {m.message}
-              </Text>
-            ))}
-          </View>
-        </Card>
-      )}
+      <Text style={[typography.bodyLg, { color: color.text.secondary }]}>Algo deu errado na geração. Esta tentativa não consumiu o seu limite.</Text>
     </Screen>
   );
 }

@@ -27,9 +27,10 @@ type Props = {
   pieces: LookLoadingPieces;
   /** Resumo do pedido, por exemplo "Trabalho · Tarde · Meu estilo". */
   summary: string;
+  title?: string;
 };
 
-export function LookLoading({ pieces, summary }: Props) {
+export function LookLoading({ pieces, summary, title = "Montando seus looks" }: Props) {
   const [reduceMotion, setReduceMotion] = useState(false);
   const [phrase, setPhrase] = useState(0);
 
@@ -64,7 +65,7 @@ export function LookLoading({ pieces, summary }: Props) {
       </View>
       <View style={{ gap: 6, alignItems: "center" }}>
         <Text testID="generating" style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>
-          Montando seus looks
+          {title}
         </Text>
         <View style={styles.phraseRow}>
           <Pulse still={reduceMotion} />

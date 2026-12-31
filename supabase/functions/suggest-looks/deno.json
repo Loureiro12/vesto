@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "@vesto/domain": "../../../packages/domain/src/index.ts",
+    "@vesto/ai": "../../../packages/ai/src/index.ts",
+    "zod": "npm:zod@^4.0.0",
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@^1.15.0",
+    "@anthropic-ai/sdk/": "npm:/@anthropic-ai/sdk@^1.15.0/",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2.120.0",
+    "@std/encoding/base64": "jsr:@std/encoding@^1.0.0/base64"
+  }
+}

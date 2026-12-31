@@ -17,6 +17,7 @@ export const USAGE_KINDS = [
   "WISH_ANALYSIS",
   "STORE_SEARCH",
   "WARDROBE_ANALYSIS",
+  "SUGGESTION",
   "TRYON",
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
@@ -33,6 +34,8 @@ export type PlanLimits = {
   wishAnalysesPerMonth: number;
   storeSearchesPerMonth: number;
   wardrobeAnalysesPerMonth: number;
+  /** Looks com peça faltando completados pela IA. Passou disso, a combinação sai por regra. */
+  suggestionsPerMonth: number;
   /** Prévias do provador por mês. null = o plano não tem cota mensal. */
   previewsPerMonth: number | null;
   /** Prévias de degustação, uma vez só na vida da conta (plano sem cota mensal). */
@@ -47,6 +50,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     wishAnalysesPerMonth: 3,
     storeSearchesPerMonth: 2,
     wardrobeAnalysesPerMonth: 1,
+    suggestionsPerMonth: 10,
     previewsPerMonth: null,
     previewsTrial: 2,
   },
@@ -57,6 +61,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     wishAnalysesPerMonth: 30,
     storeSearchesPerMonth: 15,
     wardrobeAnalysesPerMonth: 5,
+    suggestionsPerMonth: 10,
     previewsPerMonth: 10,
     previewsTrial: 0,
   },
@@ -76,6 +81,8 @@ export function monthlyLimit(plan: PlanId, kind: Exclude<UsageKind, "TRYON">): n
       return limits.storeSearchesPerMonth;
     case "WARDROBE_ANALYSIS":
       return limits.wardrobeAnalysesPerMonth;
+    case "SUGGESTION":
+      return limits.suggestionsPerMonth;
   }
 }
 

@@ -130,7 +130,7 @@ function Detail({ wish }: { wish: Wish }) {
       ) : attributes ? (
         <View style={styles.swatchRow}>
           <View style={[styles.swatch, { backgroundColor: attributes.colorPrimary.hex }]} />
-          <Text style={[typography.bodySm, { color: color.text.secondary, flex: 1 }]}>Sem foto. A análise foi feita pela descrição.</Text>
+          <Text style={[typography.bodySm, { color: color.text.secondary, flex: 1 }]}>{wish.verdict || !ready ? "Sem foto. A análise foi feita pela descrição." : "Sem foto. Peça sugerida para completar um look."}</Text>
         </View>
       ) : null}
 
@@ -144,7 +144,7 @@ function Detail({ wish }: { wish: Wish }) {
             {wish.page?.price ? ` · ${wish.page.price}` : ""}
           </Text>
         )}
-        {wish.description && attributes && (
+        {wish.description && wish.verdict && attributes && (
           <Text style={[typography.bodySm, { color: color.text.secondary }]}>Você descreveu: “{wish.description}”</Text>
         )}
         {bought && <Tag tone="dark" label="Você comprou esta peça" />}
@@ -171,7 +171,7 @@ function Detail({ wish }: { wish: Wish }) {
       {ready && fit && (
         <>
           <View testID="wish-verdict" style={styles.verdict}>
-            <Tag tone="light" label={WISH_VERDICT_LABELS[wish.verdict ?? "CONSIDER"]} />
+            <Tag tone="light" label={wish.verdict ? WISH_VERDICT_LABELS[wish.verdict] : "Sugestão do Vestory"} />
             <Text style={[typography.headingSm, { color: color.text.onPrimary, lineHeight: 27 }]}>{analysis.headline}</Text>
             <Text style={[typography.bodyLg, { color: color.text.onPrimaryMuted }]}>{analysis.summary}</Text>
             <View style={styles.stats}>
@@ -181,7 +181,7 @@ function Detail({ wish }: { wish: Wish }) {
             </View>
           </View>
 
-          <ReportContent target="WISH" targetId={wish.id} label="Denunciar este parecer" />
+          {wish.verdict && <ReportContent target="WISH" targetId={wish.id} label="Denunciar este parecer" />}
 
           {fit.wardrobeCount < 8 && (
             <InfoBox>
@@ -252,7 +252,7 @@ function Detail({ wish }: { wish: Wish }) {
             </Card>
           </View>
 
-          <Button testID="wish-reanalyze" variant="secondary" label="Analisar de novo" onPress={analyze} />
+          <Button testID="wish-reanalyze" variant="secondary" label={wish.verdict ? "Analisar de novo" : "Pedir a análise completa"} onPress={analyze} />
           <Button testID="wish-remove" variant="danger" label="Remover da lista" onPress={confirmRemove} />
         </>
       )}

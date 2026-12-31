@@ -52,6 +52,13 @@ import {
   type ParsedWish,
   type WishRow,
   type WishSource,
+  AVOID_COLORS,
+  catalogPiece,
+  computeWishFit,
+  rowToWardrobeItem,
+  type SuggestLooksResponse,
+  type SuggestedLook,
+  type WardrobeItem,
   type FeedbackTopic,
   type ReportReason,
   type ReportTarget,
@@ -92,6 +99,7 @@ export async function requireAiConsent(): Promise<void> {
 const TRACKED: Record<string, string> = {
   "classify-item": "peca_classificada",
   "generate-looks": "look_gerado",
+  "suggest-looks": "sugestao_montada",
   "generate-tryon": "previa_gerada",
   "tryon-photo": "foto_provador_enviada",
   "analyze-wish": "desejo_analisado",
@@ -436,6 +444,8 @@ export type SavedGeneration = {
   missing_categories: MissingCategory[];
   slot_options: { category: MissingCategory["category"]; options: number }[];
   limitations: string[];
+  /** Combinações com peças do catálogo, quando faltou peça (parseSuggestions). */
+  suggestions: unknown;
   looks: SavedLook[];
 };
 
@@ -447,7 +457,7 @@ export function useGeneration(id: string) {
       const { data, error } = await supabase
         .from("look_generations")
         .select(
-          "id,request,status,missing_categories,slot_options,limitations," +
+          "id,request,status,missing_categories,slot_options,limitations,suggestions," +
             "looks(id,type,name,explanation,styling_tips,favorited,worn_at,dismissed_at," +
             "look_items(item_id,slot,position),look_category_links(category_id))",
         )
@@ -456,6 +466,30 @@ export function useGeneration(id: string) {
       if (error) throw new Error(error.message);
       return data;
     },
+  });
+}
+
+/** Look com peça faltando: completa com peças do catálogo. Não gasta geração. */
+export function useSuggestLooks(generationId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => invoke<SuggestLooksResponse>("suggest-looks", { generationId }),
+    onSuccess: ({ looks }) =>
+      client.setQueryData<SavedGeneration>(keys.generation(generationId), (saved) => saved && { ...saved, suggestions: looks }),
+  });
+}
+
+/** "Trocar a sugestão": a tela muda na hora e a escolha fica gravada. */
+export function useSaveSuggestions(generationId: string) {
+  const client = useQueryClient();
+  const key = keys.generation(generationId);
+  return useMutation({
+    mutationFn: async (looks: SuggestedLook[]) => {
+      const { error } = await supabase.from("look_generations").update({ suggestions: looks }).eq("id", generationId);
+      if (error) throw new Error("Não foi possível guardar a troca. Verifique a conexão e tente de novo.");
+    },
+    onMutate: (looks) => client.setQueryData<SavedGeneration>(key, (saved) => saved && { ...saved, suggestions: looks }),
+    onError: () => client.invalidateQueries({ queryKey: key }),
   });
 }
 
@@ -976,6 +1010,73 @@ export function useAddWish() {
       });
       return data.id;
     },
+  });
+}
+
+/**
+ * "Quero comprar" de uma peça sugerida. A ficha dela já é conhecida, então o
+ * desejo nasce pronto, com as medidas feitas aqui, sem gastar uma análise. O
+ * parecer da IA continua disponível no detalhe. Devolve os ids, na ordem.
+ */
+export function useAddCatalogWishes() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (catalogIds: string[]): Promise<string[]> => {
+      const [items, profile, wishes] = await Promise.all([
+        supabase.from("wardrobe_items").select(ITEM_COLUMNS).eq("status", "READY").returns<WardrobeItemRow[]>(),
+        supabase.from("profiles").select("avoided_colors,style_current,style_desired").maybeSingle<{ avoided_colors: string[]; style_current: unknown; style_desired: unknown }>(),
+        supabase.from("wishlist_items").select("id,description").is("purchased_at", null).eq("status", "READY").returns<{ id: string; description: string | null }[]>(),
+      ]);
+      if (items.error || profile.error || wishes.error) throw new Error("Não foi possível salvar. Verifique a conexão e tente de novo.");
+      const wardrobe = (items.data ?? []).map(rowToWardrobeItem).filter((i): i is WardrobeItem => i !== null);
+      const affinities = (value: unknown) => (value && Object.keys(value).length > 0 ? (value as Affinities) : null);
+      const fitContext = {
+        current: affinities(profile.data?.style_current),
+        desired: affinities(profile.data?.style_desired),
+        avoidedColors: (profile.data?.avoided_colors ?? []).filter((code) => AVOID_COLORS.some((c) => c.code === code)),
+      };
+      const ids: string[] = [];
+      for (const catalogId of catalogIds) {
+        const attributes = catalogPiece(catalogId)?.attributes;
+        if (!attributes) continue;
+        const existing = wishes.data?.find((w) => w.description === attributes.name);
+        if (existing) {
+          ids.push(existing.id);
+          continue;
+        }
+        const fit = computeWishFit(attributes, wardrobe, fitContext);
+        const { data, error } = await supabase
+          .from("wishlist_items")
+          .insert({
+            source: "TEXT",
+            status: "READY",
+            description: attributes.name,
+            attributes,
+            fit,
+            analysis: {
+              headline: "Completa o seu look",
+              summary: "Uma peça básica, sugerida para o look que você pediu.",
+              reasons: fit.fillsGap ? ["Cobre uma categoria com pouca opção no seu guarda-roupa."] : [],
+              cautions: [],
+              outfits: [],
+              searchQuery: `${attributes.name.toLowerCase()} masculino`,
+            },
+          })
+          .select("id")
+          .single<{ id: string }>();
+        if (error) {
+          throw new Error(
+            error.message.includes("WISHLIST_LIMIT_REACHED")
+              ? `Sua lista chegou ao limite de ${WISH_LIMITS.items} peças. Remova uma para adicionar outra.`
+              : "Não foi possível salvar o desejo. Verifique a conexão e tente de novo.",
+          );
+        }
+        ids.push(data.id);
+      }
+      if (ids.length === 0) throw new Error("Esta peça não está mais disponível.");
+      return ids;
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.wishes }),
   });
 }
 

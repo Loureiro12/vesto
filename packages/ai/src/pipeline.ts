@@ -86,15 +86,18 @@ export async function buildLooks(
   request: GenerateLooksRequest,
   items: WardrobeItem[],
   context?: LookContext,
+  /** Ids das peças do catálogo, quando o look é uma sugestão com peças que faltam. */
+  suggestedIds?: ReadonlySet<string>,
 ): Promise<BuildLooksResult> {
   const candidates: Candidate[] = items.map((item, index) => ({ ...item, ref: `p${index + 1}` }));
   const requiredRef = candidates.find((c) => c.id === request.requiredItemId)?.ref;
+  const suggestedRefs = suggestedIds ? candidates.filter((c) => suggestedIds.has(c.id)).map((c) => c.ref) : undefined;
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
   let feedback: string[] | undefined;
   let model: string | null = null;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const response = await provider.proposeLooks({ request, candidates, requiredRef, feedback, context });
+    const response = await provider.proposeLooks({ request, candidates, requiredRef, suggestedRefs, feedback, context });
     model = response.model;
     usage.inputTokens += response.usage.inputTokens;
     usage.outputTokens += response.usage.outputTokens;

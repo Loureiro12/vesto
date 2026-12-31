@@ -111,9 +111,9 @@ export function ProgressBar({ value, height = 8 }: { value: number; height?: num
   );
 }
 
-export function Tag({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "warning" | "dark" | "light" }) {
-  const background = { neutral: color.surface.selected, warning: color.feedback.warningBg, dark: color.dark.background, light: color.background.primary }[tone];
-  const foreground = { neutral: color.text.onSelected, warning: color.feedback.warningText, dark: color.dark.text, light: color.text.primary }[tone];
+export function Tag({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "warning" | "dark" | "light" | "brand" }) {
+  const background = { neutral: color.surface.selected, warning: color.feedback.warningBg, dark: color.dark.background, light: color.background.primary, brand: color.brand.primary }[tone];
+  const foreground = { neutral: color.text.onSelected, warning: color.feedback.warningText, dark: color.dark.text, light: color.text.primary, brand: color.text.onPrimary }[tone];
   return (
     <View style={{ backgroundColor: background, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, alignSelf: "flex-start" }}>
       <Text style={[typography.tag, { color: foreground }]}>{label}</Text>

@@ -114,6 +114,20 @@ Nunca invente, sugira comprar ou cite uma peça que não esteja na lista como pa
 Texto
 Escreva em português do Brasil, falando com o usuário por "você", em tom direto e próximo, sem jargão de moda. O nome do look tem até quatro palavras. A explicação diz em duas ou três frases por que aquele look funciona para o pedido dele, citando as peças pelo nome. Sempre que couber, deixe claro o princípio por trás da escolha (por exemplo, por que aquelas cores combinam ou o que deixa o conjunto mais arrumado), para ele conseguir repetir sozinho: o objetivo é dar autonomia, não fazer com que dependa do app. As dicas são práticas e específicas daquelas peças, como dobrar a manga ou qual botão deixar aberto.`;
 
+/**
+ * Mesmo stylist, com peça faltando: parte da lista são sugestões do app. O
+ * trecho vem no fim porque corrige duas regras de cima (todas as peças são
+ * dele; não citar peça que ele não tem).
+ */
+export const LOOKS_SUGGESTION_SYSTEM = `${LOOKS_SYSTEM}
+
+Neste pedido faltam peças
+O guarda-roupa dele não tem alguma das categorias obrigatórias, então o sistema completou a lista com peças básicas que ele ainda NÃO tem, marcadas com "SUGESTÃO". O look serve para ele ver como ficaria e decidir o que cadastrar ou comprar. Muda isto em relação ao que está acima:
+- As peças marcadas podem entrar no look, no slot da própria categoria. As outras são dele: parta delas e escolha as sugestões que mais as valorizam.
+- Varie as sugestões entre as alternativas, para ele ver caminhos diferentes, sempre peças que rendam outros looks.
+- No texto, nunca diga "sua" ou "seu" para uma peça marcada. A explicação tem no máximo duas frases curtas e diz por que as sugestões combinam com as peças dele ou, se todas forem sugestões, por que funcionam juntas e com o estilo que ele quer.
+- Não fale em preço, marca ou loja, não insista na compra e deixe limitations vazio.`;
+
 function topStyles(affinities: Partial<Record<Style, number>>): string {
   const top = (Object.entries(affinities) as [Style, number][])
     .filter(([, score]) => score >= 0.5)
@@ -135,7 +149,7 @@ function describeCandidate(c: Candidate): string {
 }
 
 export function buildLooksUserMessage(input: ProposeLooksInput): string {
-  const { request, candidates, requiredRef, feedback } = input;
+  const { request, candidates, requiredRef, suggestedRefs, feedback } = input;
   const [min, max] = formalityRange(request);
   const temperature = request.temperatureC === undefined ? "" : `, ${Math.round(request.temperatureC)}°C`;
   const styles = (list: Style[]) => list.map((s) => `${s} (${STYLE_LABELS[s]})`).join(", ");
@@ -180,7 +194,16 @@ export function buildLooksUserMessage(input: ProposeLooksInput): string {
       if (references.liked.length > 0) lines.push(`- O que ele marcou que gosta nelas: ${references.liked.join(", ")}`);
     }
   }
-  lines.push("", `Peças disponíveis (${candidates.length})`, ...candidates.map(describeCandidate));
+  if (request.relaxCategories?.length) {
+    const released = request.relaxCategories.map((c) => CATEGORY_LABELS[c].toLowerCase()).join(", ");
+    lines.push("", `Ele sabe que as peças de ${released} fogem do clima ou da ocasião e quis usar mesmo assim. Escolha a que melhor funciona e ajude a compensar nas dicas.`);
+  }
+  const suggested = new Set(suggestedRefs);
+  lines.push(
+    "",
+    `Peças disponíveis (${candidates.length})`,
+    ...candidates.map((c) => describeCandidate(c) + (suggested.has(c.ref) ? " | SUGESTÃO (ele ainda não tem)" : "")),
+  );
   if (feedback && feedback.length > 0) {
     lines.push(
       "",

@@ -9,6 +9,8 @@ export * from "./style-gap.ts";
 export * from "./wishlist.ts";
 export * from "./evolution.ts";
 export * from "./wardrobe-analysis.ts";
+export * from "./catalog.ts";
+export * from "./suggestions.ts";
 export * from "./plans.ts";
 export * from "./revenuecat.ts";
 export * from "./email.ts";

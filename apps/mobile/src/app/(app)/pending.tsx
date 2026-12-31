@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { thumbnailOf, type WardrobeItemRow } from "@vesto/domain";
 import { ApiError, useDeleteItem, useItems, useRetryItem, useSignedUrls } from "@/lib/api";
+import { captureHref, leaveItems, setResumeLook } from "@/lib/resume-look";
 import { Button, Photo, Screen } from "@/ui/kit";
 import { TourHint } from "@/ui/tour";
 import { color, radius, size, typography } from "@/ui/theme";
@@ -41,7 +42,7 @@ export default function Pending() {
   // Quando a última pendência é resolvida, não há mais o que mostrar aqui.
   useEffect(() => {
     if (pending.length > 0) hadPending.current = true;
-    else if (hadPending.current && items.isSuccess) router.replace("/wardrobe");
+    else if (hadPending.current && items.isSuccess) leaveItems();
   }, [pending.length, items.isSuccess]);
 
   const retryItem = useRetryItem();
@@ -59,7 +60,7 @@ export default function Pending() {
 
   // Só quando a foto nem chegou a ser enviada: não há o que reprocessar.
   const retake = (item: WardrobeItemRow) =>
-    deleteItem.mutate(item, { onSuccess: () => router.replace("/capture") });
+    deleteItem.mutate(item, { onSuccess: () => router.replace(captureHref()) });
 
   const discard = (item: WardrobeItemRow) =>
     Alert.alert("Descartar esta foto?", "A peça não será cadastrada.", [
@@ -71,8 +72,11 @@ export default function Pending() {
     <Screen
       title="Pendências"
       leading="back"
-      onLeading={() => router.replace("/wardrobe")}
-      footer={<Button variant="secondary" testID="add-more" label="Cadastrar mais peças" onPress={() => router.replace("/capture")} />}
+      onLeading={() => {
+        setResumeLook(null);
+        router.replace("/wardrobe");
+      }}
+      footer={<Button variant="secondary" testID="add-more" label="Cadastrar mais peças" onPress={() => router.replace(captureHref())} />}
     >
       <TourHint>
         Cada foto passa por aqui: o app prepara a imagem e identifica a peça. Quando aparecer “Pronta para revisão”, toque nela para conferir e confirmar.

@@ -54,6 +54,8 @@ const LIMIT_MESSAGES: Record<Exclude<UsageKind, "TRYON">, [code: string, what: s
   WISH_ANALYSIS: ["WISH_ANALYSIS_LIMIT_REACHED", "as análises de compra"],
   STORE_SEARCH: ["STORE_SEARCH_LIMIT_REACHED", "as buscas em lojas"],
   WARDROBE_ANALYSIS: ["ANALYSIS_LIMIT_REACHED", "as análises do guarda-roupa"],
+  // Nunca chega ao usuário: suggest-looks monta por regra quando o limite acaba.
+  SUGGESTION: ["SUGGESTION_LIMIT_REACHED", "as sugestões de look"],
 };
 
 /**

@@ -1,9 +1,10 @@
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { createManualItem, requireAiConsent, useItems, usePlanUsage } from "@/lib/api";
+import { setResumeLook } from "@/lib/resume-look";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
 import { addPhotos, type PickedPhoto } from "@/lib/upload";
 import { Button, Screen } from "@/ui/kit";
@@ -68,6 +69,9 @@ function GuideIllustration() {
 type Busy = "camera" | "gallery" | "samples" | "manual" | null;
 
 export default function Capture() {
+  // Veio de um look com peça faltando: depois do cadastro, volta para ele.
+  const { look } = useLocalSearchParams<{ look?: string }>();
+  useEffect(() => setResumeLook(look ?? null), [look]);
   const items = useItems();
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<{ message: string; settings?: boolean } | null>(null);

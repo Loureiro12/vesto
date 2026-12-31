@@ -28,6 +28,8 @@ export type ProposeLooksInput = {
   candidates: Candidate[];
   /** Ref da peça obrigatória, quando houver. */
   requiredRef?: string;
+  /** Refs de peças que o usuário ainda não tem: o look é uma sugestão com elas. */
+  suggestedRefs?: string[];
   /** Preferências do perfil e histórico de descartes. */
   context?: LookContext;
   /** Problemas da tentativa anterior, para o modelo corrigir. */

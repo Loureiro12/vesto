@@ -15,6 +15,7 @@ import {
   OUTFIT_TYPES,
   PATTERNS,
   PERIODS,
+  REQUIRED_SLOTS,
   SLOTS,
   STYLES,
   STYLE_FORMALITY_SLACK,
@@ -102,6 +103,8 @@ export const GenerateLooksRequestSchema = z.object({
   temperatureC: z.number().min(-30).max(55).optional(),
   period: z.enum(PERIODS),
   requiredItemId: z.uuid().optional(),
+  /** "Usar mesmo assim": categorias em que o usuário aceitou peças fora do clima ou da ocasião. */
+  relaxCategories: z.array(z.enum(REQUIRED_SLOTS)).max(3).optional(),
   note: z.string().trim().max(LIMITS.noteMaxLength).optional(),
   profile: StyleProfileSchema.default(DEFAULT_STYLE_PROFILE),
 });

@@ -42,14 +42,15 @@ const KINDS = {
   WISH_ANALYSIS: "Análise de compra",
   STORE_SEARCH: "Busca em lojas",
   WARDROBE_ANALYSIS: "Análise do guarda-roupa",
+  SUGGESTION: "Sugestão de look",
   TRYON: "Provador virtual",
 };
 // Tetos de cada plano. Cópia de PLAN_LIMITS em packages/domain/src/plans.ts, que
 // é o que o servidor aplica: mudou lá, mude aqui. null = sem teto.
 const PLAN_NAMES = { FREE: "Grátis", PREMIUM: "Premium" };
 const PLAN_LIMITS = {
-  FREE: { items: 40, CLASSIFICATION: 30, GENERATION: 5, WISH_ANALYSIS: 3, STORE_SEARCH: 2, WARDROBE_ANALYSIS: 1, previewsPerMonth: null, previewsTrial: 2 },
-  PREMIUM: { items: null, CLASSIFICATION: null, GENERATION: 30, WISH_ANALYSIS: 30, STORE_SEARCH: 15, WARDROBE_ANALYSIS: 5, previewsPerMonth: 10, previewsTrial: 0 },
+  FREE: { items: 40, CLASSIFICATION: 30, GENERATION: 5, WISH_ANALYSIS: 3, STORE_SEARCH: 2, WARDROBE_ANALYSIS: 1, SUGGESTION: 10, previewsPerMonth: null, previewsTrial: 2 },
+  PREMIUM: { items: null, CLASSIFICATION: null, GENERATION: 30, WISH_ANALYSIS: 30, STORE_SEARCH: 15, WARDROBE_ANALYSIS: 5, SUGGESTION: 10, previewsPerMonth: 10, previewsTrial: 0 },
 };
 const STATUS = { ACTIVE: "Ativa", TRIAL: "Em teste", GRACE: "Cobrança pendente", CANCELLED: "Cancelada", EXPIRED: "Vencida" };
 const EVENTS = {

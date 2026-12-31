@@ -32,6 +32,7 @@ import {
   type WardrobeItemRow,
 } from "@vesto/domain";
 import { useConfirmItem, useDeleteItem, useItems, useRevertItemImage, useSignedUrls } from "@/lib/api";
+import { captureHref, leaveItems } from "@/lib/resume-look";
 import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Preload, Row, Screen } from "@/ui/kit";
 import { TourHint } from "@/ui/tour";
@@ -225,7 +226,8 @@ function Review({ id }: { id: string }) {
           // Edição de uma peça já confirmada: volta para o detalhe.
           if (item.status === "READY" && router.canGoBack()) return router.back();
           const next = queue.find((i) => i.id !== item.id);
-          router.replace(next ? `/review/${next.id}` : "/wardrobe");
+          if (next) router.replace(`/review/${next.id}`);
+          else leaveItems();
         },
         onError: (e) => setError(e.message),
       },
@@ -258,7 +260,7 @@ function Review({ id }: { id: string }) {
               label="Refazer a foto"
               loading={deleteItem.isPending}
               disabled={confirm.isPending}
-              onPress={() => deleteItem.mutate(item, { onSuccess: () => router.replace("/capture") })}
+              onPress={() => deleteItem.mutate(item, { onSuccess: () => router.replace(captureHref()) })}
             />
           )}
         </>

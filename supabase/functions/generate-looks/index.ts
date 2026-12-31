@@ -1,99 +1,23 @@
 import { AiError, buildLooks, createProvider } from "@vesto/ai";
 import {
-  AVOID_COLORS,
-  AffinitiesSchema,
-  DRESS_CODE_LABELS,
-  EMPTY_LOOK_CONTEXT,
   GenerateLooksRequestSchema,
-  OCCASION_LABELS,
-  RESTRICTION_LABELS,
-  blendWithReferences,
-  styleProfileFromDna,
-  summarizeDismissals,
-  summarizeReferences,
-  type Affinities,
-  type ReferenceIntent,
-  type DressCode,
-  type LookContext,
-  type Occasion,
-  type Restriction,
   ITEM_COLUMNS,
   RequiredItemError,
   rowToWardrobeItem,
   selectCandidates,
+  styleProfileFromDna,
   type GenerateLooksResponse,
   type WardrobeItem,
   type WardrobeItemRow,
 } from "@vesto/domain";
-import { HttpError, aiErrorResponse, authenticate, json, readJson, serve, type Session } from "../_shared/http.ts";
+import { HttpError, aiErrorResponse, authenticate, json, readJson, serve } from "../_shared/http.ts";
+import { loadLookContext } from "../_shared/look-context.ts";
 import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/generate-looks
 // O backend filtra as peças candidatas, o Claude escolhe e explica as
 // combinações, e o backend valida IDs e composição antes de gravar.
 // Só geração bem-sucedida conta no limite mensal.
-
-type ProfileRow = {
-  dress_code: string | null;
-  avoided_colors: string[];
-  restrictions: string[];
-  style_current: unknown;
-  style_desired: unknown;
-};
-
-type ReferenceRow = { traits: string[]; style_affinities: unknown; intent: ReferenceIntent; liked: string[] };
-
-/** Preferências do perfil, referências de estilo e descartes dos últimos 60 dias. */
-async function loadContext(supabase: Session["supabase"], occasion: Occasion) {
-  const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
-  const [profile, references, dismissed] = await Promise.all([
-    supabase.from("profiles").select("dress_code,avoided_colors,restrictions,style_current,style_desired").maybeSingle<ProfileRow>(),
-    supabase.from("style_references").select("traits,style_affinities,intent,liked").eq("status", "READY").returns<ReferenceRow[]>(),
-    supabase
-      .from("looks")
-      .select("dismiss_reasons,look_generations(request)")
-      .gte("dismissed_at", since)
-      .returns<{ dismiss_reasons: string[]; look_generations: { request: { occasion?: Occasion } } | null }[]>(),
-  ]);
-  if (profile.error) throw profile.error;
-  if (references.error) throw references.error;
-  if (dismissed.error) throw dismissed.error;
-
-  const row = profile.data;
-  // Afinidades fora do formato viram vazio: a referência ainda conta pelas características.
-  const refs = (references.data ?? []).map((r) => {
-    const affinities = AffinitiesSchema.safeParse(r.style_affinities);
-    return { ...r, style_affinities: (affinities.success ? affinities.data : {}) as Affinities };
-  });
-  const current = AffinitiesSchema.safeParse(row?.style_current);
-  const desired = AffinitiesSchema.safeParse(row?.style_desired);
-  const hasDna = current.success && desired.success && Object.keys(desired.data).length > 0;
-  const workOccasion = occasion === "WORK" || occasion === "MEETING";
-
-  const look: LookContext = row
-    ? {
-        avoidedColors: row.avoided_colors.flatMap((code) => AVOID_COLORS.find((c) => c.code === code)?.label ?? []),
-        restrictions: row.restrictions.flatMap((code) => RESTRICTION_LABELS[code as Restriction] ?? []),
-        dressCode: workOccasion && row.dress_code ? (DRESS_CODE_LABELS[row.dress_code as DressCode] ?? null) : null,
-        references: summarizeReferences(refs),
-        dismissalFeedback: summarizeDismissals(
-          (dismissed.data ?? []).map((d) => ({
-            occasion: OCCASION_LABELS[d.look_generations?.request.occasion ?? "OTHER"] ?? "outra ocasião",
-            reasons: d.dismiss_reasons,
-          })),
-        ),
-      }
-    : EMPTY_LOOK_CONTEXT;
-  // As referências puxam a direção de estilo do pedido: as do estilo desejado
-  // ajustam o DNA desejado, e as do atual, o atual. O DNA gravado não muda.
-  const dna = hasDna
-    ? {
-        current: blendWithReferences(current.data, refs.filter((r) => r.intent === "CURRENT")),
-        desired: blendWithReferences(desired.data, refs.filter((r) => r.intent === "DESIRED")),
-      }
-    : null;
-  return { look, dna };
-}
 
 serve(async (req) => {
   const { supabase, userId } = await authenticate(req);
@@ -104,7 +28,7 @@ serve(async (req) => {
     throw new HttpError(400, "INVALID_BODY", `${issue?.path.join(".") || "corpo"}: ${issue?.message ?? "inválido"}`);
   }
   const request = parsed.data;
-  const context = await loadContext(supabase, request.occasion);
+  const context = await loadLookContext(supabase, request.occasion);
   // O perfil de estilo vem do DNA gravado no onboarding; o corpo da requisição
   // só vale quando o chamador manda um perfil explícito.
   if (!(body as { profile?: unknown } | null)?.profile) {

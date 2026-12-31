@@ -80,6 +80,19 @@ apague a linha `AI_PROVIDER=fake` e reinicie `pnpm functions`. Sem chave e sem `
 | Classificação da foto | `claude-haiku-5-5` | `ANTHROPIC_CLASSIFY_MODEL` |
 | Geração de looks | `claude-sonnet-5-5` | `ANTHROPIC_LOOKS_MODEL`, `ANTHROPIC_LOOKS_EFFORT` (padrão `low`) |
 
+### Look com peça faltando
+
+Quando falta peça para o pedido, `generate-looks` grava a tentativa como `MISSING_ITEMS` (sem gastar geração) e o app (`apps/mobile/src/ui/missing-look.tsx`) mostra, conforme o guarda-roupa de agora:
+
+- **Faltam uma ou duas peças:** as da pessoa, completadas com peças do catálogo (`packages/domain/src/catalog.ts`). Cada sugestão pode ser fotografada, salva nos desejos ou trocada.
+- **Nenhuma peça:** um look inteiro sugerido, como lista do que cadastrar.
+- **A peça existe, mas foi barrada** pelo clima, pela ocasião ou por estar indisponível: "Usar mesmo assim" refaz o pedido com `relaxCategories`.
+- **Nada mais falta:** gerar o look de verdade.
+
+As combinações vêm de `suggest-looks`, com limite próprio (`suggestionsPerMonth`, em `packages/domain/src/plans.ts`); sem limite ou sem IA, `basicSuggestion` monta uma por regra. Ficam em `look_generations.suggestions`. Salvar nos desejos não gasta análise. As fotos do catálogo entram em `apps/mobile/src/lib/catalog-images.ts`; sem foto, o app desenha a peça.
+
+Para publicar: `supabase db push` e `supabase functions deploy suggest-looks generate-looks`.
+
 ### Provador virtual ("look em você")
 
 O Claude não gera imagens, então a prévia do look no corpo usa o Gemini (família Nano Banana), que recebe a foto do usuário e as fotos das peças na mesma chamada. O `.env.example` vem com `IMAGE_PROVIDER=fake`, que devolve a própria foto enviada, sem vestir nada.

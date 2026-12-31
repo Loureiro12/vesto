@@ -6,6 +6,7 @@ import {
   CLASSIFY_SYSTEM,
   CLASSIFY_USER,
   LOOKS_SYSTEM,
+  LOOKS_SUGGESTION_SYSTEM,
   PHOTO_CHECK_SYSTEM,
   PHOTO_CHECK_USER,
   REFERENCE_SYSTEM,
@@ -219,7 +220,7 @@ export class AnthropicProvider implements AiProvider {
         max_tokens: 8000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        system: LOOKS_SYSTEM,
+        system: input.suggestedRefs ? LOOKS_SUGGESTION_SYSTEM : LOOKS_SYSTEM,
         output_config: { effort: this.looksEffort, format: betaZodOutputFormat(AiLooksSchema) },
         messages: [{ role: "user", content: buildLooksUserMessage(input) }],
       });
