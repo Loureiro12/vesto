@@ -367,6 +367,31 @@ function imageAlert(health) {
   return box;
 }
 
+/** Confere se o alerta por e-mail está configurado, sem esperar uma falha de verdade. */
+function alertTest() {
+  const status = h("span", { role: "status" });
+  const button = h(
+    "button",
+    {
+      class: "botao-texto",
+      onclick: async () => {
+        button.disabled = true;
+        status.textContent = "Enviando…";
+        try {
+          const { recipients } = await callFunction("test-image-alert");
+          status.textContent = `Enviado para ${plural(recipients, "endereço", "endereços")}. Confira a caixa de entrada e o spam.`;
+        } catch (error) {
+          if (error.code === "SIGNED_OUT") return void route();
+          status.textContent = error.message;
+        }
+        button.disabled = false;
+      },
+    },
+    "Enviar e-mail de teste",
+  );
+  return h("p", { class: "apoio" }, "Alerta por e-mail quando as imagens param de ser geradas. ", button, " ", status);
+}
+
 async function overview() {
   let days = 30;
   const [data, daily, images] = await Promise.all([rpc("admin_overview"), rpc("admin_daily", { p_days: 90 }), imageHealth()]);
@@ -444,6 +469,7 @@ async function overview() {
         "Nenhum uso de IA nos últimos 30 dias.",
       ),
       h("p", { class: "apoio" }, "Custos estimados em dólar pelos preços de tabela dos fornecedores no momento de cada chamada. A fatura de cada fornecedor é a referência."),
+      alertTest(),
     ],
   );
 }

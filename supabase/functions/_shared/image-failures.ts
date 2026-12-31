@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AiError } from "@vesto/ai";
+import { alertInBackground } from "./image-alert.ts";
 
 // Registro das falhas do gerador de imagens (tabela image_failures), que
-// alimenta o aviso do painel e a fila de retry-item-images. Nada aqui lança
+// alimenta o aviso do painel, o alerta por e-mail e a fila de retry-item-images. Nada aqui lança
 // erro: um registro que falha não pode derrubar o pedido da pessoa.
 
 export type ImageFailure = { code: string; message: string };
@@ -22,6 +23,7 @@ export async function recordItemFailure(admin: SupabaseClient, userId: string, i
     { onConflict: "item_id" },
   );
   if (error) console.error(`image_failures da peça ${itemId} não gravado: ${error.message}`);
+  else alertInBackground(admin);
 }
 
 /** A imagem da peça saiu: tira da fila, se estava nela. */
@@ -37,4 +39,5 @@ export async function resolveItemFailure(admin: SupabaseClient, itemId: string):
 export async function recordTryonFailure(admin: SupabaseClient, userId: string, failure: ImageFailure): Promise<void> {
   const { error } = await admin.from("image_failures").insert({ user_id: userId, kind: "TRYON", ...failure });
   if (error) console.error(`image_failures do provador não gravado: ${error.message}`);
+  else alertInBackground(admin);
 }
