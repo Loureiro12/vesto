@@ -649,7 +649,7 @@ appId: host.exp.Exponent
     visible:
       id: "missing-title"
     timeout: 60000
-- assertVisible: ".*Nenhum disponível.*"
+- assertVisible: "Você tem a peça que falta"
 - tapOn:
     id: "nav-back"
 
