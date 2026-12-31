@@ -12,12 +12,12 @@ import {
 } from "@vesto/domain";
 import { HttpError, aiErrorResponse, authenticate, json, readJson, serve } from "../_shared/http.ts";
 import { loadLookContext } from "../_shared/look-context.ts";
-import { adminClient, checkQuota, recordUsage } from "../_shared/plan.ts";
+import { adminClient, checkQuota, isFirstUse, recordUsage } from "../_shared/plan.ts";
 
 // POST /functions/v1/generate-looks
 // O backend filtra as peças candidatas, o Claude escolhe e explica as
 // combinações, e o backend valida IDs e composição antes de gravar.
-// Só geração bem-sucedida conta no limite mensal.
+// Só geração bem-sucedida conta no limite mensal, e a primeira da conta não conta.
 
 serve(async (req) => {
   const { supabase, userId } = await authenticate(req);
@@ -104,7 +104,8 @@ serve(async (req) => {
     ai_model: result.model,
     ai_usage: { ...result.usage, attempts: result.attempts },
   });
-  await recordUsage(admin, userId, { kind: "GENERATION", provider: provider.name, model: result.model, ...result.usage });
+  const counted = !(await isFirstUse(admin, userId, "GENERATION"));
+  await recordUsage(admin, userId, { kind: "GENERATION", counted, provider: provider.name, model: result.model, ...result.usage });
 
   const { data: lookRows, error: looksError } = await supabase
     .from("looks")
@@ -137,6 +138,6 @@ serve(async (req) => {
     limitations: result.limitations,
     missingCategories: [],
     slotOptions: selection.slotOptions,
-    usage: { used: used + 1, limit },
+    usage: { used: counted ? used + 1 : used, limit },
   } satisfies GenerateLooksResponse);
 });

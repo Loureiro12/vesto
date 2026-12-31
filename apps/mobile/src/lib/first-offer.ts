@@ -1,17 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useSegments } from "expo-router";
 import { useEffect, useSyncExternalStore } from "react";
-import { usePlanUsage } from "./api";
+import { useLooks, usePlanUsage } from "./api";
 import { purchasesAvailable, useStore } from "./purchases";
 import { noteSetback } from "./review";
 import { useSession } from "./session";
 import { supabase } from "./supabase";
 
 // Oferta do primeiro acesso: a tela do Premium que abre uma única vez por
-// conta, logo depois do primeiro login ou cadastro.
+// conta, depois do primeiro look: antes dele a pessoa ainda não viu o que o
+// app faz. Quem entra numa conta que já tem looks a vê logo depois do login.
 //
 // O login deixa a oferta pendente no aparelho; a área logada a abre assim que
-// souber que a conta está no Grátis e que a loja tem planos à venda. Sem loja
+// souber que a conta está no Grátis, que já tem um look e que a loja tem planos à venda. Sem loja
 // (sem rede, por exemplo) ela continua pendente para a próxima abertura.
 //
 // Ao abrir, a conta é marcada nos metadados do usuário, para a tela não voltar
@@ -78,7 +79,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 const usePending = () => useSyncExternalStore(subscribe, () => pending);
-const useHeld = () => useSyncExternalStore(subscribe, () => held);
+export const useLoginRunning = () => useSyncExternalStore(subscribe, () => held);
 
 /**
  * Verdadeiro quando a oferta vai abrir ou já abriu desde que o app foi aberto:
@@ -94,8 +95,9 @@ export function useFirstOfferTurn(): boolean {
 export function FirstOfferGate() {
   const { userId } = useSession();
   const waiting = usePending() === userId && userId !== null && purchasesAvailable();
-  const loginRunning = useHeld();
+  const loginRunning = useLoginRunning();
   const usage = usePlanUsage();
+  const hasLook = (useLooks().data?.length ?? 0) > 0;
   const store = useStore(waiting);
   // Só sobre as abas: não interrompe quem já foi para a câmera ou outra tela.
   const onTabs = (useSegments() as string[]).includes("(tabs)");
@@ -109,11 +111,11 @@ export function FirstOfferGate() {
       void clearPending();
       return;
     }
-    if (!onSale || !onTabs || loginRunning) return;
+    if (!hasLook || !onSale || !onTabs || loginRunning) return;
     void markSeen(userId);
     noteSetback();
     router.push("/first-offer");
-  }, [waiting, userId, plan, onSale, onTabs, loginRunning]);
+  }, [waiting, userId, plan, hasLook, onSale, onTabs, loginRunning]);
 
   return null;
 }

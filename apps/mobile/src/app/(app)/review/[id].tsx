@@ -32,10 +32,10 @@ import {
   type WardrobeItemRow,
 } from "@vesto/domain";
 import { useConfirmItem, useDeleteItem, useItems, useRevertItemImage, useSignedUrls } from "@/lib/api";
-import { captureHref, leaveItems } from "@/lib/resume-look";
+import { captureHref, leaveItems, replaceHref } from "@/lib/resume-look";
 import { Tag } from "@/ui/forms";
 import { Button, Card, Centered, InfoBox, OptionSheet, Photo, Preload, Row, Screen } from "@/ui/kit";
-import { TourHint } from "@/ui/tour";
+import { Tip } from "@/ui/first-steps";
 import { color, radius, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
@@ -260,7 +260,7 @@ function Review({ id }: { id: string }) {
               label="Refazer a foto"
               loading={deleteItem.isPending}
               disabled={confirm.isPending}
-              onPress={() => deleteItem.mutate(item, { onSuccess: () => router.replace(captureHref()) })}
+              onPress={() => (item.catalog_id ? router.replace(replaceHref(item.id)) : deleteItem.mutate(item, { onSuccess: () => router.replace(captureHref()) }))}
             />
           )}
         </>
@@ -268,9 +268,9 @@ function Review({ id }: { id: string }) {
     >
       <Preload uris={[upcomingUrl]} />
       {item.status !== "READY" && (
-        <TourHint>
+        <Tip id="review">
           Isto é o que o app identificou na foto. Confira nome, categoria, cores e clima, corrija o que estiver errado e toque em “Confirmar e salvar”.
-        </TourHint>
+        </Tip>
       )}
       {hasPhoto && (
         <View>

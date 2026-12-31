@@ -10,6 +10,7 @@ import {
   FIT_LABELS,
   cutoutOf,
   formalityRangeLabel,
+  isExample,
   rowToAttributes,
   type Availability,
   type Category,
@@ -95,6 +96,12 @@ export default function ItemDetail() {
       }
     >
       <Photo loader={Boolean(cutoutOf(item))} fit="contain" uri={urls[cutoutOf(item) ?? ""]} label={attributes.name} style={styles.photo} />
+      {isExample(item) && (
+        <View testID="item-example" style={styles.example}>
+          <Text style={[typography.bodyMd, { flex: 1, color: color.text.tertiary }]}>Esta foto é de exemplo.</Text>
+          <Button variant="text" testID="item-use-photo" label="Usar a minha foto" onPress={() => router.push({ pathname: "/capture", params: { replace: item.id } })} style={{ paddingHorizontal: 0 }} />
+        </View>
+      )}
       <View style={{ gap: 2 }}>
         <Text testID="item-name" style={[typography.headingMd, { color: color.text.primary }]}>
           {attributes.name}
@@ -137,5 +144,6 @@ export default function ItemDetail() {
 
 const styles = StyleSheet.create({
   photo: { height: 240, borderRadius: radius.cardLg, backgroundColor: color.background.surface, borderWidth: 1, borderColor: color.border.default },
+  example: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: color.surface.selected },
   iconButton: { width: 56, height: 56, borderRadius: radius.control, borderWidth: 1, borderColor: color.border.default, backgroundColor: color.background.surface, alignItems: "center", justifyContent: "center" },
 });

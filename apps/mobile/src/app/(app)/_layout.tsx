@@ -2,13 +2,14 @@ import { Stack } from "expo-router";
 import { FirstOfferGate } from "@/lib/first-offer";
 import { LookCelebration } from "@/ui/look-celebration";
 import { PaywallHost } from "@/ui/paywall-host";
-import { TourProvider } from "@/lib/tour";
+import { FirstStepsProvider } from "@/lib/first-steps";
+import { FirstLookGate } from "@/lib/landing";
 import { darkScreen, lightScreen } from "@/ui/status-bar";
 import { color } from "@/ui/theme";
 
 export default function GroupLayout() {
   return (
-    <TourProvider>
+    <FirstStepsProvider>
     <Stack screenOptions={{ ...lightScreen, headerShown: false, contentStyle: { backgroundColor: color.background.primary } }}>
       <Stack.Screen
         name="capture"
@@ -23,9 +24,10 @@ export default function GroupLayout() {
         options={{ contentStyle: { backgroundColor: color.brand.primary }, ...darkScreen, animation: "slide_from_bottom", gestureEnabled: false }}
       />
     </Stack>
+    <FirstLookGate />
     <FirstOfferGate />
     <PaywallHost />
     <LookCelebration />
-    </TourProvider>
+    </FirstStepsProvider>
   );
 }

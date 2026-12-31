@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { occasionTitle, thumbnailOf } from "@vesto/domain";
 import { useCategories, useItems, useLooks, useRestoreLook, useSignedUrls, useToggleFavorite, type LibraryLook } from "@/lib/api";
+import { useNoLookYet } from "@/lib/first-steps";
 import { Tag } from "@/ui/forms";
 import { Button, Centered, Chip, Photo, Screen } from "@/ui/kit";
-import { TourCard } from "@/ui/tour";
+import { FirstLookInvite, Tip } from "@/ui/first-steps";
 import { color, radius, space, typography } from "@/ui/theme";
 
 // Tela 18 (Meus looks). Todo look gerado é salvo automaticamente. O Diário
@@ -35,6 +36,7 @@ const GAP = 12;
 
 export default function Looks() {
   const looks = useLooks();
+  const noLookYet = useNoLookYet();
   const items = useItems();
   const favorite = useToggleFavorite();
   const { width } = useWindowDimensions();
@@ -72,13 +74,19 @@ export default function Looks() {
     <Screen
       title="Looks"
       trailing={
-        <Pressable testID="looks-create" accessibilityRole="button" onPress={() => router.push("/create-look")} style={styles.create}>
+        !noLookYet && <Pressable testID="looks-create" accessibilityRole="button" onPress={() => router.push("/create-look")} style={styles.create}>
           <Text style={[typography.button, { color: color.text.onPrimary, fontSize: 15 }]}>+ Criar look</Text>
         </Pressable>
       }
     >
-      <TourCard tab="looks" />
-      {!dismissed && (
+      {noLookYet ? (
+        <FirstLookInvite />
+      ) : (
+        <Tip id="looks" title="Veja o look em você">
+          Abra um look e toque em “Em você”: com uma foto sua de corpo inteiro, o app mostra como a combinação fica no seu corpo. A foto fica privada na sua conta.
+        </Tip>
+      )}
+      {!dismissed && !noLookYet && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -24, paddingHorizontal: 24, flexGrow: 0 }}>
           <Chip
             testID="looks-filter-ALL"
@@ -130,7 +138,7 @@ export default function Looks() {
               ) : null}
             </View>
           )}
-          {shown.length === 0 ? (
+          {noLookYet ? null : shown.length === 0 ? (
             <View style={{ paddingVertical: 40, gap: 6 }}>
               <Text style={[typography.headingSm, { color: color.text.primary, textAlign: "center" }]}>Nenhum look por aqui</Text>
               <Text style={[typography.bodyLg, { color: color.text.secondary, textAlign: "center" }]}>{EMPTY[filter]}</Text>

@@ -80,6 +80,17 @@ apague a linha `AI_PROVIDER=fake` e reinicie `pnpm functions`. Sem chave e sem `
 | Classificação da foto | `claude-haiku-5-5` | `ANTHROPIC_CLASSIFY_MODEL` |
 | Geração de looks | `claude-sonnet-5-5` | `ANTHROPIC_LOOKS_MODEL`, `ANTHROPIC_LOOKS_EFFORT` (padrão `low`) |
 
+### Primeiro look
+
+Quem cria a conta cai em `/first-look` (`apps/mobile/src/app/(app)/first-look.tsx`): marca, em três telas, as peças básicas que já tem e recebe um look de verdade, sem fotografar nada. As regras ficam em `packages/domain/src/first-look.ts`: a ordem das peças segue o estilo desejado, a ocasião vem da rotina respondida no onboarding e, com uma peça de cada tipo, o pedido nunca volta com peça faltando.
+
+- **Peças marcadas:** entram em `wardrobe_items` prontas, com `catalog_id` e sem foto. O app mostra a foto de exemplo (`apps/mobile/assets/catalog`) até a pessoa enviar a dela, na mesma peça (`/capture?replace=<id>`), então os looks continuam valendo. Descartar a foto nova devolve o exemplo.
+- **Limite:** a primeira geração da conta não conta (`isFirstUse`, em `supabase/functions/_shared/plan.ts`).
+- **Início:** sem look, o convite (`FirstLookInvite`) toma o lugar de "Criar look"; depois, a lista do que falta (`FirstStepsCard`). Cada aba se explica na primeira visita (`Tip`).
+- **Oferta do Premium:** a do primeiro acesso só abre depois do primeiro look (`apps/mobile/src/lib/first-offer.ts`).
+
+Para publicar: `supabase db push` antes das funções (`supabase functions deploy generate-looks generate-tryon suggest-looks`) e do app, porque eles leem `catalog_id`.
+
 ### Look com peça faltando
 
 Quando falta peça para o pedido, `generate-looks` grava a tentativa como `MISSING_ITEMS` (sem gastar geração) e o app (`apps/mobile/src/ui/missing-look.tsx`) mostra, conforme o guarda-roupa de agora:

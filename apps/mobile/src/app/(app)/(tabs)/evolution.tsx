@@ -17,7 +17,7 @@ import { useEvolutionPlan, useStyleGap } from "@/lib/wardrobe";
 import { ReportContent } from "@/ui/report";
 import { ProgressBar, ScoreRing, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Screen } from "@/ui/kit";
-import { TourCard } from "@/ui/tour";
+import { Tip } from "@/ui/first-steps";
 import { PLAN_LIMITS } from "@vesto/domain";
 import { UpgradeHint } from "@/ui/upgrade";
 import { color, radius, typography } from "@/ui/theme";
@@ -291,7 +291,9 @@ export default function Evolution() {
         />
       }
     >
-      <TourCard tab="evolution" />
+      <Tip id="evolution" title="O caminho até o seu estilo">
+        O alinhamento mostra o quanto as suas peças já combinam com o estilo que você quer ter. Ele sobe conforme você cadastra peças e usa os looks.
+      </Tip>
       <View style={styles.hero}>
         {gap.alignment === null ? (
           <View style={{ flex: 1, gap: 6 }}>

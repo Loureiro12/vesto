@@ -62,6 +62,23 @@ async function process(itemId: string, userId: string, photo: PickedPhoto): Prom
 let queue: Promise<void> = Promise.resolve();
 
 /**
+ * Troca a foto de exemplo de uma peça pela foto da pessoa. A peça continua a
+ * mesma, então os looks em que ela aparece passam a mostrar a foto nova.
+ */
+export async function replacePhoto(itemId: string, photo: PickedPhoto): Promise<void> {
+  const userId = await ensureSession();
+  const { error } = await supabase
+    .from("wardrobe_items")
+    .update({ status: "UPLOADING", failure_reason: null, cutout_path: null, thumbnail_path: null })
+    .eq("id", itemId);
+  if (error) throw new Error(error.message);
+  await queryClient.invalidateQueries({ queryKey: keys.items });
+  queue = queue
+    .then(() => process(itemId, userId, photo))
+    .finally(() => queryClient.invalidateQueries({ queryKey: keys.items }));
+}
+
+/**
  * Cria uma peça por foto (UPLOADING) e processa em fila, uma de cada vez, em
  * segundo plano. A tela de pendências acompanha os estados por polling.
  */

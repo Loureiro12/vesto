@@ -5,7 +5,8 @@ import { AVAILABILITY_LABELS, LIMITS, thumbnailOf, type Category, type WardrobeI
 import { useItems, useSignedUrls, usePlanUsage } from "@/lib/api";
 import { useOnline } from "@/lib/query";
 import { Button, Centered, Chip, Photo, Screen, Skeleton } from "@/ui/kit";
-import { TourCard } from "@/ui/tour";
+import { useNoLookYet } from "@/lib/first-steps";
+import { FirstLookInvite } from "@/ui/first-steps";
 import { OfflineBanner } from "@/ui/offline";
 import { color, radius, space, typography } from "@/ui/theme";
 
@@ -29,6 +30,7 @@ const FILTERS: { value: Category | "ALL"; label: string }[] = [
 export default function Wardrobe() {
   const items = useItems();
   const online = useOnline();
+  const noLookYet = useNoLookYet();
   const [filter, setFilter] = useState<Category | "ALL">("ALL");
 
   const all = items.data ?? [];
@@ -130,20 +132,21 @@ export default function Wardrobe() {
       <Screen
         title="Guarda-roupa"
         footer={
-          <>
+          !noLookYet && <>
             <Button testID="add-first-item" label="Fotografar a primeira peça" onPress={add} />
             <Button variant="text" label="Cadastrar sem foto" onPress={() => router.push("/capture")} />
           </>
         }
       >
-        <TourCard tab="wardrobe" />
         {pendingBanner}
+        {noLookYet ? <FirstLookInvite /> : <>
         <View style={styles.emptyArt} />
         <Text style={[typography.headingSm, { color: color.text.primary }]}>Comece com oito peças</Text>
         <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
-          É o suficiente para o primeiro look. Sugestão: três partes de cima, três de baixo e dois calçados que você mais usa.
+          Com elas os looks já variam bastante. Sugestão: três partes de cima, três de baixo e dois calçados que você mais usa.
         </Text>
         <Progress count={0} />
+        </>}
         {wishlistLink}
       </Screen>
     );
@@ -151,7 +154,6 @@ export default function Wardrobe() {
 
   const header = (
     <View style={{ gap: space.section, marginBottom: space.section }}>
-      <TourCard tab="wardrobe" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -24, paddingHorizontal: 24 }}>
         {FILTERS.map((f) => (
           <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />

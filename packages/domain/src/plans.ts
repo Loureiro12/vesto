@@ -30,6 +30,7 @@ export type PlanLimits = {
   items: number | null;
   /** Fotos classificadas no mês (tentar de novo também conta). null = sem teto. */
   classificationsPerMonth: number | null;
+  /** O primeiro look da conta não entra nesta conta (isFirstUse, no servidor). */
   generationsPerMonth: number;
   wishAnalysesPerMonth: number;
   storeSearchesPerMonth: number;

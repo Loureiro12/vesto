@@ -1,12 +1,14 @@
 import type { ItemAttributes, WardrobeItem } from "./contracts.ts";
 import { categoryOf, type Climate, type ColorFamily, type Material, type Pattern, type RequiredSlot, type Style, type Subcategory } from "./taxonomy.ts";
 
-// Catálogo de peças básicas usado só para SUGERIR o que falta quando o usuário
-// pede um look e não tem parte de cima, de baixo ou calçado. Cada peça tem a
+// Catálogo de peças básicas. Tem dois usos: sugerir o que falta quando o usuário
+// pede um look e não tem parte de cima, de baixo ou calçado, e a lista em que
+// quem acabou de entrar marca o que já tem (first-look.ts). Cada peça tem a
 // mesma ficha de uma peça do guarda-roupa, então as regras de ocasião, clima e
 // composição valem para ela também. As fotos ficam no app
 // (apps/mobile/src/lib/catalog-images.ts), com o id como nome do arquivo.
-// Não mude o id de uma peça: ele fica gravado nas sugestões já feitas.
+// Não mude o id de uma peça: ele fica gravado nas sugestões já feitas e nas
+// peças marcadas (wardrobe_items.catalog_id).
 
 const COLORS = {
   white: { name: "Branco", family: "WHITE", hex: "#F7F7F4" },

@@ -1,5 +1,40 @@
-// Fotos das peças do catálogo de sugestões (packages/domain/src/catalog.ts),
-// em assets/catalog/<id>.webp. Peça sem foto aqui aparece como desenho
-// (GarmentShape, em ui/suggested-piece.tsx).
+// Fotos das peças básicas (packages/domain/src/catalog.ts), em
+// assets/catalog/<id>.webp, recortadas das fotos do teste de estilo. Peça sem
+// foto aqui aparece como desenho nas sugestões (GarmentShape, em
+// ui/suggested-piece.tsx) e fica fora da lista de quem acabou de entrar.
 
-export const CATALOG_IMAGES: Partial<Record<string, number>> = {};
+export const CATALOG_IMAGES: Partial<Record<string, number>> = {
+  "alfaiataria-cinza": require("../../assets/catalog/alfaiataria-cinza.webp"),
+  "alfaiataria-marinho": require("../../assets/catalog/alfaiataria-marinho.webp"),
+  "alfaiataria-preta": require("../../assets/catalog/alfaiataria-preta.webp"),
+  "bermuda-bege": require("../../assets/catalog/bermuda-bege.webp"),
+  "bermuda-esportiva-preta": require("../../assets/catalog/bermuda-esportiva-preta.webp"),
+  "bota-trabalho-caramelo": require("../../assets/catalog/bota-trabalho-caramelo.webp"),
+  "calca-linho-offwhite": require("../../assets/catalog/calca-linho-offwhite.webp"),
+  "camisa-linho-offwhite": require("../../assets/catalog/camisa-linho-offwhite.webp"),
+  "camisa-oxford-azul": require("../../assets/catalog/camisa-oxford-azul.webp"),
+  "camisa-social-azul": require("../../assets/catalog/camisa-social-azul.webp"),
+  "camisa-social-branca": require("../../assets/catalog/camisa-social-branca.webp"),
+  "camiseta-branca": require("../../assets/catalog/camiseta-branca.webp"),
+  "camiseta-oversized-cinza": require("../../assets/catalog/camiseta-oversized-cinza.webp"),
+  "camiseta-preta": require("../../assets/catalog/camiseta-preta.webp"),
+  "cargo-oliva": require("../../assets/catalog/cargo-oliva.webp"),
+  "chino-bege": require("../../assets/catalog/chino-bege.webp"),
+  "chino-marinho": require("../../assets/catalog/chino-marinho.webp"),
+  "derby-marrom": require("../../assets/catalog/derby-marrom.webp"),
+  "jeans-azul": require("../../assets/catalog/jeans-azul.webp"),
+  "jeans-escuro": require("../../assets/catalog/jeans-escuro.webp"),
+  "jeans-preto": require("../../assets/catalog/jeans-preto.webp"),
+  "jogger-cinza": require("../../assets/catalog/jogger-cinza.webp"),
+  "loafer-marrom": require("../../assets/catalog/loafer-marrom.webp"),
+  "loafer-preto": require("../../assets/catalog/loafer-preto.webp"),
+  "mocassim-bege": require("../../assets/catalog/mocassim-bege.webp"),
+  "oxford-preto": require("../../assets/catalog/oxford-preto.webp"),
+  "polo-marinho": require("../../assets/catalog/polo-marinho.webp"),
+  "polo-tricot-bege": require("../../assets/catalog/polo-tricot-bege.webp"),
+  "sneaker-robusto": require("../../assets/catalog/sneaker-robusto.webp"),
+  "sueter-marinho": require("../../assets/catalog/sueter-marinho.webp"),
+  "tenis-branco": require("../../assets/catalog/tenis-branco.webp"),
+  "tenis-corrida-cinza": require("../../assets/catalog/tenis-corrida-cinza.webp"),
+  "tenis-lona-preto": require("../../assets/catalog/tenis-lona-preto.webp"),
+};

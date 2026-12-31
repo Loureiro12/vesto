@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useCallback } from "react";
 import { normalizeName } from "@vesto/domain";
 import { holdFirstOffer, queueFirstOffer } from "./first-offer";
-import { landOnWardrobe } from "./landing";
+import { landOnFirstLook } from "./landing";
 import { track } from "./analytics";
 import { logRegistration } from "./meta";
 import { completeAnswers, getOnboarding } from "./onboarding-store";
@@ -34,7 +34,7 @@ export function useFinishAuth() {
     const name = await resolveName().catch(() => null);
     try {
       if (answers) {
-        landOnWardrobe();
+        landOnFirstLook();
         await saveProfile(answers, name);
         // Respostas do onboarding recém-salvas: é uma conta nova.
         const { data } = await supabase.auth.getUser();

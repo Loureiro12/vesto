@@ -55,6 +55,7 @@ import {
   AVOID_COLORS,
   catalogPiece,
   computeWishFit,
+  firstLookRequest,
   rowToWardrobeItem,
   type SuggestLooksResponse,
   type SuggestedLook,
@@ -67,7 +68,7 @@ import { appleAuthorizationCode } from "./auth";
 import { ensureAiConsent } from "./ai-consent";
 import { openPaywall, planKey } from "./paywall";
 import { noteSetback } from "./review";
-import { SIGNED_TTL_MS, clearImageCache, entryKey, lookupSigned, rememberSigned, signedOnDisk, useSignedEpoch } from "./signed";
+import { SIGNED_TTL_MS, clearImageCache, entryKey, isCatalogPhoto, lookupSigned, rememberSigned, signedOnDisk, useSignedEpoch } from "./signed";
 import { track } from "./analytics";
 import { ensureSession, supabase } from "./supabase";
 
@@ -151,18 +152,16 @@ export const keys = {
 };
 
 /** Todas as peças do usuário. Faz polling enquanto houver peça em processamento. */
+export async function fetchItems(): Promise<WardrobeItemRow[]> {
+  const { data, error } = await supabase.from("wardrobe_items").select(ITEM_COLUMNS).order("created_at").returns<WardrobeItemRow[]>();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export function useItems() {
   return useQuery({
     queryKey: keys.items,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("wardrobe_items")
-        .select(ITEM_COLUMNS)
-        .order("created_at")
-        .returns<WardrobeItemRow[]>();
-      if (error) throw new Error(error.message);
-      return data;
-    },
+    queryFn: fetchItems,
     refetchInterval: (query) => (query.state.data?.some(isInFlight) ? 1200 : false),
   });
 }
@@ -180,7 +179,9 @@ function itemImageVersions(rows: WardrobeItemRow[] | undefined): Map<string, str
   if (!versions) {
     versions = new Map();
     for (const row of rows) {
-      for (const path of [row.cutout_path, row.thumbnail_path]) if (path && row.classified_at) versions.set(path, row.classified_at);
+      // A foto que trocou a de exemplo pode ser refeita no mesmo caminho.
+      const original = row.catalog_id ? row.original_path : null;
+      for (const path of [row.cutout_path, row.thumbnail_path, original]) if (path && row.classified_at) versions.set(path, row.classified_at);
     }
     versionsByRows.set(rows, versions);
   }
@@ -195,7 +196,10 @@ function itemImageVersions(rows: WardrobeItemRow[] | undefined): Map<string, str
 export function useSignedUrls(paths: (string | null | undefined)[], version = "") {
   const epoch = useSignedEpoch();
   const versions = itemImageVersions(useItems().data);
-  const wanted = [...new Set(paths.filter((p): p is string => Boolean(p)))].sort();
+  const all = [...new Set(paths.filter((p): p is string => Boolean(p)))].sort();
+  // As fotos de exemplo vão dentro do app: o "endereço" delas é o próprio caminho.
+  const wanted = all.filter((path) => !isCatalogPhoto(path));
+  const examples = all.filter(isCatalogPhoto);
   // `version` (ou a data de processamento da peça) troca a chave quando o arquivo muda no mesmo caminho.
   const keyed = wanted.map((path) => ({ path, key: entryKey(path, version || versions?.get(path) || "") }));
   const unsettled = epoch === 0 ? [] : keyed.filter(({ key }) => !lookupSigned(key)?.settled);
@@ -226,13 +230,13 @@ export function useSignedUrls(paths: (string | null | undefined)[], version = ""
       return missing.length;
     },
   });
-  const wantedKey = keyed.map(({ key }) => key).join("|");
+  const wantedKey = [...examples, ...keyed.map(({ key }) => key)].join("|");
   const unsettledKey = unsettled.map(({ key }) => key).join("|");
   // Recalcula quando a lista muda ou quando chegam endereços. Depende do que
   // ainda falta, e não só do horário da busca: assim que os endereços chegam,
   // a consulta troca de chave e o horário dela volta a zero.
   return useMemo(() => {
-    const urls: Record<string, string> = {};
+    const urls: Record<string, string> = Object.fromEntries(examples.map((path) => [path, path]));
     for (const { path, key } of keyed) {
       const url = lookupSigned(key)?.url;
       if (url) urls[path] = url;
@@ -269,6 +273,28 @@ export function useConfirmItem() {
       );
       void client.invalidateQueries({ queryKey: keys.items });
     },
+  });
+}
+
+/**
+ * "Descartar" a foto que ia trocar a de exemplo: a peça volta a ser a do
+ * catálogo, em vez de sair do guarda-roupa e dos looks.
+ */
+export function useRestoreExample() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (item: Pick<WardrobeItemRow, "id" | "catalog_id" | "original_path" | "cutout_path" | "thumbnail_path">) => {
+      const piece = catalogPiece(item.catalog_id);
+      if (!piece) throw new Error("Esta peça não tem foto de exemplo.");
+      const { error } = await supabase
+        .from("wardrobe_items")
+        .update({ ...attributesToRow(piece.attributes), status: "READY", failure_reason: null, original_path: null, cutout_path: null, thumbnail_path: null })
+        .eq("id", item.id);
+      if (error) throw new Error(error.message);
+      const files = [...new Set([item.original_path, item.cutout_path, item.thumbnail_path])].filter((p): p is string => Boolean(p));
+      if (files.length > 0) await supabase.storage.from(WARDROBE_BUCKET).remove(files);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.items }),
   });
 }
 
@@ -420,6 +446,56 @@ export function useGenerateLooks() {
     onSuccess: () => {
       client.invalidateQueries({ queryKey: keys.usage });
       client.invalidateQueries({ queryKey: keys.looks });
+    },
+  });
+}
+
+/**
+ * Primeiro look: guarda as peças marcadas na lista (já prontas, com a foto de
+ * exemplo) e pede o look com elas. Pode ser repetido depois de um erro: as
+ * peças que já entraram não entram de novo.
+ */
+export function useFirstLook() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ catalogIds, routines, now }: { catalogIds: string[]; routines: readonly string[]; now: Parameters<typeof firstLookRequest>[2] }) => {
+      await ensureSession();
+      const saved = new Set((await fetchItems()).map((row) => row.catalog_id));
+      const rows = catalogIds.flatMap((id) => {
+        const piece = catalogPiece(id);
+        if (!piece || saved.has(id)) return [];
+        return [{ ...attributesToRow(piece.attributes), source: "MANUAL", status: "READY", catalog_id: id, confirmed_at: new Date().toISOString() }];
+      });
+      if (rows.length > 0) {
+        const { error } = await supabase.from("wardrobe_items").insert(rows);
+        if (error) throw new Error(itemLimitMessage(error.message));
+        track("pecas_marcadas", { total: rows.length });
+      }
+      const items = await fetchItems();
+      client.setQueryData(keys.items, items);
+      const ready = items
+        .filter((row) => row.status === "READY")
+        .map(rowToWardrobeItem)
+        .filter((item): item is WardrobeItem => item !== null);
+      const request = firstLookRequest(ready, routines, now);
+      return { request, response: await invoke<GenerateLooksResponse>("generate-looks", request) };
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.items });
+      void client.invalidateQueries({ queryKey: keys.plan });
+      void client.invalidateQueries({ queryKey: keys.looks });
+    },
+  });
+}
+
+/** Já existe alguma prévia de look na pessoa? Atualiza junto com o uso do plano. */
+export function useHasPreview() {
+  return useQuery({
+    queryKey: [...keys.plan, "has-preview"],
+    queryFn: async () => {
+      const { count, error } = await supabase.from("tryon_previews").select("id", { count: "exact", head: true }).eq("status", "READY");
+      if (error) throw new Error(error.message);
+      return (count ?? 0) > 0;
     },
   });
 }

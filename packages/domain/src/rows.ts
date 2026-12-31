@@ -1,3 +1,4 @@
+import { catalogItemId } from "./catalog.ts";
 import { ItemAttributesSchema, type ItemAttributes, type WardrobeItem } from "./contracts.ts";
 import type { Availability, ItemStatus } from "./taxonomy.ts";
 
@@ -12,6 +13,8 @@ export type WardrobeItemRow = {
   original_filename: string | null;
   cutout_path: string | null;
   thumbnail_path: string | null;
+  /** Peça marcada na lista de peças básicas (catalog.ts): a foto de exemplo até a pessoa enviar a dela. */
+  catalog_id: string | null;
   failure_reason: string | null;
   name: string | null;
   category: string | null;
@@ -37,7 +40,7 @@ export type WardrobeItemRow = {
 };
 
 export const ITEM_COLUMNS =
-  "id,user_id,status,source,availability,original_path,original_filename,cutout_path,thumbnail_path,failure_reason,name,category,subcategory," +
+  "id,user_id,status,source,availability,original_path,original_filename,cutout_path,thumbnail_path,catalog_id,failure_reason,name,category,subcategory," +
   "color_primary,colors_secondary,pattern,formality_min,formality_max,climates,material,material_inferred,fit," +
   "fit_inferred,layer,style_affinities,ai_provider,ai_model,classified_at,confirmed_at,created_at,updated_at";
 
@@ -107,16 +110,23 @@ export function thumbnailPath(userId: string, itemId: string): string {
   return `users/${userId}/wardrobe/${itemId}/thumbnail.webp`;
 }
 
-type ItemPaths = Pick<WardrobeItemRow, "original_path" | "cutout_path" | "thumbnail_path">;
+type ItemPaths = Pick<WardrobeItemRow, "original_path" | "cutout_path" | "thumbnail_path"> & Partial<Pick<WardrobeItemRow, "catalog_id">>;
+
+/** A foto de exemplo não está no Storage: vai dentro do app, com este endereço. */
+const catalogPhoto = (item: ItemPaths) => (item.catalog_id ? catalogItemId(item.catalog_id) : null);
+
+/** Peça que ainda mostra a foto de exemplo no lugar da foto da pessoa. */
+export const isExample = (item: Pick<WardrobeItemRow, "catalog_id" | "original_path">): boolean =>
+  item.catalog_id !== null && item.original_path === null;
 
 /** Imagem para grades e listas: a miniatura recortada, ou a original. */
 export function thumbnailOf(item: ItemPaths | undefined | null): string | null {
-  return item ? (item.thumbnail_path ?? item.original_path) : null;
+  return item ? (item.thumbnail_path ?? item.original_path ?? catalogPhoto(item)) : null;
 }
 
 /** Imagem para telas de detalhe: o recorte sem fundo, ou a original. */
 export function cutoutOf(item: ItemPaths | undefined | null): string | null {
-  return item ? (item.cutout_path ?? item.original_path) : null;
+  return item ? (item.cutout_path ?? item.original_path ?? catalogPhoto(item)) : null;
 }
 
 /** Foto enviada para verificação; só vira a foto em uso depois de confirmada. */

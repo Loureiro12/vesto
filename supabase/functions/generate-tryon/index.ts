@@ -60,7 +60,7 @@ serve(async (req) => {
     (li) => li.wardrobe_items?.original_path,
   );
   if (pieces.length === 0) {
-    throw new HttpError(422, "LOOK_WITHOUT_PHOTOS", "As peças deste look não têm foto, então não dá para gerar a prévia.");
+    throw new HttpError(422, "LOOK_WITHOUT_PHOTOS", "As peças deste look ainda não têm foto sua. Fotografe pelo menos uma para ver o look em você.");
   }
 
   // A prévia sai do que o plano inclui (cota do mês no Premium, degustação no

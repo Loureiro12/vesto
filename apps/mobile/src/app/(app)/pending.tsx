@@ -2,10 +2,10 @@ import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { thumbnailOf, type WardrobeItemRow } from "@vesto/domain";
-import { ApiError, useDeleteItem, useItems, useRetryItem, useSignedUrls } from "@/lib/api";
-import { captureHref, leaveItems, setResumeLook } from "@/lib/resume-look";
+import { ApiError, useDeleteItem, useItems, useRestoreExample, useRetryItem, useSignedUrls } from "@/lib/api";
+import { captureHref, leaveItems, leavePending, replaceHref } from "@/lib/resume-look";
 import { Button, Photo, Screen } from "@/ui/kit";
-import { TourHint } from "@/ui/tour";
+import { Tip } from "@/ui/first-steps";
 import { color, radius, size, typography } from "@/ui/theme";
 
 // Tela 15 (Pendências e falha): uma linha por peça fora de READY, na ordem de envio.
@@ -46,7 +46,8 @@ export default function Pending() {
   }, [pending.length, items.isSuccess]);
 
   const retryItem = useRetryItem();
-  const busy = deleteItem.isPending || retryItem.isPending;
+  const restore = useRestoreExample();
+  const busy = deleteItem.isPending || restore.isPending || retryItem.isPending;
 
   // Refaz o processamento com a foto já enviada. Se a nova tentativa falhar no
   // servidor, o cartão volta a mostrar o motivo; aqui só avisamos o que o
@@ -60,10 +61,18 @@ export default function Pending() {
 
   // Só quando a foto nem chegou a ser enviada: não há o que reprocessar.
   const retake = (item: WardrobeItemRow) =>
-    deleteItem.mutate(item, { onSuccess: () => router.replace(captureHref()) });
+    item.catalog_id
+      ? router.replace(replaceHref(item.id))
+      : deleteItem.mutate(item, { onSuccess: () => router.replace(captureHref()) });
 
+  // Peça marcada na lista de básicas: sem a foto nova, volta a foto de exemplo.
   const discard = (item: WardrobeItemRow) =>
-    Alert.alert("Descartar esta foto?", "A peça não será cadastrada.", [
+    item.catalog_id
+      ? Alert.alert("Descartar esta foto?", "A peça continua no guarda-roupa, com a foto de exemplo.", [
+          { text: "Cancelar", style: "cancel" },
+          { text: "Descartar", style: "destructive", onPress: () => restore.mutate(item) },
+        ])
+      : Alert.alert("Descartar esta foto?", "A peça não será cadastrada.", [
       { text: "Cancelar", style: "cancel" },
       { text: "Descartar", style: "destructive", onPress: () => deleteItem.mutate(item) },
     ]);
@@ -72,15 +81,12 @@ export default function Pending() {
     <Screen
       title="Pendências"
       leading="back"
-      onLeading={() => {
-        setResumeLook(null);
-        router.replace("/wardrobe");
-      }}
+      onLeading={leavePending}
       footer={<Button variant="secondary" testID="add-more" label="Cadastrar mais peças" onPress={() => router.replace(captureHref())} />}
     >
-      <TourHint>
+      <Tip id="pending">
         Cada foto passa por aqui: o app prepara a imagem e identifica a peça. Quando aparecer “Pronta para revisão”, toque nela para conferir e confirmar.
-      </TourHint>
+      </Tip>
       <Text style={[typography.bodyLg, { color: color.text.secondary }]}>
         Você pode continuar cadastrando enquanto as fotos são processadas.
       </Text>

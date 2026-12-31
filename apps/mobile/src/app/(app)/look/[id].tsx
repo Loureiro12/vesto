@@ -11,6 +11,7 @@ import {
   OUTFIT_TYPES,
   OUTFIT_TYPE_LABELS,
   cutoutOf,
+  isExample,
   PERIOD_LABELS,
   type DismissReason,
   type OutfitType,
@@ -120,7 +121,7 @@ function Outfits({
   const wear = () => {
     const before = library.data?.filter((l) => l.worn_at && l.id !== look.id).length;
     router.replace("/looks");
-    if (before !== undefined) void celebrateLook({ name: look.name, worn: before + 1, upper: pathOf(upper), lower: pathOf(lower), feet: pathOf(feet), cutouts: [upper, lower, feet].every((p) => !p || Boolean(p.item?.cutout_path)) });
+    if (before !== undefined) void celebrateLook({ name: look.name, worn: before + 1, upper: pathOf(upper), lower: pathOf(lower), feet: pathOf(feet), cutouts: [upper, lower, feet].every((p) => !p || Boolean(p.item?.cutout_path) || Boolean(p.item && isExample(p.item))) });
   };
   const onBoard = (piece: (typeof pieces)[number] | undefined, style: object) =>
     piece && (

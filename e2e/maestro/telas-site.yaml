@@ -55,18 +55,10 @@ appId: host.exp.Exponent
     visible:
       id: "home-greeting"
     timeout: 60000
-# O roteiro de primeiros passos só aparece em conta recém-criada no aparelho.
-- runFlow:
-    when:
-      visible:
-        id: "tour-card"
-    commands:
-      - scrollUntilVisible:
-          element:
-            id: "tour-skip"
-      - tapOn:
-          id: "tour-skip"
-      - tapOn: "Pular"
+# A lista de primeiros passos aparece enquanto falta alguma tarefa.
+- tapOn:
+    id: "first-steps-hide"
+    optional: true
 - waitForAnimationToEnd
 - takeScreenshot: 1-inicio
 - tapOn:

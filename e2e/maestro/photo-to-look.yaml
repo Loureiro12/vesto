@@ -179,51 +179,39 @@ appId: host.exp.Exponent
 - tapOn:
     id: "verify-submit"
 
-# Primeiros passos: a conta nova cai no Início com o roteiro guiado, que leva
-# de aba em aba. A tarefa de cada passo acompanha o estado real da conta.
+# Primeiro look: a conta nova cai na escolha das peças que já tem. "Agora não"
+# leva ao Início, onde o convite toma o lugar de "Criar look" até o primeiro look.
 - extendedWaitUntil:
     visible:
-      id: "tour-card"
+      id: "first-look-title"
     timeout: 60000
-- assertVisible: "Bem-vindo ao Vestory"
-- assertVisible: "PRIMEIROS PASSOS · 1 DE 6"
-- takeScreenshot: 00-primeiros-passos
+- assertVisible: "Quais destas você tem?"
+- assertVisible: "Marque pelo menos uma"
 - tapOn:
-    id: "tour-next"
-- assertVisible: "Seu guarda-roupa digital"
-- assertVisible:
-    id: "tour-add-item"
+    id: "pick-camiseta-branca"
+- assertVisible: "Continuar com 1 peça"
+- takeScreenshot: 00-primeiro-look
 - tapOn:
-    id: "tour-next"
-- assertVisible: "Looks prontos com o que você tem"
-# Fora da aba do passo atual, o cartão vira um atalho para voltar ao roteiro.
-- tapOn:
-    id: "tab-home"
-- tapOn:
-    id: "tour-resume"
-- assertVisible: "Looks prontos com o que você tem"
-- scrollUntilVisible:
-    element:
-      id: "tour-skip"
-    direction: DOWN
-- tapOn:
-    id: "tour-skip"
-- tapOn: "Pular"
+    id: "first-look-skip"
+- extendedWaitUntil:
+    visible:
+      id: "first-look-invite"
+    timeout: 20000
+- assertVisible: "Seu primeiro look sai com 3 peças"
 - assertNotVisible:
-    id: "tour-card"
+    id: "home-cta"
 
 # Tela 13: o guarda-roupa vazio.
 - tapOn:
     id: "tab-wardrobe"
 - extendedWaitUntil:
     visible:
-      id: "add-first-item"
+      id: "invite-photo"
     timeout: 60000
-- assertVisible: "Comece com oito peças"
 
 # Tela 14: envia as fotos de exemplo (seis peças e uma foto com duas peças).
 - tapOn:
-    id: "add-first-item"
+    id: "invite-photo"
 - assertVisible: "Nova peça"
 - takeScreenshot: 14-captura
 # Antes do primeiro envio, o app pede permissão para usar IA de terceiros.
@@ -565,14 +553,21 @@ appId: host.exp.Exponent
     timeout: 45000
 - takeScreenshot: 10-inicio-clima
 # O look usado virou uma página do diário, e o cartão da história abre a evolução.
-- assertVisible:
-    id: "home-diary-look"
+- scrollUntilVisible:
+    element:
+      id: "home-diary-look"
+- scrollUntilVisible:
+    element:
+      id: "home-story"
+    direction: UP
 - tapOn:
     id: "home-story"
 - assertVisible:
     id: "gap-summary"
 - assertVisible: "Diagnóstico preliminar"
-- assertVisible: "Cobertura por categoria"
+- scrollUntilVisible:
+    element:
+      text: "Cobertura por categoria"
 - takeScreenshot: 25-style-gap
 
 # Tela 26: perfil com o DNA e o uso.
@@ -584,14 +579,19 @@ appId: host.exp.Exponent
 - assertVisible:
     id: "profile-dna"
     text: "Old money"
-- assertVisible:
-    id: "profile-items"
-    text: "6"
-- assertVisible: "2 de 30"
-- assertVisible: "1 de 20"
+# O primeiro look da conta não entra no uso do mês.
+- scrollUntilVisible:
+    element:
+      text: "Gerações neste mês"
+- assertVisible: "6 de 40"
+- assertVisible: "1 de 5"
 - takeScreenshot: 26-perfil
 
 # Telas 33 e 34: adiciona uma referência e vê o que ela tem em comum.
+- scrollUntilVisible:
+    element:
+      id: "profile-references"
+    centerElement: true
 - tapOn:
     id: "profile-references"
 - tapOn:

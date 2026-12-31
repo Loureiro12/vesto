@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { createManualItem, requireAiConsent, useItems, usePlanUsage } from "@/lib/api";
-import { setResumeLook } from "@/lib/resume-look";
+import { setCaptureOrigin, type CaptureParams } from "@/lib/resume-look";
 import { loadSamples, samplesEnabled } from "@/lib/samples";
-import { addPhotos, type PickedPhoto } from "@/lib/upload";
+import { addPhotos, replacePhoto, type PickedPhoto } from "@/lib/upload";
 import { Button, Screen } from "@/ui/kit";
 import { OfflineScreen } from "@/ui/offline";
 import { color, radius, typography } from "@/ui/theme";
@@ -69,9 +69,10 @@ function GuideIllustration() {
 type Busy = "camera" | "gallery" | "samples" | "manual" | null;
 
 export default function Capture() {
-  // Veio de um look com peça faltando: depois do cadastro, volta para ele.
-  const { look } = useLocalSearchParams<{ look?: string }>();
-  useEffect(() => setResumeLook(look ?? null), [look]);
+  // De onde veio: depois do cadastro, volta para lá. Com `replace`, a foto
+  // troca a de exemplo de uma peça que já está no guarda-roupa.
+  const { look, first, replace, from } = useLocalSearchParams<CaptureParams>();
+  useEffect(() => setCaptureOrigin({ look, first, replace, from }), [look, first, replace, from]);
   const items = useItems();
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<{ message: string; settings?: boolean } | null>(null);
@@ -82,7 +83,7 @@ export default function Capture() {
   const count = items.data?.length ?? 0;
   // O plano Grátis tem teto de peças; no Premium sempre há espaço.
   const itemLimit = usePlanUsage().data?.limits.items ?? null;
-  const remaining = itemLimit === null ? Infinity : Math.max(0, itemLimit - count);
+  const remaining = replace ? 1 : itemLimit === null ? Infinity : Math.max(0, itemLimit - count);
 
   const run = async (kind: Exclude<Busy, null>, action: () => Promise<void>) => {
     setError(null);
@@ -104,7 +105,8 @@ export default function Capture() {
     if (photos.length === 0) return;
     setSending(photos.length);
     try {
-      await addPhotos(photos);
+      if (replace) await replacePhoto(replace, photos[0]!);
+      else await addPhotos(photos);
       // Sem voltar o estado: a espera fica na tela até a troca de rota terminar.
       router.replace("/pending");
     } catch (e) {
@@ -131,7 +133,7 @@ export default function Capture() {
     run("gallery", async () => {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsMultipleSelection: true,
+        allowsMultipleSelection: !replace,
         selectionLimit: Math.min(10, remaining),
         quality: 1,
         exif: false,
@@ -168,11 +170,11 @@ export default function Capture() {
     <Screen
       dark
       centeredTitle
-      title="Nova peça"
+      title={replace ? "Foto da sua peça" : "Nova peça"}
       leading="close"
       onLeading={() => router.back()}
       trailing={
-        <Text style={[typography.bodySm, { color: color.dark.textMuted }]}>
+        !replace && <Text style={[typography.bodySm, { color: color.dark.textMuted }]}>
           {itemLimit === null ? `${count} ${count === 1 ? "peça" : "peças"}` : `${count} de ${itemLimit}`}
         </Text>
       }
@@ -184,7 +186,7 @@ export default function Capture() {
           {samplesEnabled && (
             <Button testID="use-samples" label="Fotos de exemplo" onPress={useSamples} loading={busy === "samples"} disabled={busy !== null || remaining === 0} style={styles.outline} variant="primary" />
           )}
-          <Button testID="manual-item" label="Preencher à mão, sem foto" onPress={manual} loading={busy === "manual"} disabled={busy !== null || remaining === 0} style={styles.ghost} variant="primary" />
+          {!replace && <Button testID="manual-item" label="Preencher à mão, sem foto" onPress={manual} loading={busy === "manual"} disabled={busy !== null || remaining === 0} style={styles.ghost} variant="primary" />}
         </>
       }
     >

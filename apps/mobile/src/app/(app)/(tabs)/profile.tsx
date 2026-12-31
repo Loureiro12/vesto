@@ -6,12 +6,12 @@ import { deleteAccount, useGenerationUsage, usePlanUsage, useItems, useLooks, us
 import { useMyReferral } from "@/lib/referral";
 import { STORE_NAME, openStoreReviewPage } from "@/lib/review";
 import { useSession } from "@/lib/session";
-import { useTour } from "@/lib/tour";
+import { useStoredSteps } from "@/lib/first-steps";
 import { FeedbackSheet } from "@/ui/feedback";
 import { ProgressBar, Tag } from "@/ui/forms";
 import { Button, Card, InfoBox, Row, Screen } from "@/ui/kit";
 import { Avatar, PremiumCard, PremiumTag } from "@/ui/premium";
-import { TourCard } from "@/ui/tour";
+import { Tip } from "@/ui/first-steps";
 import { color, radius, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
@@ -39,7 +39,7 @@ export default function Profile() {
         .slice(0, 2)
     : [];
 
-  const tour = useTour();
+  const { reopen } = useStoredSteps();
   const referral = useMyReferral();
   const plan = usePlanUsage();
   const premium = plan.data?.plan === "PREMIUM";
@@ -90,7 +90,9 @@ export default function Profile() {
         </View>
       </View>
 
-      <TourCard tab="profile" />
+      <Tip id="profile" title="Aqui você ajusta o seu gosto">
+        O teste de estilo, as referências e as preferências desta tela mudam as próximas sugestões. Suas fotos e seus dados também se apagam por aqui.
+      </Tip>
 
       <PremiumCard />
 
@@ -159,7 +161,10 @@ export default function Profile() {
         <Row testID="profile-looks" label="Meus looks" value={`${lookCount} ${lookCount === 1 ? "salvo" : "salvos"}`} onPress={() => router.push("/looks")} />
         <Row testID="profile-referral" label="Código de indicação" value={referral.data ?? (referral.isSuccess ? "Adicionar" : "")} onPress={() => router.push("/profile/referral")} />
         <Row testID="profile-privacy" label="Privacidade e meus dados" value="" onPress={() => router.push("/profile/privacy")} />
-        <Row testID="profile-tour" label="Rever os primeiros passos" value="" onPress={tour.restart} />
+        <Row testID="profile-tour" label="Rever os primeiros passos" value="" onPress={() => {
+          reopen();
+          router.navigate("/");
+        }} />
       </Card>
 
       <Text style={[typography.overline, { color: color.text.secondary }]}>Ajude o Vestory</Text>

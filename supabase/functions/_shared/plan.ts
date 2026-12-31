@@ -46,6 +46,13 @@ async function countUsage(admin: SupabaseClient, userId: string, kind: UsageKind
   return count ?? 0;
 }
 
+/** Primeiro uso da conta. O primeiro look é por conta da casa: não gasta a cota do mês. */
+export async function isFirstUse(admin: SupabaseClient, userId: string, kind: UsageKind): Promise<boolean> {
+  const { count, error } = await admin.from("usage_events").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("kind", kind);
+  if (error) throw error;
+  return count === 0;
+}
+
 export type Quota = { plan: PlanId; used: number; limit: number };
 
 const LIMIT_MESSAGES: Record<Exclude<UsageKind, "TRYON">, [code: string, what: string]> = {
@@ -100,7 +107,7 @@ export async function checkTryon(admin: SupabaseClient, userId: string): Promise
 
 /**
  * `counted: false` registra o custo sem gastar a cota do plano (prévia paga com
- * crédito). `trial: true` marca a degustação do Grátis, que não gasta a cota do mês.
+ * crédito, primeiro look da conta). `trial: true` marca a degustação do Grátis, que não gasta a cota do mês.
  */
 export type UsageRecord = CostInput & { kind: UsageKind; provider: string; counted?: boolean; trial?: boolean };
 

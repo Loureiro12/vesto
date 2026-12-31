@@ -1,16 +1,15 @@
 import { router } from "expo-router";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CLIMATE_LABELS, LIMITS, occasionTitle, STYLE_LABELS, greetingName, nextStep, thumbnailOf, type NextStep } from "@vesto/domain";
 import { useGenerationUsage, useItems, useLooks, useSignedUrls } from "@/lib/api";
-import { consumeLanding } from "@/lib/landing";
+import { useFirstSteps } from "@/lib/first-steps";
 import { useSession } from "@/lib/session";
-import { useTour } from "@/lib/tour";
 import { useReadyItems, useStyleGap } from "@/lib/wardrobe";
 import { useWeather } from "@/lib/weather";
 import { Button, Photo, Screen } from "@/ui/kit";
 import { LimitNudge, PremiumMark, PremiumStrip, PremiumTag } from "@/ui/premium";
-import { TourCard } from "@/ui/tour";
+import { FirstLookInvite, FirstStepsCard } from "@/ui/first-steps";
 import { color, radius, typography } from "@/ui/theme";
 import { Private } from "@/ui/private";
 
@@ -73,14 +72,11 @@ export default function Home() {
   const name = greetingName(profile?.first_name);
   const forecast = weather.status === "ready" ? weather.weather : null;
 
-  // Logo depois de criar a conta, o destino é o guarda-roupa vazio (tela 13),
-  // a não ser que os primeiros passos estejam ativos: eles começam aqui no Início.
-  const tour = useTour();
-  useEffect(() => {
-    if (!tour.loaded) return;
-    if (consumeLanding() && !tour.active) router.replace("/wardrobe");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tour.loaded]);
+  // Até o primeiro look, o convite; depois dele, a lista do que falta. Com um
+  // dos dois na tela, o resto do Início fica mais curto.
+  const { card } = useFirstSteps();
+  const inviting = card === "invite";
+  const guiding = inviting || card === "checklist";
 
   const diary = useMemo(
     () =>
@@ -99,7 +95,7 @@ export default function Home() {
   const current = profile?.primary_current ? STYLE_LABELS[profile.primary_current].toLowerCase() : null;
   const desired = gap.targetStyle ? STYLE_LABELS[gap.targetStyle].toLowerCase() : null;
   const story =
-    ready.length < LIMITS.activationItems
+    ready.length < LIMITS.activationItems && !(guiding && desired)
       ? "Sua história começa pelo guarda-roupa"
       : !desired
         ? "Defina aonde você quer chegar"
@@ -114,6 +110,62 @@ export default function Home() {
     if (step.kind === "WEAR_ITEM") return router.push({ pathname: "/create-look", params: { requiredItemId: step.itemId } });
     router.push({ pathname: "/create-look", params: { mode: "IDEAL" } });
   };
+
+  const storyCard = (
+    <Pressable
+      testID="home-story"
+      accessibilityRole="button"
+      accessibilityLabel={`Sua história em ${month}. ${story}. ${gap.alignment === null ? "" : `${gap.alignment}% alinhado. `}Ver evolução`}
+      onPress={() => router.push("/evolution")}
+      style={({ pressed }) => [styles.story, pressed && { opacity: 0.92 }]}
+    >
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <Text style={[typography.overline, { color: color.text.onPrimaryMuted, flexShrink: 1 }]}>Sua história · {month}</Text>
+        <Text style={[typography.bodySm, { color: color.text.onPrimaryMuted }]}>Ver evolução ›</Text>
+      </View>
+      <Text testID="home-story-title" style={[typography.headingSm, { color: color.text.onPrimary, lineHeight: 27 }]}>
+        {story}
+      </Text>
+      {gap.alignment !== null && !guiding && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${gap.alignment}%` }]} />
+          </View>
+          <Text testID="home-alignment" style={[typography.bodySm, { color: color.text.onPrimary, fontFamily: typography.button.fontFamily }]}>
+            {gap.alignment}% alinhado
+          </Text>
+        </View>
+      )}
+      {!guiding && <Pressable testID="home-next-step" accessibilityRole="button" onPress={onStep} style={({ pressed }) => [styles.step, pressed && { opacity: 0.85 }]}>
+        <Text style={[typography.overline, { color: color.brand.accent, fontSize: 11 }]}>Próximo passo</Text>
+        <Text style={[typography.bodyMd, { color: color.text.onPrimary }]}>{stepText(step)}</Text>
+      </Pressable>}
+    </Pressable>
+  );
+  // Sem look nenhum, "Criar look" dá lugar ao convite.
+  const today = !inviting && (
+    <View style={styles.today}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={[typography.titleSection, { color: color.text.primary }]}>Look de hoje</Text>
+          {premium && <PremiumTag />}
+        </View>
+        <Text testID="home-today" style={[typography.bodySm, { color: color.text.secondary }]}>
+          {ready.length === 0
+            ? "Cadastre suas primeiras peças"
+            : `Com as suas ${ready.length} ${ready.length === 1 ? "peça" : "peças"}${
+                forecast ? ` · ${forecast.temperatureC}° ${CLIMATE_LABELS[forecast.climate].toLowerCase()}` : ""
+              }${monthUse}`}
+        </Text>
+      </View>
+      <Button
+        testID="home-cta"
+        label={ready.length === 0 ? "Cadastrar" : "Criar look"}
+        onPress={() => router.push(ready.length === 0 ? "/capture" : "/create-look")}
+        style={styles.todayButton}
+      />
+    </View>
+  );
 
   return (
     <Screen>
@@ -149,61 +201,11 @@ export default function Home() {
         )}
       </View>
 
-      <TourCard tab="home" />
+      {inviting && <FirstLookInvite />}
+      {card === "checklist" && <FirstStepsCard />}
+      {guiding ? <>{today}{storyCard}</> : <>{storyCard}{today}</>}
 
-      <Pressable
-        testID="home-story"
-        accessibilityRole="button"
-        accessibilityLabel={`Sua história em ${month}. ${story}. ${gap.alignment === null ? "" : `${gap.alignment}% alinhado. `}Ver evolução`}
-        onPress={() => router.push("/evolution")}
-        style={({ pressed }) => [styles.story, pressed && { opacity: 0.92 }]}
-      >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <Text style={[typography.overline, { color: color.text.onPrimaryMuted, flexShrink: 1 }]}>Sua história · {month}</Text>
-          <Text style={[typography.bodySm, { color: color.text.onPrimaryMuted }]}>Ver evolução ›</Text>
-        </View>
-        <Text testID="home-story-title" style={[typography.headingSm, { color: color.text.onPrimary, lineHeight: 27 }]}>
-          {story}
-        </Text>
-        {gap.alignment !== null && (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${gap.alignment}%` }]} />
-            </View>
-            <Text testID="home-alignment" style={[typography.bodySm, { color: color.text.onPrimary, fontFamily: typography.button.fontFamily }]}>
-              {gap.alignment}% alinhado
-            </Text>
-          </View>
-        )}
-        <Pressable testID="home-next-step" accessibilityRole="button" onPress={onStep} style={({ pressed }) => [styles.step, pressed && { opacity: 0.85 }]}>
-          <Text style={[typography.overline, { color: color.brand.accent, fontSize: 11 }]}>Próximo passo</Text>
-          <Text style={[typography.bodyMd, { color: color.text.onPrimary }]}>{stepText(step)}</Text>
-        </Pressable>
-      </Pressable>
-
-      <View style={styles.today}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={[typography.titleSection, { color: color.text.primary }]}>Look de hoje</Text>
-            {premium && <PremiumTag />}
-          </View>
-          <Text testID="home-today" style={[typography.bodySm, { color: color.text.secondary }]}>
-            {ready.length === 0
-              ? "Cadastre suas primeiras peças"
-              : `Com as suas ${ready.length} ${ready.length === 1 ? "peça" : "peças"}${
-                  forecast ? ` · ${forecast.temperatureC}° ${CLIMATE_LABELS[forecast.climate].toLowerCase()}` : ""
-                }${monthUse}`}
-          </Text>
-        </View>
-        <Button
-          testID="home-cta"
-          label={ready.length === 0 ? "Cadastrar" : "Criar look"}
-          onPress={() => router.push(ready.length === 0 ? "/capture" : "/create-look")}
-          style={styles.todayButton}
-        />
-      </View>
-
-      <PremiumStrip />
+      {!inviting && <PremiumStrip />}
 
       <Pressable
         testID="home-wishlist"
@@ -219,15 +221,15 @@ export default function Home() {
         <Text style={{ fontSize: 22, color: color.text.secondary }}>›</Text>
       </Pressable>
 
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      {!inviting && <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={[typography.titleSection, { color: color.text.primary }]}>Seu diário</Text>
         {recent.length > 0 && (
           <Pressable testID="home-diary-all" accessibilityRole="button" hitSlop={12} onPress={() => router.push({ pathname: "/looks", params: { filter: "WORN" } })}>
             <Text style={[typography.bodyMd, { color: color.brand.primary, fontFamily: typography.button.fontFamily }]}>Ver tudo</Text>
           </Pressable>
         )}
-      </View>
-      {recent.length === 0 ? (
+      </View>}
+      {inviting ? null : recent.length === 0 ? (
         <View testID="home-diary-empty" style={styles.diaryEmpty}>
           <Text style={[typography.bodyMd, { color: color.text.secondary }]}>
             Seu diário começa no primeiro look marcado com "Vou usar este". Cada look usado vira uma página da sua história.
@@ -266,7 +268,7 @@ export default function Home() {
         </View>
       )}
       {/* Só depois dos primeiros passos, para os dois não disputarem a tela. */}
-      {tour.loaded && !tour.active && <LimitNudge />}
+      {card === "none" && <LimitNudge />}
     </Screen>
   );
 }

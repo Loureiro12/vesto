@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image, type ImageSource } from "expo-image";
 import { useSyncExternalStore } from "react";
+import { catalogIdOf } from "@vesto/domain";
+import { CATALOG_IMAGES } from "./catalog-images";
 
 // Fotos do bucket privado sem baixar de novo.
 //
@@ -94,8 +96,13 @@ export async function signedOnDisk(key: string): Promise<boolean> {
   return Boolean(path);
 }
 
+/** Foto de exemplo (peça marcada na lista de básicas): vai dentro do app, não no Storage. */
+export const isCatalogPhoto = (path: string): boolean => catalogIdOf(path) !== null;
+
 /** Fonte para o componente de imagem: o endereço mais a chave fixa de cache. */
-export function imageSource(uri: string): ImageSource {
+export function imageSource(uri: string): ImageSource | number {
+  const example = CATALOG_IMAGES[catalogIdOf(uri) ?? ""];
+  if (example) return example;
   const cacheKey = cacheKeys.get(uri);
   return cacheKey ? { uri, cacheKey } : { uri };
 }

@@ -1,4 +1,4 @@
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Redirect, Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import {
@@ -16,6 +16,7 @@ import {
   STYLE_DESCRIPTIONS,
   STYLE_LABELS,
   occasionTitle,
+  slotsWithoutPieces,
   periodFromHour,
   type Climate,
   type LookMode,
@@ -25,6 +26,7 @@ import {
   type Style,
 } from "@vesto/domain";
 import { ApiError, isNetworkError, useGenerateLooks, useGenerationUsage, useItems, useSignedUrls, useTryonProfile } from "@/lib/api";
+import { useNoLookYet } from "@/lib/first-steps";
 import { useWeather } from "@/lib/weather";
 import { LookLoading } from "@/ui/look-loading";
 import { OfflineScreen } from "@/ui/offline";
@@ -32,7 +34,6 @@ import { Button, Card, InfoBox, Photo, Screen, Segmented } from "@/ui/kit";
 import { ItemPicker } from "@/ui/item-picker";
 import { TextField } from "@/ui/forms";
 import { ChoiceIcon, type ChoiceIconName } from "@/ui/icons";
-import { TourHint } from "@/ui/tour";
 import { PLAN_LIMITS } from "@vesto/domain";
 import { openPaywall } from "@/lib/paywall";
 import { UpgradeHint } from "@/ui/upgrade";
@@ -102,6 +103,8 @@ export default function CreateLook() {
   const available = (items.data ?? []).filter(
     (i) => i.status === "READY" && i.availability === "AVAILABLE" && i.category !== "FULL_BODY",
   );
+  const noLookYet = useNoLookYet();
+  const firstLook = noLookYet && items.data !== undefined && slotsWithoutPieces(available).length > 0;
   const required = available.find((i) => i.id === requiredItemId);
   const requiredName = required ? (required.name ?? "a peça escolhida") : null;
   // Fotos das peças que se revezam na espera da geração.
@@ -232,6 +235,9 @@ export default function CreateLook() {
     );
   }
 
+  // Nenhum look ainda e falta peça de algum tipo: as perguntas daqui não dariam em nada.
+  if (firstLook && generate.isIdle) return <Redirect href="/first-look" />;
+
   const continueLabel = editing ? "Salvar" : "Continuar";
 
   const footers: Record<Step, ReactNode> = {
@@ -286,11 +292,6 @@ export default function CreateLook() {
       {step === "occasion" && (
         <>
           <Heading title={STEP_TITLE.occasion} subtitle="Toque em uma opção para continuar." />
-          {!editing && (
-            <TourHint>
-              São quatro perguntas rápidas. No fim, o app devolve até três looks com as suas peças.
-            </TourHint>
-          )}
           {remaining === 0 && <InfoBox tone="warning">Você já usou as {usage.data!.limit} gerações deste mês.</InfoBox>}
           {remaining === 0 && (
             <UpgradeHint onOpen={() => openPaywall({ name: "limit", kind: "GENERATION" })}>

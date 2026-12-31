@@ -124,7 +124,8 @@ describe("da revisão ao look", () => {
     expect(response.outfits.length).toBeGreaterThanOrEqual(1);
     expect(response.outfits.length).toBeLessThanOrEqual(3);
     expect(new Set(response.outfits.map((o) => o.type)).size).toBe(response.outfits.length);
-    expect(response.usage).toEqual({ used: 1, limit: PLAN_LIMITS.FREE.generationsPerMonth });
+    // O primeiro look da conta não gasta o limite do mês.
+    expect(response.usage).toEqual({ used: 0, limit: PLAN_LIMITS.FREE.generationsPerMonth });
 
     const items = await wardrobe();
     for (const outfit of response.outfits) {
@@ -151,7 +152,7 @@ describe("da revisão ao look", () => {
     for (const outfit of body.outfits) {
       expect(outfit.items.map((i) => i.itemId)).toContain(polo);
     }
-    expect(body.usage.used).toBe(2);
+    expect(body.usage.used).toBe(1);
   });
 
   it("explica o que falta em vez de inventar peça (tela 23)", async () => {
@@ -173,7 +174,7 @@ describe("da revisão ao look", () => {
     expect(body.missingCategories[0]).toMatchObject({ category: "FOOTWEAR", owned: 2, reason: "UNAVAILABLE" });
     expect(body.slotOptions.find((s) => s.category === "FOOTWEAR")?.options).toBe(0);
     // Tentativa sem resultado não consome geração.
-    expect(body.usage.used).toBe(2);
+    expect(body.usage.used).toBe(1);
 
     const dirty = await user.generate<ApiError>({ ...DINNER, requiredItemId: ids.get("loafer.jpg")! });
     expect(dirty.status).toBe(422);

@@ -478,7 +478,7 @@ function Heading({ title, subtitle, testID }: { title: string; subtitle: string;
   );
 }
 
-function Board({ left, right }: { left: ReactNode[]; right: ReactNode[] }) {
+export function Board({ left, right }: { left: ReactNode[]; right: ReactNode[] }) {
   return (
     <View style={styles.board}>
       <View style={{ flex: 1.15, gap: 10 }}>{left}</View>
@@ -488,18 +488,18 @@ function Board({ left, right }: { left: ReactNode[]; right: ReactNode[] }) {
 }
 
 /** Peça no quadro: borda cheia para a da pessoa, tracejada para a sugestão. */
-function Tile({ label, tone, name, dashed, onPress, testID, children }: { label: string; tone: "brand" | "warning"; name: string; dashed?: boolean; onPress?: () => void; testID: string; children: ReactNode }) {
+export function Tile({ label, tone = "brand", name, dashed, onPress, testID, children }: { label?: string; tone?: "brand" | "warning"; name: string; dashed?: boolean; onPress?: () => void; testID: string; children: ReactNode }) {
   return (
     <Pressable
       testID={testID}
       disabled={!onPress}
       accessible
       accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={`${label}: ${name}${onPress ? ". Ver opções" : ""}`}
+      accessibilityLabel={`${label ? `${label}: ` : ""}${name}${onPress ? ". Ver opções" : ""}`}
       onPress={onPress}
       style={({ pressed }) => [styles.tile, styles.boardTile, dashed && styles.dashed, pressed && styles.pressed]}
     >
-      <Tag label={label} tone={tone} />
+      {label && <Tag label={label} tone={tone} />}
       {children}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Text numberOfLines={2} style={[typography.bodyMd, { flex: 1, lineHeight: 18, color: color.text.primary, fontFamily: typography.button.fontFamily }]}>{name}</Text>
