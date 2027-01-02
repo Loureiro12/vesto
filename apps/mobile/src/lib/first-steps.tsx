@@ -11,8 +11,8 @@ import { useSession } from "./session";
 // O que vem dos dados da conta (looks, peças, prévias) não é guardado. No
 // aparelho, por conta, fica só o que a pessoa já fechou.
 
-export type TipId = "looks" | "evolution" | "profile" | "pending" | "review";
-const TIPS: TipId[] = ["looks", "evolution", "profile", "pending", "review"];
+export type TipId = "looks" | "evolution" | "profile" | "review";
+const TIPS: TipId[] = ["looks", "evolution", "profile", "review"];
 
 type Stored = {
   /** A lista foi fechada. */

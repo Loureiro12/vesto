@@ -239,18 +239,21 @@ appId: host.exp.Exponent
 - assertVisible: "Pendências"
 - takeScreenshot: 15-pendencias-barra
 - extendedWaitUntil:
-    visible: "Não conseguimos processar"
-    timeout: 120000
-- extendedWaitUntil:
-    notVisible:
-      id: "pending-working"
-    timeout: 120000
+    visible: "6 peças prontas"
+    timeout: 240000
+# A foto com duas peças falha e fica no fim da lista, depois das prontas.
+- scrollUntilVisible:
+    element:
+      id: "pending-discard"
+    direction: DOWN
+- assertVisible: "Esta foto não deu certo"
 - assertVisible: "A foto tem mais de uma peça. Fotografe uma peça por vez."
 
 # Tela 16: confirma as seis peças; a revisão avança sozinha para a próxima.
-- tapOn:
+- assertVisible:
     id: "pending-review"
-    index: 0
+- tapOn:
+    id: "review-all"
 - assertVisible: "Revisar peça"
 - assertVisible: "1 de 6"
 - scrollUntilVisible:
@@ -529,8 +532,8 @@ appId: host.exp.Exponent
 - takeScreenshot: 10-inicio
 # A saudação usa só o primeiro nome do cadastro.
 - assertVisible:
-    id: "home-name"
-    text: "Andre"
+    id: "home-greeting"
+    text: ".*, Andre"
 # Clima: a localização é opcional. Ao ativar, o chip mostra a temperatura.
 - tapOn:
     id: "home-weather-enable"
